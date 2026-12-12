@@ -22,10 +22,20 @@ from app.core.config import settings  # noqa: E402
 target_metadata = Base.metadata
 
 
+# Callers (e.g. the tests/db harness) can point migrations at another database
+# without touching settings:  cfg.attributes["db_url"] = "postgresql+asyncpg://..."
+def _db_url() -> str:
+    return config.attributes.get("db_url") or settings.DATABASE_URL
+
+
+def _connect_args() -> dict:
+    return config.attributes.get("connect_args", settings.db_connect_args)
+
+
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode (no live DB connection)."""
     context.configure(
-        url=settings.DATABASE_URL,
+        url=_db_url(),
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
@@ -42,13 +52,13 @@ def do_run_migrations(connection: Connection) -> None:
 
 async def run_async_migrations() -> None:
     cfg = config.get_section(config.config_ini_section, {})
-    cfg["sqlalchemy.url"] = settings.DATABASE_URL
+    cfg["sqlalchemy.url"] = _db_url()
 
     connectable = async_engine_from_config(
         cfg,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
-        connect_args=settings.db_connect_args,
+        connect_args=_connect_args(),
     )
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)
