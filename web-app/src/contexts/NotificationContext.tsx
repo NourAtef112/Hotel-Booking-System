@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { adminApi } from '../lib/apiClient'
+import { adminApi, apiEvents, type ForbiddenEvent } from '../lib/apiClient'
 import type { Booking, BookingStatus, Room } from '../types/admin'
 import type { AppNotification, NotificationType } from '../types/notifications'
 
@@ -10,6 +10,8 @@ interface NotificationContextValue {
   markAllRead: () => void
   dismiss: (id: string) => void
   dismissToast: (id: string) => void
+  /** Transient error toast; not kept in the notification list. */
+  showError: (title: string, message: string) => void
   // Instant triggers called directly from mutations
   notifyNewBooking: (booking: Booking) => void
   notifyStatusChange: (booking: Booking) => void
@@ -23,6 +25,7 @@ const NotificationContext = createContext<NotificationContextValue>({
   markAllRead: () => {},
   dismiss: () => {},
   dismissToast: () => {},
+  showError: () => {},
   notifyNewBooking: () => {},
   notifyStatusChange: () => {},
   notifyNewRoom: () => {},
@@ -49,6 +52,25 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     setNotifications((prev) => [item, ...prev].slice(0, 50))
     setToasts((prev) => [item, ...prev].slice(0, 5))
   }, [])
+
+  const showError = useCallback((title: string, message: string) => {
+    const item: AppNotification = {
+      id: crypto.randomUUID(),
+      type: 'error',
+      title,
+      message,
+      timestamp: new Date(),
+      read: true,
+    }
+    setToasts((prev) => [item, ...prev].slice(0, 5))
+  }, [])
+
+  // 403 on a specific action (the session is still fine): tell the user why.
+  useEffect(() => {
+    const onForbidden = (e: Event) => showError('Not allowed', (e as ForbiddenEvent).detail.message)
+    apiEvents.addEventListener('forbidden', onForbidden)
+    return () => apiEvents.removeEventListener('forbidden', onForbidden)
+  }, [showError])
 
   // ── Instant triggers (called from mutation onSuccess) ──────────────────────
 
@@ -158,6 +180,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         markAllRead,
         dismiss,
         dismissToast,
+        showError,
         notifyNewBooking,
         notifyStatusChange,
         notifyNewRoom,

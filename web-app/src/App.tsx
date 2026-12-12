@@ -14,23 +14,28 @@ import Rooms from './pages/admin/Rooms'
 export default function App() {
   return (
     <ThemeProvider>
-      <NotificationProvider>
-        <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route element={<PrivateRoute />}>
-            <Route element={<AdminLayout />}>
-              <Route path="/admin/overview" element={<Overview />} />
-              <Route path="/admin/bookings" element={<Bookings />} />
-              <Route path="/admin/rooms" element={<Rooms />} />
-              <Route path="/admin/calendar" element={<Calendar />} />
-              <Route path="/admin/guests" element={<Guests />} />
-              <Route path="/admin/housekeeping" element={<Housekeeping />} />
-              <Route path="/admin" element={<Navigate to="/admin/overview" replace />} />
-            </Route>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route element={<PrivateRoute />}>
+          {/* Notifications poll the admin API, so they only run behind the auth guard. */}
+          <Route
+            element={
+              <NotificationProvider>
+                <AdminLayout />
+              </NotificationProvider>
+            }
+          >
+            <Route path="/admin/overview" element={<Overview />} />
+            <Route path="/admin/bookings" element={<Bookings />} />
+            <Route path="/admin/rooms" element={<Rooms />} />
+            <Route path="/admin/calendar" element={<Calendar />} />
+            <Route path="/admin/guests" element={<Guests />} />
+            <Route path="/admin/housekeeping" element={<Housekeeping />} />
+            <Route path="/admin" element={<Navigate to="/admin/overview" replace />} />
           </Route>
-          <Route path="*" element={<Navigate to="/admin/overview" replace />} />
-        </Routes>
-      </NotificationProvider>
+        </Route>
+        <Route path="*" element={<Navigate to="/admin/overview" replace />} />
+      </Routes>
     </ThemeProvider>
   )
 }

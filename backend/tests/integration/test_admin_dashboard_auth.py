@@ -30,6 +30,8 @@ def test_admin_endpoint_rejects_anonymous(client, method, path):
 def test_admin_endpoint_rejects_guest(client, auth_headers, method, path):
     resp = getattr(client, method)(path, headers=auth_headers)
     assert resp.status_code == 403
+    # The dashboard logs the user out on NOT_STAFF (see web-app/src/lib/apiClient.ts)
+    assert resp.json()["detail"]["error_code"] == "NOT_STAFF"
 
 
 def test_admin_endpoint_rejects_garbage_token(client):

@@ -75,7 +75,9 @@ async def get_current_admin(
     if current_user.role != "admin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail={"error_code": "FORBIDDEN", "message": "Admin access required"},
+            # NOT_STAFF tells the dashboard to end the session (wrong kind of account),
+            # as opposed to a permission-specific 403 where the session stays.
+            detail={"error_code": "NOT_STAFF", "message": "Staff access required"},
         )
     return current_user
 

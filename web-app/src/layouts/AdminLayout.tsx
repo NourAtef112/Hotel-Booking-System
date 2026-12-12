@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import NotificationBell from '../components/NotificationBell'
 import ScrollArea from '../components/ScrollArea'
+import SessionExpiryBanner from '../components/SessionExpiryBanner'
 import ToastContainer from '../components/ToastContainer'
 import { useTheme, type ThemeMode } from '../contexts/ThemeContext'
 import { clearToken } from '../lib/auth'
@@ -270,6 +271,8 @@ export default function AdminLayout() {
             A
           </div>
         </header>
+
+        <SessionExpiryBanner />
 
         {/* Page content */}
         <ScrollArea className="flex-1 min-h-0">

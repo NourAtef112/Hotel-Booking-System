@@ -4,6 +4,7 @@ export type NotificationType =
   | 'booking_completed'
   | 'booking_cancelled'
   | 'new_room'
+  | 'error'
 
 export interface AppNotification {
   id: string
