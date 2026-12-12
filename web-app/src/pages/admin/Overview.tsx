@@ -4,18 +4,13 @@ import { useTheme } from '../../contexts/ThemeContext'
 import { useAdminBookings, useAdminRooms, useUpdateBookingStatus } from '../../hooks/useAdminApi'
 import { useGlowCard } from '../../hooks/useGlowCard'
 import { exportMonthlyChartExcel, exportOverviewExcel, exportRevenueTrendExcel } from '../../lib/exportExcel'
-import type { Booking, BookingStatus, Room, RoomType } from '../../types/admin'
+import { BOOKING_STATUS_LABEL, roomTypeColor, roomTypeLabel } from '../../lib/constants'
+import type { Booking, BookingStatus, Room } from '../../types/admin'
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
 const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 
-const TYPE_COLOR: Record<RoomType, string> = {
-  single: '#60a5fa',
-  double: '#a78bfa',
-  suite:  '#fbbf24',
-  vip_suite: '#34d399',
-}
 
 const STATUS_STYLE: Record<BookingStatus, { bar: string; text: string; badge: string }> = {
   confirmed: { bar: 'bg-emerald-500', text: 'text-emerald-400', badge: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' },
@@ -300,9 +295,6 @@ function LineChart({ data, visible, isDark }: { data: { label: string; value: nu
 
 // ─── Agenda Preview Modal ────────────────────────────────────────────────────
 
-const AGENDA_TYPE_COLOR: Record<string, string> = {
-  single: '#60a5fa', double: '#a78bfa', suite: '#fbbf24', vip_suite: '#34d399',
-}
 
 function AgendaPreviewModal({
   booking,
@@ -331,7 +323,7 @@ function AgendaPreviewModal({
   const initials = booking.guest_name.split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase()
   const st = STATUS_STYLE[booking.status]
   const statusLabel = booking.status.charAt(0).toUpperCase() + booking.status.slice(1)
-  const typeColor = AGENDA_TYPE_COLOR[room?.type ?? ''] ?? '#B30000'
+  const typeColor = roomTypeColor(room?.type ?? '')
 
   return (
     <>
@@ -499,7 +491,7 @@ function TodayAgenda({
           </p>
           <p className="text-xs text-white/35">
             {room ? `Room ${room.room_number}` : `Room ${b.room_id}`}
-            {room ? ` · ${room.type}` : ''}
+            {room ? ` · ${roomTypeLabel(room.type)}` : ''}
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -800,12 +792,10 @@ export default function Overview() {
   const glowRevTrend    = useGlowCard()
   const glowActivity    = useGlowCard()
 
-  const statusRows: { key: BookingStatus; label: string }[] = [
-    { key: 'confirmed', label: 'Confirmed' },
-    { key: 'pending',   label: 'Pending' },
-    { key: 'cancelled', label: 'Cancelled' },
-    { key: 'completed', label: 'Completed' },
-  ]
+  // Every status, so the breakdown always adds up to the total.
+  const statusRows: { key: BookingStatus; label: string }[] = (
+    ['confirmed', 'pending', 'rejected', 'cancelled', 'completed'] as const
+  ).map((key) => ({ key, label: BOOKING_STATUS_LABEL[key] }))
 
   // ── Export helpers ───────────────────────────────────────────────────────────
 
@@ -999,15 +989,15 @@ export default function Overview() {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full flex-shrink-0"
-                        style={{ backgroundColor: TYPE_COLOR[type as RoomType] ?? '#B30000' }} />
-                      <span className="text-xs text-white/50 capitalize">{type}</span>
+                        style={{ backgroundColor: roomTypeColor(type) }} />
+                      <span className="text-xs text-white/50">{roomTypeLabel(type)}</span>
                     </div>
                     <span className="text-xs font-semibold text-white/70">{fmtEGP(amount)}</span>
                   </div>
                   <div className="h-1.5 bg-white/[0.05] rounded-full overflow-hidden">
                     <div className="h-full rounded-full"
                       style={{
-                        backgroundColor: TYPE_COLOR[type as RoomType] ?? '#B30000',
+                        backgroundColor: roomTypeColor(type),
                         width: chartsVisible ? `${(amount / maxTypeRev) * 100}%` : '0%',
                         transition: `width 0.9s cubic-bezier(0.16,1,0.3,1) ${i * 100 + 200}ms`,
                       }} />

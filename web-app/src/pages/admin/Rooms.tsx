@@ -1,27 +1,16 @@
 import { useEffect, useState } from 'react'
 import CustomSelect from '../../components/CustomSelect'
 import { useAdminBookings, useAdminRooms, useCreateRoom, useDeleteRoom, useUpdateRoom } from '../../hooks/useAdminApi'
+import { BOOKING_STATUS_BADGE as STATUS_BADGE, ROOM_TYPE_LABEL, ROOM_TYPE_OPTIONS, ROOM_TYPES, roomTypeColor } from '../../lib/constants'
 import type { Booking, Room, RoomCreate, RoomType, RoomUpdate } from '../../types/admin'
 
-const ROOM_TYPES: RoomType[] = ['single', 'double', 'suite', 'vip_suite']
-
 const TYPE_CONFIG: Record<RoomType, { label: string; dot: string; className: string }> = {
-  single:  { label: 'Single',  dot: 'bg-blue-400',   className: 'bg-blue-500/10 text-blue-400 border-blue-500/20' },
-  double:  { label: 'Double',  dot: 'bg-purple-400', className: 'bg-purple-500/10 text-purple-400 border-purple-500/20' },
-  suite:   { label: 'Suite',   dot: 'bg-amber-400',  className: 'bg-amber-500/10 text-amber-400 border-amber-500/20' },
-  vip_suite: { label: 'VIP Suite',  dot: 'bg-emerald-400',className: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' },
+  single:  { label: ROOM_TYPE_LABEL.single,  dot: 'bg-blue-400',   className: 'bg-blue-500/10 text-blue-400 border-blue-500/20' },
+  double:  { label: ROOM_TYPE_LABEL.double,  dot: 'bg-purple-400', className: 'bg-purple-500/10 text-purple-400 border-purple-500/20' },
+  suite:   { label: ROOM_TYPE_LABEL.suite,   dot: 'bg-amber-400',  className: 'bg-amber-500/10 text-amber-400 border-amber-500/20' },
+  vip_suite: { label: ROOM_TYPE_LABEL.vip_suite,  dot: 'bg-emerald-400',className: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' },
 }
 
-const TYPE_COLOR: Record<string, string> = {
-  single: '#60a5fa', double: '#a78bfa', suite: '#fbbf24', vip_suite: '#34d399',
-}
-
-const STATUS_BADGE: Record<string, string> = {
-  pending:   'bg-amber-500/10 text-amber-400 border-amber-500/20',
-  confirmed: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-  cancelled: 'bg-red-500/10 text-red-400 border-red-500/20',
-  completed: 'bg-white/5 text-white/40 border-white/10',
-}
 
 function fmtEGP(n: number) {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M EGP`
@@ -79,7 +68,7 @@ function RoomDetailModal({
   }
 
   const tc = TYPE_CONFIG[room.type as RoomType] ?? TYPE_CONFIG.single
-  const typeColor = TYPE_COLOR[room.type] ?? '#B30000'
+  const typeColor = roomTypeColor(room.type)
   const today = new Date().toISOString().split('T')[0]
 
   const roomBookings = bookings.filter(b => b.room_id === room.id)
@@ -215,7 +204,7 @@ function RoomDetailModal({
                             {n} night{n !== 1 ? 's' : ''}
                           </p>
                         </div>
-                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ${STATUS_BADGE[b.status] ?? ''}`}>
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ${STATUS_BADGE[b.status]}`}>
                           <span className="w-1 h-1 rounded-full bg-current" />
                           {b.status.charAt(0).toUpperCase() + b.status.slice(1)}
                         </span>
@@ -243,7 +232,7 @@ function RoomDetailModal({
                           <p className="text-xs font-medium text-white/60 truncate">{b.guest_name}</p>
                           <p className="text-[11px] text-white/25">{b.start_date} · {n}n</p>
                         </div>
-                        <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full border ${STATUS_BADGE[b.status] ?? ''}`}>
+                        <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full border ${STATUS_BADGE[b.status]}`}>
                           {b.status.charAt(0).toUpperCase() + b.status.slice(1)}
                         </span>
                       </div>
@@ -394,7 +383,7 @@ function EditModal({
           </InputField>
           <InputField label="Room Type">
             <CustomSelect value={form.type ?? 'single'} onChange={(v) => setForm({ ...form, type: v as RoomType })}
-              options={ROOM_TYPES.map((t) => ({ value: t, label: t.charAt(0).toUpperCase() + t.slice(1) }))} />
+              options={ROOM_TYPE_OPTIONS} />
           </InputField>
           <InputField label="Price per Night (EGP)" error={errors.price_per_night}>
             <input type="number" min={1} step="0.01" value={form.price_per_night || ''} onChange={(e) => setForm({ ...form, price_per_night: parseFloat(e.target.value) || 0 })}
@@ -508,7 +497,7 @@ export default function Rooms() {
                 <div className="w-px h-8 bg-white/[0.07]" />
                 <div className="text-center">
                   <p className={`text-lg font-semibold ${tc.className.split(' ')[1]}`}>{count}</p>
-                  <p className="text-[10px] text-white/30 uppercase tracking-wider">{t}</p>
+                  <p className="text-[10px] text-white/30 uppercase tracking-wider">{ROOM_TYPE_LABEL[t]}</p>
                 </div>
               </div>
             )
@@ -527,7 +516,7 @@ export default function Rooms() {
             className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl pl-9 pr-4 py-2.5 text-sm text-white placeholder-white/20 focus:outline-none focus:border-primary/50 focus:bg-white/[0.06] transition-all" />
         </div>
         <CustomSelect value={typeFilter} onChange={setTypeFilter}
-          options={[{ value: '', label: 'All Types' }, ...ROOM_TYPES.map((t) => ({ value: t, label: t.charAt(0).toUpperCase() + t.slice(1) }))]}
+          options={[{ value: '', label: 'All Types' }, ...ROOM_TYPE_OPTIONS]}
           className="w-40" />
       </div>
 
@@ -656,7 +645,7 @@ export default function Rooms() {
             </InputField>
             <InputField label="Room Type">
               <CustomSelect value={form.type} onChange={(v) => setForm({ ...form, type: v as RoomType })}
-                options={ROOM_TYPES.map((t) => ({ value: t, label: t.charAt(0).toUpperCase() + t.slice(1) }))} />
+                options={ROOM_TYPE_OPTIONS} />
             </InputField>
             <InputField label="Price per Night (EGP)" error={errors.price_per_night}>
               <input type="number" min={1} step="0.01" value={form.price_per_night || ''} onChange={(e) => setForm({ ...form, price_per_night: parseFloat(e.target.value) || 0 })}

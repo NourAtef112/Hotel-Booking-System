@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useAdminBookings, useAdminRooms } from '../../hooks/useAdminApi'
-import type { Booking, BookingStatus } from '../../types/admin'
+import { BOOKING_STATUS_CONFIG as STATUS_CONFIG, roomTypeLabel } from '../../lib/constants'
+import type { Booking } from '../../types/admin'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -22,13 +23,6 @@ function nights(start: string, end: string) {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const STATUS_CONFIG: Record<BookingStatus, { label: string; className: string }> = {
-  pending:   { label: 'Pending',   className: 'bg-amber-500/10 text-amber-400 border-amber-500/20' },
-  confirmed: { label: 'Confirmed', className: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' },
-  cancelled: { label: 'Cancelled', className: 'bg-red-500/10 text-red-400 border-red-500/20' },
-  rejected:  { label: 'Rejected',  className: 'bg-rose-500/10 text-rose-300 border-rose-500/20' },
-  completed: { label: 'Completed', className: 'bg-white/5 text-white/40 border-white/10' },
-}
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -159,7 +153,7 @@ function GuestCard({
                       <span className="text-xs font-mono text-white/25">#{b.id}</span>
                       {room ? (
                         <span className="text-xs text-white/70 font-medium">Room {room.room_number}
-                          <span className="text-white/30 capitalize ml-1">· {room.type}</span>
+                          <span className="text-white/30 ml-1">· {roomTypeLabel(room.type)}</span>
                         </span>
                       ) : (
                         <span className="text-xs text-white/40">Room #{b.room_id}</span>

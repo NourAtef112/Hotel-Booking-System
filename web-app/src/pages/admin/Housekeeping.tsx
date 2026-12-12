@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAdminBookings, useAdminRooms } from '../../hooks/useAdminApi'
 import { useTheme } from '../../contexts/ThemeContext'
+import { roomTypeColor, roomTypeLabel } from '../../lib/constants'
 import type { Room } from '../../types/admin'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -76,9 +77,6 @@ const COL_STYLE: Record<HKStatus, { headerBg: string; cardBorder: string; dropBg
   },
 }
 
-const TYPE_COLOR: Record<string, string> = {
-  single: '#60a5fa', double: '#a78bfa', suite: '#fbbf24', vip_suite: '#34d399',
-}
 
 // ─── Storage ──────────────────────────────────────────────────────────────────
 
@@ -140,12 +138,12 @@ function RoomCard({
       {/* Type dot */}
       <div
         className="w-2 h-2 rounded-full shrink-0"
-        style={{ background: TYPE_COLOR[room.type] ?? '#fff' }}
+        style={{ background: roomTypeColor(room.type) }}
       />
 
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold text-white leading-none">Room {room.room_number}</p>
-        <p className="text-[11px] text-white/35 capitalize mt-0.5">{room.type}</p>
+        <p className="text-[11px] text-white/35 mt-0.5">{roomTypeLabel(room.type)}</p>
         {hkRoom.checkoutDate && (
           <p className="text-[10px] text-white/20 mt-0.5">Checked out {hkRoom.checkoutDate}</p>
         )}

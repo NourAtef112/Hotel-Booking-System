@@ -14,11 +14,12 @@ Routes (all prefixed with /api/admin by main.py):
 
 from datetime import date as _date
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api import admin_errors as errors
 from app.api.deps import get_db
 from app.api.v1.auth import get_current_admin
 from app.models.user import User
@@ -40,15 +41,6 @@ router = APIRouter(dependencies=[Depends(get_current_admin)])
 def _encode_guest(name: str, email: str | None, phone: str | None) -> str:
     """Encode guest contact info into the special_requests field."""
     return f"Manual booking for guest: {name}|{email or ''}|{phone or ''}"
-
-
-
-def _overlap_409() -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_409_CONFLICT,
-        detail={"error_code": "BOOKING_OVERLAP",
-                "message": "The room already has an active booking on those dates."},
-    )
 
 
 def _parse_guest(special_requests: str | None, user=None) -> tuple[str, str, str]:
@@ -73,11 +65,19 @@ async def _get_any_admin_id(session: AsyncSession) -> int:
     )
     row = result.scalar_one_or_none()
     if row is None:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="No admin user found in database. Run: python -m scripts.create_admin --email <email>",
+        raise errors.api_error(
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "NO_ADMIN_ACCOUNT",
+            "No admin account exists yet. Run: python -m scripts.create_admin --email <email>",
         )
     return row
+
+
+def _parse_date(value: str, field: str) -> _date:
+    try:
+        return _date.fromisoformat(value)
+    except ValueError:
+        raise errors.invalid_date(field)
 
 
 # ---------------------------------------------------------------------------
@@ -156,13 +156,9 @@ async def create_room(
     try:
         new_room = await repo.create_room(room_data)
         await session.commit()
-    except IntegrityError:
+    except IntegrityError as exc:
         await session.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={"error_code": "ROOM_NUMBER_TAKEN",
-                    "message": f"A room numbered '{room.room_number}' already exists."},
-        )
+        raise errors.from_integrity_error(exc, room_number=room.room_number)
     await session.refresh(new_room)
 
     return RoomResponse(
@@ -189,15 +185,18 @@ async def update_room(
         fields["room_number"] = payload.room_number
     if payload.type is not None:
         fields["room_type"] = payload.type
-    if payload.price_per_night is not None:
-        if payload.price_per_night <= 0:
-            raise HTTPException(status_code=422, detail="price_per_night must be greater than 0")
+    if payload.price_per_night is not None:  # > 0 is enforced by RoomUpdate
         fields["price_per_night"] = payload.price_per_night
 
-    updated = await repo.update_room(room_id, fields)
-    if updated is None:
-        raise HTTPException(status_code=404, detail="Room not found")
-    await session.commit()
+    try:
+        updated = await repo.update_room(room_id, fields)
+        if updated is None:
+            raise errors.room_not_found(room_id)
+        await session.commit()
+    except IntegrityError as exc:
+        # e.g. renaming to a room number that is already used
+        await session.rollback()
+        raise errors.from_integrity_error(exc, room_number=payload.room_number)
     await session.refresh(updated)
     return RoomResponse(
         id=updated.id,
@@ -219,7 +218,7 @@ async def delete_room(
     repo = AdminRepository(session)
     deleted = await repo.soft_delete_room(room_id)
     if deleted is None:
-        raise HTTPException(status_code=404, detail="Room not found")
+        raise errors.room_not_found(room_id)
     await session.commit()
 
 
@@ -232,23 +231,17 @@ async def create_manual_booking(
     booking: ManualBookingCreate,
     session: AsyncSession = Depends(get_db),
 ) -> BookingResponse:
-    try:
-        check_in = _date.fromisoformat(booking.start_date)
-        check_out = _date.fromisoformat(booking.end_date)
-    except ValueError:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Dates must be in YYYY-MM-DD format",
-        )
-
+    check_in = _parse_date(booking.start_date, "start_date")
+    check_out = _parse_date(booking.end_date, "end_date")
     if check_out <= check_in:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="end_date must be after start_date",
-        )
+        raise errors.invalid_date_range()
+
+    repo = AdminRepository(session)
+    room = await repo.get_room(booking.room_id)
+    if room is None or not room.is_active:
+        raise errors.room_not_found(booking.room_id)
 
     admin_id = await _get_any_admin_id(session)
-    repo = AdminRepository(session)
 
     booking_data = {
         "user_id": admin_id,
@@ -263,9 +256,9 @@ async def create_manual_booking(
     try:
         new_booking = await repo.create_manual_booking(booking_data)
         await session.commit()
-    except IntegrityError:
+    except IntegrityError as exc:
         await session.rollback()
-        raise _overlap_409()
+        raise errors.from_integrity_error(exc, room_id=booking.room_id)
 
     return BookingResponse(
         id=new_booking.id,
@@ -293,30 +286,29 @@ async def update_booking(
     payload: BookingUpdate,
     session: AsyncSession = Depends(get_db),
 ) -> BookingResponse:
-    from datetime import date as _date
-
     repo = AdminRepository(session)
     fields: dict = {}
 
     if payload.start_date is not None:
-        try:
-            fields["check_in"] = _date.fromisoformat(payload.start_date)
-        except ValueError:
-            raise HTTPException(status_code=422, detail="start_date must be YYYY-MM-DD")
-
+        fields["check_in"] = _parse_date(payload.start_date, "start_date")
     if payload.end_date is not None:
-        try:
-            fields["check_out"] = _date.fromisoformat(payload.end_date)
-        except ValueError:
-            raise HTTPException(status_code=422, detail="end_date must be YYYY-MM-DD")
+        fields["check_out"] = _parse_date(payload.end_date, "end_date")
+
+    if fields:
+        # Validate the resulting range (one side may be unchanged) before writing.
+        current = await repo.get_booking_with_user(booking_id)
+        if current is None:
+            raise errors.booking_not_found(booking_id)
+        if fields.get("check_out", current.check_out) <= fields.get("check_in", current.check_in):
+            raise errors.invalid_date_range()
 
     try:
         updated = await repo.update_booking(booking_id, fields)
-    except IntegrityError:
+    except IntegrityError as exc:
         await session.rollback()
-        raise _overlap_409()
+        raise errors.from_integrity_error(exc)
     if updated is None:
-        raise HTTPException(status_code=404, detail="Booking not found")
+        raise errors.booking_not_found(booking_id)
 
     # Update guest contact info in special_requests if any field changed
     if payload.guest_name is not None or payload.guest_email is not None or payload.guest_phone is not None:
@@ -329,9 +321,9 @@ async def update_booking(
 
     try:
         await session.commit()
-    except IntegrityError:
+    except IntegrityError as exc:
         await session.rollback()
-        raise _overlap_409()
+        raise errors.from_integrity_error(exc)
     updated = await repo.get_booking_with_user(booking_id)
 
     name, email, phone = _parse_guest(updated.special_requests, getattr(updated, "user", None))
@@ -350,38 +342,31 @@ async def update_booking(
     )
 
 
-ALLOWED_STATUSES = {"pending", "confirmed", "rejected", "cancelled", "completed"}
-
 @router.patch("/bookings/{booking_id}/status", response_model=BookingResponse)
 async def update_booking_status(
     booking_id: int,
     payload: BookingStatusUpdate,
     session: AsyncSession = Depends(get_db),
 ) -> BookingResponse:
-    if payload.status not in ALLOWED_STATUSES:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"status must be one of {sorted(ALLOWED_STATUSES)}",
-        )
-
+    # payload.status is already one of the known statuses (Literal in the schema).
     repo = AdminRepository(session)
     current = await repo.get_booking_with_user(booking_id)
     if current is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found")
+        raise errors.booking_not_found(booking_id)
     if current.status != payload.status and not can_transition(current.status, payload.status):
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={"error_code": "ILLEGAL_STATE_TRANSITION",
-                    "message": f"A booking cannot move from '{current.status}' to '{payload.status}'."},
+        raise errors.api_error(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "ILLEGAL_STATE_TRANSITION",
+            f"A {current.status} booking cannot be changed to {payload.status}.",
         )
 
     try:
         updated = await repo.update_booking_status(booking_id, payload.status)
         await session.commit()
-    except IntegrityError:
+    except IntegrityError as exc:
         # e.g. re-activating a booking whose dates were taken in the meantime
         await session.rollback()
-        raise _overlap_409()
+        raise errors.from_integrity_error(exc)
 
     name, email, phone = _parse_guest(updated.special_requests, getattr(updated, "user", None))
     if not name:

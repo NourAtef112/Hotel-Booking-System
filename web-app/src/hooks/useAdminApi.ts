@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNotifications } from '../contexts/NotificationContext'
-import { adminApi } from '../lib/apiClient'
+import { adminApi, getErrorMessage } from '../lib/apiClient'
 import type { Booking, BookingStatus, BookingUpdate, ManualBookingCreate, Room, RoomCreate, RoomUpdate } from '../types/admin'
 
 const ROOMS_KEY = ['admin', 'rooms'] as const
@@ -114,6 +114,7 @@ export function useUpdateBooking() {
 
 export function useUpdateRoom() {
   const qc = useQueryClient()
+  const { showError } = useNotifications()
 
   return useMutation({
     mutationFn: ({ id, data }: { id: number; data: RoomUpdate }) =>
@@ -128,8 +129,9 @@ export function useUpdateRoom() {
       return { snapshot }
     },
 
-    onError: (_err, _vars, ctx) => {
+    onError: (err, _vars, ctx) => {
       qc.setQueryData(ROOMS_KEY, ctx?.snapshot)
+      showError('Room not updated', getErrorMessage(err))
     },
 
     onSettled: () => {
@@ -140,6 +142,7 @@ export function useUpdateRoom() {
 
 export function useDeleteRoom() {
   const qc = useQueryClient()
+  const { showError } = useNotifications()
 
   return useMutation({
     mutationFn: (id: number) => adminApi.deleteRoom(id),
@@ -151,8 +154,9 @@ export function useDeleteRoom() {
       return { snapshot }
     },
 
-    onError: (_err, _vars, ctx) => {
+    onError: (err, _vars, ctx) => {
       qc.setQueryData(ROOMS_KEY, ctx?.snapshot)
+      showError('Room not deleted', getErrorMessage(err))
     },
 
     onSettled: () => {
@@ -163,7 +167,7 @@ export function useDeleteRoom() {
 
 export function useUpdateBookingStatus() {
   const qc = useQueryClient()
-  const { notifyStatusChange } = useNotifications()
+  const { notifyStatusChange, showError } = useNotifications()
 
   return useMutation({
     mutationFn: ({ id, status }: { id: number; status: BookingStatus }) =>
@@ -182,8 +186,9 @@ export function useUpdateBookingStatus() {
       notifyStatusChange(serverBooking)
     },
 
-    onError: (_err, _vars, ctx) => {
+    onError: (err, { id }, ctx) => {
       qc.setQueryData(BOOKINGS_KEY, ctx?.snapshot)
+      showError(`Booking #${id} not updated`, getErrorMessage(err))
     },
 
     onSettled: () => {

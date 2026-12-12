@@ -53,6 +53,10 @@ class AdminRepository:
         result = await self.db.execute(stmt)
         return list(result.scalars().all())
 
+    async def get_room(self, room_id: int) -> Optional[Room]:
+        result = await self.db.execute(select(Room).where(Room.id == room_id))
+        return result.scalar_one_or_none()
+
     async def get_all_bookings(
         self, skip: int = 0, limit: int = 100
     ) -> List[Booking]:

@@ -19,6 +19,51 @@ function errorDetail(err: unknown): { error_code?: string; message?: string } {
   return detail && typeof detail === 'object' ? (detail as { error_code?: string; message?: string }) : {}
 }
 
+type ValidationIssue = { loc?: (string | number)[]; msg?: string }
+
+/**
+ * A sentence to show staff for a failed request. Understands the backend's
+ * three error shapes:
+ *   - {detail: {error_code, message}}   admin routes (app/api/admin_errors.py)
+ *   - {detail: "text"}                  plain HTTPException
+ *   - {error_code: "VALIDATION_ERROR", message, details: {errors: [...]}}   schema validation
+ */
+export function getErrorMessage(err: unknown, fallback = 'Something went wrong. Please try again.'): string {
+  const res = (err as { response?: { status?: number; data?: unknown } })?.response
+  if (!res) {
+    return (err as { code?: string })?.code === 'ERR_NETWORK'
+      ? 'Cannot reach the server. Check your connection and try again.'
+      : fallback
+  }
+  const data = (res.data ?? {}) as {
+    detail?: unknown
+    message?: string
+    error_code?: string
+    details?: { errors?: ValidationIssue[] }
+  }
+  const { detail } = data
+  if (typeof detail === 'string' && detail) return detail
+  if (detail && typeof detail === 'object' && typeof (detail as { message?: unknown }).message === 'string') {
+    return (detail as { message: string }).message
+  }
+  if (data.error_code === 'VALIDATION_ERROR') {
+    const first = data.details?.errors?.[0]
+    if (first?.msg) {
+      const field = first.loc?.filter((p) => p !== 'body').join('.')
+      return field ? `${field}: ${first.msg}` : first.msg
+    }
+  }
+  if (typeof data.message === 'string' && data.message) return data.message
+  if (res.status && res.status >= 500) return 'The server had a problem. Please try again in a moment.'
+  return fallback
+}
+
+/** Machine-readable code from an API error, if any (e.g. 'BOOKING_OVERLAP'). */
+export function getErrorCode(err: unknown): string | undefined {
+  const data = (err as { response?: { data?: { detail?: { error_code?: string }; error_code?: string } } })?.response?.data
+  return data?.detail?.error_code ?? data?.error_code
+}
+
 // Every /api/admin route requires a staff JWT.
 http.interceptors.request.use((config) => {
   const token = getToken()

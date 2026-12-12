@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAdminBookings, useAdminRooms } from '../../hooks/useAdminApi'
 import { useTheme } from '../../contexts/ThemeContext'
+import { BOOKING_STATUS_LABEL as STATUS_LABEL, roomTypeColor, roomTypeLabel } from '../../lib/constants'
 import type { Booking, BookingStatus, Room } from '../../types/admin'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -27,9 +28,6 @@ const STATUS_COLOR: Record<BookingStatus, { bg: string; border: string; text: st
   rejected:  { bg: 'rgba(244,63,94,0.10)',   border: 'rgba(244,63,94,0.28)',   text: '#fda4af' },
 }
 
-const STATUS_LABEL: Record<BookingStatus, string> = {
-  confirmed: 'Confirmed', pending: 'Pending', completed: 'Completed', cancelled: 'Cancelled', rejected: 'Rejected',
-}
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December']
@@ -101,7 +99,7 @@ function BookingPopup({
           {room && (
             <div className="flex items-center justify-between py-2 border-b border-white/[0.06]">
               <span className="text-white/40">Room</span>
-              <span className="text-white font-medium">#{room.room_number} · <span className="capitalize">{room.type}</span></span>
+              <span className="text-white font-medium">#{room.room_number} · <span>{roomTypeLabel(room.type)}</span></span>
             </div>
           )}
           <div className="flex items-center justify-between">
@@ -139,12 +137,9 @@ function BookingPopup({
 // ─── Legend ───────────────────────────────────────────────────────────────────
 
 function Legend() {
-  const items: { status: BookingStatus; label: string }[] = [
-    { status: 'confirmed', label: 'Confirmed' },
-    { status: 'pending',   label: 'Pending' },
-    { status: 'completed', label: 'Completed' },
-    { status: 'cancelled', label: 'Cancelled' },
-  ]
+  const items: { status: BookingStatus; label: string }[] = (
+    ['confirmed', 'pending', 'completed', 'cancelled', 'rejected'] as const
+  ).map((status) => ({ status, label: STATUS_LABEL[status] }))
   return (
     <div className="flex items-center gap-4">
       {items.map(({ status, label }) => {
@@ -433,11 +428,11 @@ export default function Calendar() {
                     >
                       <div
                         className="w-2 h-2 rounded-full shrink-0"
-                        style={{ background: { single: '#60a5fa', double: '#a78bfa', suite: '#fbbf24', vip_suite: '#34d399' }[room.type] ?? '#fff' }}
+                        style={{ background: roomTypeColor(room.type) }}
                       />
                       <div className="min-w-0">
                         <p className="text-[11px] font-semibold text-white/80 leading-none truncate">Room {room.room_number}</p>
-                        <p className="text-[10px] text-white/30 capitalize mt-0.5">{room.type}</p>
+                        <p className="text-[10px] text-white/30 mt-0.5">{roomTypeLabel(room.type)}</p>
                       </div>
                     </div>
 

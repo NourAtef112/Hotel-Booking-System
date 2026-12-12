@@ -1,4 +1,6 @@
 import type ExcelJS from 'exceljs'
+import { BOOKING_STATUS_LABEL, roomTypeLabel } from './constants'
+import type { BookingStatus } from '../types/admin'
 
 // ── Colour palette (ARGB) ─────────────────────────────────────────────────
 const C = {
@@ -13,15 +15,16 @@ const C = {
   confirmedBg: 'FFD1FAE5', confirmedFg: 'FF065F46',
   pendingBg:   'FFFEF3C7', pendingFg:   'FF92400E',
   cancelledBg: 'FFFEE2E2', cancelledFg: 'FF991B1B',
+  rejectedBg:  'FFFFE4E6', rejectedFg:  'FF9F1239',
   completedBg: 'FFF3F4F6', completedFg: 'FF374151',
 } as const
 
-const STATUS_BG: Record<string, string> = {
-  confirmed: C.confirmedBg, pending: C.pendingBg,
+const STATUS_BG: Record<BookingStatus, string> = {
+  confirmed: C.confirmedBg, pending: C.pendingBg, rejected: C.rejectedBg,
   cancelled: C.cancelledBg, completed: C.completedBg,
 }
-const STATUS_FG: Record<string, string> = {
-  confirmed: C.confirmedFg, pending: C.pendingFg,
+const STATUS_FG: Record<BookingStatus, string> = {
+  confirmed: C.confirmedFg, pending: C.pendingFg, rejected: C.rejectedFg,
   cancelled: C.cancelledFg, completed: C.completedFg,
 }
 
@@ -142,11 +145,11 @@ export async function exportBookingsExcel(
       b.guest_email ?? '',
       b.guest_phone ?? '',
       room ? room.room_number : `#${b.room_id}`,
-      room ? room.type.charAt(0).toUpperCase() + room.type.slice(1) : '',
+      room ? roomTypeLabel(room.type) : '',
       b.start_date,
       b.end_date,
       nights,
-      b.status.charAt(0).toUpperCase() + b.status.slice(1),
+      BOOKING_STATUS_LABEL[b.status as BookingStatus] ?? b.status,
       room ? room.price_per_night : '',
       cost !== null ? Math.round(cost) : '',
     ])
@@ -175,7 +178,7 @@ export async function exportBookingsExcel(
       }
       // Status pill colour
       if (col === 10) {
-        const s = b.status
+        const s = b.status as BookingStatus
         fill(cell, STATUS_BG[s] ?? C.stripeBg)
         cell.font = { bold: true, size: 10, color: { argb: STATUS_FG[s] ?? 'FF000000' } }
         cell.alignment = { vertical: 'middle', horizontal: 'center' }
@@ -249,6 +252,7 @@ export async function exportOverviewExcel(
     ['Total Bookings', counts.total],
     ['Confirmed', counts.confirmed],
     ['Pending', counts.pending],
+    ['Rejected', counts.rejected ?? 0],
     ['Cancelled', counts.cancelled],
     ['Completed', counts.completed],
     ['Occupancy Rate', `${occupancy}%`],
