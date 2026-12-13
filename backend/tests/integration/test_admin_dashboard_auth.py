@@ -17,6 +17,8 @@ ADMIN_ENDPOINTS = [
     ("post", "/api/admin/bookings/manual"),
     ("patch", "/api/admin/bookings/1"),
     ("patch", "/api/admin/bookings/1/status"),
+    ("get", "/api/admin/messages"),
+    ("patch", "/api/admin/messages/1"),
 ]
 
 

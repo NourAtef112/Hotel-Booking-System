@@ -10,6 +10,8 @@ Routes (all prefixed with /api/admin by main.py):
   GET  /admin/bookings          → list all bookings (paginated)
   POST /admin/rooms             → create a new room
   POST /admin/bookings/manual   → create a booking on behalf of a guest
+  GET  /admin/messages          → contact-form messages, newest first
+  PATCH /admin/messages/{id}    → mark a message read or unread
 """
 
 from datetime import date as _date
@@ -21,7 +23,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_db
 from app.api.v1.auth import get_current_admin
+from app.models.models import ContactMessage
 from app.models.user import User
+from app.schemas.contact import ContactMessageResponse, ContactMessageUpdate
 from app.repositories.admin_repo import AdminRepository
 from app.services.booking_service import can_transition
 from app.schemas.admin import (
@@ -397,3 +401,35 @@ async def update_booking_status(
         end_date=str(updated.check_out),
         status=updated.status,
     )
+
+
+# ---------------------------------------------------------------------------
+# Contact-form messages
+# ---------------------------------------------------------------------------
+
+@router.get("/messages", response_model=list[ContactMessageResponse])
+async def list_messages(
+    skip: int = 0,
+    limit: int = 100,
+    session: AsyncSession = Depends(get_db),
+) -> list[ContactMessageResponse]:
+    limit = max(1, min(limit, 500))
+    result = await session.execute(
+        select(ContactMessage).order_by(ContactMessage.created_at.desc(), ContactMessage.id.desc()).offset(max(skip, 0)).limit(limit)
+    )
+    return [ContactMessageResponse.model_validate(m) for m in result.scalars().all()]
+
+
+@router.patch("/messages/{message_id}", response_model=ContactMessageResponse)
+async def update_message(
+    message_id: int,
+    body: ContactMessageUpdate,
+    session: AsyncSession = Depends(get_db),
+) -> ContactMessageResponse:
+    message = await session.get(ContactMessage, message_id)
+    if message is None:
+        raise HTTPException(status_code=404, detail="Message not found")
+    message.is_read = body.is_read
+    await session.commit()
+    await session.refresh(message)
+    return ContactMessageResponse.model_validate(message)
