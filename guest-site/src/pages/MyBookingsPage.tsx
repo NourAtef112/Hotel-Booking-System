@@ -1,9 +1,9 @@
-import { full, Section, Page, SITE } from '../layout'
+import { full, Section, Page } from '../layout'
 import MyBookingsSection from '../framer/my-bookings-section-1'
 
 export default function MyBookingsPage() {
     return (
-        <Page title={`My Bookings | ${SITE}`}>
+        <Page desktop={1200}>
             <Section>
                 <MyBookingsSection style={full} locale="" />
             </Section>

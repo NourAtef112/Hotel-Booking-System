@@ -1,15 +1,15 @@
-import { full, Section, Page, SITE } from '../layout'
+import { full, Section, Page, Framer } from '../layout'
 import ContactSection from '../framer/contact-section-1-contact'
 import ContactFaqs from '../framer/contact-section-2-fa-qs'
 
 export default function ContactPage() {
     return (
-        <Page title={`Contact the Housing Office | ${SITE}`}>
+        <Page desktop={1200}>
             <Section>
-                <ContactSection.Responsive style={full} />
+                <Framer C={ContactSection} style={full} />
             </Section>
             <Section>
-                <ContactFaqs.Responsive style={full} />
+                <Framer C={ContactFaqs} style={full} />
             </Section>
         </Page>
     )

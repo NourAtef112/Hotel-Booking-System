@@ -23,7 +23,7 @@
 }} Props
 
  */
-import { BookingWidget } from "./chunks/chunk-BHC2ZVW5.js";
+import { BookingWidget } from "./chunks/chunk-N4WL22BZ.js";
 import {
 	className as className2,
 	css as css2,
@@ -36,7 +36,7 @@ import { routes } from "./chunks/chunk-GIH2ITNG.js";
 import { Fragment as Fragment2 } from "react";
 import { ContextProviders } from "unframer";
 
-// /:https://framerusercontent.com/modules/FwK82KoDKKYU4w2L8dA9/b6w8rtFqAotu9pwJwE8d/PHF6F1LAO.js
+// /:https://framerusercontent.com/modules/FwK82KoDKKYU4w2L8dA9/FAqOBQduUP1zF2GmtwRf/PHF6F1LAO.js
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import {
 	addFonts,

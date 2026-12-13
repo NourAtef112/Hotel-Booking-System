@@ -22,14 +22,14 @@
 }} Props
 
  */
-import { GuestAuthForm } from "./chunks/chunk-RZK5H6YW.js";
+import { GuestAuthForm } from "./chunks/chunk-3EOAL2OL.js";
 import { routes } from "./chunks/chunk-GIH2ITNG.js";
 
 // virtual:register-section-1
 import { Fragment as Fragment2 } from "react";
 import { ContextProviders } from "unframer";
 
-// /:https://framerusercontent.com/modules/P5FtrFdKBAe3GLD8wwmY/bPGnsbLUV6EzH9ENdWhQ/UTE0arCek.js
+// /:https://framerusercontent.com/modules/P5FtrFdKBAe3GLD8wwmY/5ovMGRrtVd07aNwwAkqa/UTE0arCek.js
 import { jsx as _jsx } from "react/jsx-runtime";
 import {
 	addFonts,

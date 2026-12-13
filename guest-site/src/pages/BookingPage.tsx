@@ -1,11 +1,11 @@
-import { full, Section, Page, SITE } from '../layout'
+import { full, Section, Page, Framer } from '../layout'
 import BookingSection from '../framer/booking-section-1-quote'
 
 export default function BookingPage() {
     return (
-        <Page title={`Book a Room | ${SITE}`}>
+        <Page desktop={1200}>
             <Section>
-                <BookingSection.Responsive style={full} />
+                <Framer C={BookingSection} style={full} />
             </Section>
         </Page>
     )

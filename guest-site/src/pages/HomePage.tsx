@@ -1,4 +1,4 @@
-import { full, framerProps, Section, Page, SITE } from '../layout'
+import { full, framerProps, Section, Page, Framer } from '../layout'
 import HomeHero from '../framer/home-section-1-hero'
 import HomeBookingForm from '../framer/home-section-2-about'
 import HomeHighlights from '../framer/home-section-3-about'
@@ -9,27 +9,27 @@ import HomeFaqs from '../framer/home-section-8-fa-qs'
 
 export default function HomePage() {
     return (
-        <Page title={`${SITE} | Book Your Stay on Campus`}>
+        <Page desktop={1400}>
             <Section>
-                <HomeHero.Responsive style={full} />
+                <Framer C={HomeHero} style={full} />
             </Section>
             <Section>
-                <HomeBookingForm.Responsive style={full} />
+                <Framer C={HomeBookingForm} style={full} />
             </Section>
             <Section>
-                <HomeHighlights.Responsive style={full} />
+                <Framer C={HomeHighlights} style={full} />
             </Section>
             <Section>
-                <HomeRooms.Responsive style={full} {...framerProps({ UPX6wv6Ad: true })} />
+                <Framer C={HomeRooms} style={full} {...framerProps({ UPX6wv6Ad: true })} />
             </Section>
             <Section>
-                <HomeReviews.Responsive style={full} />
+                <Framer C={HomeReviews} style={full} />
             </Section>
             <Section>
-                <HomeGuides.Responsive style={full} />
+                <Framer C={HomeGuides} style={full} />
             </Section>
             <Section>
-                <HomeFaqs.Responsive style={full} {...framerProps({ aNiw4w8vb: '0px 30px 140px 30px' })} />
+                <Framer C={HomeFaqs} style={full} {...framerProps({ aNiw4w8vb: '0px 30px 140px 30px' })} />
             </Section>
         </Page>
     )

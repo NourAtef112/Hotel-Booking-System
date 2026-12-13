@@ -101,6 +101,9 @@ the `guest` service like the dashboard: same origin, `/api` forwarded to the
 backend, no CORS setup needed. See `guest-site/README.md` for how it is put
 together.
 
+Messages sent from the site's contact page are stored by the backend and
+appear under **Messages** in the dashboard.
+
 Visitors' browsers still load the site's photos, fonts and the room and guide
 lists from Framer's CDN (`framerusercontent.com`), so keep the Framer project.
 

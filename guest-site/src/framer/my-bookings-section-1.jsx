@@ -22,14 +22,14 @@
 }} Props
 
  */
-import { MyBookings } from "./chunks/chunk-Y7B2J4SH.js";
+import { MyBookings } from "./chunks/chunk-TBTVLVNQ.js";
 import { routes } from "./chunks/chunk-GIH2ITNG.js";
 
 // virtual:my-bookings-section-1
 import { Fragment as Fragment2 } from "react";
 import { ContextProviders } from "unframer";
 
-// /:https://framerusercontent.com/modules/KURubQeVSzNzv2YWPECf/EmxEFh4BHRt6J3XpSqwu/InI8VE15Y.js
+// /:https://framerusercontent.com/modules/KURubQeVSzNzv2YWPECf/fIgZQCzeHNhtsePZ53cY/InI8VE15Y.js
 import { jsx as _jsx } from "react/jsx-runtime";
 import {
 	addFonts,

@@ -11,7 +11,7 @@ import './framer/styles.css'
 
 import Header from './framer/header'
 import Footer from './framer/footer'
-import { full, Section } from './layout'
+import { full, LAYOUT_DESKTOP_MIN, Section, useBreakpoint, type Breakpoint } from './layout'
 
 const HomePage = lazy(() => import('./pages/HomePage'))
 const AboutPage = lazy(() => import('./pages/AboutPage'))
@@ -36,38 +36,58 @@ function ScrollToTop() {
     return null
 }
 
+// The header floats over the page and stays on screen while scrolling, inset
+// from the edges on tablets and phones, as on the published Framer site.
+const HEADER_INSET: Record<Breakpoint, string> = { Desktop: '0px', Tablet: '16px 30px', Phone: '10px 20px' }
+
+function SiteHeader() {
+    const breakpoint = useBreakpoint(LAYOUT_DESKTOP_MIN)
+    return (
+        <header style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 10, padding: HEADER_INSET[breakpoint], pointerEvents: 'none' }}>
+            <div style={{ pointerEvents: 'auto' }}>
+                <Section>
+                    <Header style={full} variant={breakpoint === 'Desktop' ? 'Desktop' : 'Phone Close'} locale="" />
+                </Section>
+            </div>
+        </header>
+    )
+}
+
+function SiteFooter() {
+    const breakpoint = useBreakpoint(LAYOUT_DESKTOP_MIN)
+    return (
+        <Section>
+            <Footer style={full} variant={breakpoint} locale="" />
+        </Section>
+    )
+}
+
 export default function App() {
     const navigate = useNavigate()
     return (
         <UnframerProvider navigate={navigate}>
             <ScrollToTop />
             <div style={{ position: 'relative', width: '100%' }}>
-                <header style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10 }}>
-                    <Section>
-                        <Header.Responsive style={full} variants={{ base: 'Phone Close', md: 'Desktop' }} />
-                    </Section>
-                </header>
+                <SiteHeader />
                 <Suspense fallback={<div style={{ minHeight: '100vh' }} />}>
-                <Routes>
-                    <Route path="/" element={<HomePage />} />
-                    <Route path="/about" element={<AboutPage />} />
-                    <Route path="/rooms" element={<RoomsPage />} />
-                    <Route path="/rooms/:slug" element={<RoomPage />} />
-                    <Route path="/booking" element={<BookingPage />} />
-                    <Route path="/my-bookings" element={<MyBookingsPage />} />
-                    <Route path="/login" element={<LoginPage />} />
-                    <Route path="/register" element={<RegisterPage />} />
-                    <Route path="/contact" element={<ContactPage />} />
-                    <Route path="/team" element={<TeamPage />} />
-                    <Route path="/review" element={<ReviewPage />} />
-                    <Route path="/blog" element={<BlogPage />} />
-                    <Route path="/blog/:slug" element={<ArticlePage />} />
-                    <Route path="*" element={<NotFoundPage />} />
-                </Routes>
+                    <Routes>
+                        <Route path="/" element={<HomePage />} />
+                        <Route path="/about" element={<AboutPage />} />
+                        <Route path="/rooms" element={<RoomsPage />} />
+                        <Route path="/rooms/:slug" element={<RoomPage />} />
+                        <Route path="/booking" element={<BookingPage />} />
+                        <Route path="/my-bookings" element={<MyBookingsPage />} />
+                        <Route path="/login" element={<LoginPage />} />
+                        <Route path="/register" element={<RegisterPage />} />
+                        <Route path="/contact" element={<ContactPage />} />
+                        <Route path="/team" element={<TeamPage />} />
+                        <Route path="/review" element={<ReviewPage />} />
+                        <Route path="/blog" element={<BlogPage />} />
+                        <Route path="/blog/:slug" element={<ArticlePage />} />
+                        <Route path="*" element={<NotFoundPage />} />
+                    </Routes>
                 </Suspense>
-                <Section>
-                    <Footer.Responsive style={full} variants={{ base: 'Phone', md: 'Tablet', lg: 'Desktop' }} />
-                </Section>
+                <SiteFooter />
             </div>
         </UnframerProvider>
     )

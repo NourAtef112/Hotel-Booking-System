@@ -1,6 +1,7 @@
 import { useParams } from 'react-router-dom'
-import { full, Section, Page, SITE } from '../layout'
-import { ROOMS } from '../content'
+import { full, Section, Page, SITE, Framer } from '../layout'
+import { ROOMS, type RoomContent } from '../content'
+import { CmsPage, image, text, useCmsItem } from '../cms'
 import NotFoundPage from './NotFoundPage'
 import RoomHero from '../framer/room-section-1-hero'
 import RoomHowItWorks from '../framer/room-section-2-how-it-works'
@@ -8,33 +9,62 @@ import RoomAbout from '../framer/room-section-3-about'
 import RoomReviews from '../framer/room-section-4-review'
 import RoomFaqs from '../framer/room-section-5-fa-qs'
 
-export default function RoomPage() {
-    const { slug } = useParams()
-    const room = ROOMS.find((r) => r.slug === slug)
-    if (!room) return <NotFoundPage />
+type HeroProps = { title: string; title2: string; paragraph: string; image?: { src: string; srcSet?: string; alt?: string } }
+
+// Framer CMS "services-posts" field ids
+const F = { title: 'rvjjLRQEC', slug: 'h9WoxN2gj', paragraph: 'HtZvcFSFQ', title2: 'STsXGfJKl', image: 'Uxdsphe1C' }
+
+function fromSaved(room: RoomContent): HeroProps {
+    return { title: room.name, title2: room.tagline, paragraph: room.description, image: { src: room.image, alt: room.name } }
+}
+
+function RoomView({ hero }: { hero: HeroProps }) {
     return (
-        <Page title={`${room.name} | ${SITE}`} style={{ gap: 160, padding: '140px 20px' }}>
+        <Page desktop={1400} title={`${hero.title} - ${SITE}`} image={hero.image?.src}>
             <Section>
-                <RoomHero.Responsive
-                    style={full}
-                    title={room.name}
-                    title2={room.tagline}
-                    paragraph={room.description}
-                    image={{ src: room.image, alt: room.name }}
-                />
+                <Framer C={RoomHero} style={full} {...hero} />
             </Section>
             <Section>
-                <RoomHowItWorks.Responsive style={full} />
+                <Framer C={RoomHowItWorks} style={full} />
             </Section>
             <Section>
-                <RoomAbout.Responsive style={full} />
+                <Framer C={RoomAbout} style={full} />
             </Section>
             <Section>
-                <RoomReviews.Responsive style={full} />
+                <Framer C={RoomReviews} style={full} />
             </Section>
             <Section>
-                <RoomFaqs.Responsive style={full} />
+                <Framer C={RoomFaqs} style={full} />
             </Section>
         </Page>
+    )
+}
+
+function LiveRoom({ slug, saved }: { slug: string; saved?: RoomContent }) {
+    const item = useCmsItem('services-posts', F.slug, Object.values(F), slug)
+    if (!item) return saved ? <RoomView hero={fromSaved(saved)} /> : <NotFoundPage />
+    const fallback = saved ? fromSaved(saved) : undefined
+    return (
+        <RoomView
+            hero={{
+                title: text(item[F.title]) ?? fallback?.title ?? '',
+                title2: text(item[F.title2]) ?? fallback?.title2 ?? '',
+                paragraph: text(item[F.paragraph]) ?? fallback?.paragraph ?? '',
+                image: image(item[F.image]) ?? fallback?.image,
+            }}
+        />
+    )
+}
+
+export default function RoomPage() {
+    const { slug = '' } = useParams()
+    const saved = ROOMS.find((r) => r.slug === slug)
+    return (
+        <CmsPage
+            key={slug}
+            live={<LiveRoom slug={slug} saved={saved} />}
+            loading={saved ? <RoomView hero={fromSaved(saved)} /> : <Page desktop={1400}><div style={{ minHeight: '100vh' }} /></Page>}
+            failed={saved ? <RoomView hero={fromSaved(saved)} /> : <NotFoundPage />}
+        />
     )
 }

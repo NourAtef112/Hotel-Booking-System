@@ -10,9 +10,12 @@ same as the Framer site and runs on the university's own server.
 |---|---|
 | `src/framer/` | **Generated.** One file per Framer component, plus `styles.css`. Never edit by hand: rerun the export instead. |
 | `src/pages/` | One file per page. Each lists that page's Framer sections in the same order as in Framer. |
-| `src/App.tsx` | Routes, header and footer. Pages load on demand. |
-| `src/layout.tsx` | The page frame and the per-section wrapper (a section that fails or waits does not blank the page). |
-| `src/content.ts` | Room and article text for the detail pages (`/rooms/:slug`, `/blog/:slug`). Keep it in step with the Framer CMS. |
+| `src/App.tsx` | Routes, the fixed header and the footer. Pages load on demand. |
+| `src/layout.tsx` | Framer's breakpoints (Phone < 810 px, Tablet, Desktop from the page's design width: 1400 or 1200 px), the `Framer` wrapper that shows each section in the variant Framer would, the page frame and the `<head>` tags. |
+| `src/cms.tsx` | Reads one Framer CMS item by slug for the room and guide pages, like a Framer detail page. |
+| `src/content.ts` | Saved copy of the room and guide text, shown while the CMS loads or if it can't be reached. |
+| `src/contactForm.ts` | Sends the Framer contact form to `/api/v1/contact` (Framer's form service refuses other hosts). Staff read messages under **Messages** in the dashboard. |
+| `vite.config.ts` | Exposes the exported CMS collections and each section's breakpoint variants, and writes a copy of `index.html` per room and guide page with its own title and preview image. |
 
 The booking form, sign-in/register form and My Bookings list are Framer code
 components; their source is in `../framer/`. They call the API at
@@ -42,4 +45,11 @@ Point the proxy elsewhere with `API_PROXY_TARGET=https://... npm run dev`.
 ## Production
 
 Built and served by the `guest` service in `../docker-compose.prod.yml`
-(nginx, with `/api` forwarded to the backend). See `../DEPLOYMENT.md`.
+(nginx with `../deploy/nginx/guest.conf`: `/api` forwarded to the backend,
+unknown addresses answer 404). See `../DEPLOYMENT.md`.
+
+## What still comes from Framer
+
+The exported code loads photos, fonts and the room and guide lists from
+Framer's CDN (`framerusercontent.com`) in visitors' browsers. Keep the Framer
+project (a free plan is enough); deleting it would remove those files.

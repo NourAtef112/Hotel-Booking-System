@@ -1,11 +1,11 @@
-import { full, Section, Page, SITE } from '../layout'
+import { full, Section, Page, Framer } from '../layout'
 import BlogList from '../framer/blog-section-1-blog'
 
 export default function BlogPage() {
     return (
-        <Page title={`Guides | ${SITE}`}>
+        <Page desktop={1200}>
             <Section>
-                <BlogList.Responsive style={full} />
+                <Framer C={BlogList} style={full} />
             </Section>
         </Page>
     )

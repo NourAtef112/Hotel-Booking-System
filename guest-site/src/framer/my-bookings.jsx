@@ -31,7 +31,7 @@
 }} Props
 
  */
-import { MyBookings } from "./chunks/chunk-Y7B2J4SH.js";
+import { MyBookings } from "./chunks/chunk-TBTVLVNQ.js";
 import { routes } from "./chunks/chunk-GIH2ITNG.js";
 
 // virtual:my-bookings

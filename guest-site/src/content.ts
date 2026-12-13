@@ -1,8 +1,8 @@
-// Content for the room and article detail pages (rooms/:slug, blog/:slug).
+// Saved copy of the room and article detail pages (rooms/:slug, blog/:slug).
 //
-// In Framer these pages read the "services-posts" and "blog-posts" CMS
-// collections. The exported detail sections take that content as props, so
-// it lives here. Keep it in step with the Framer CMS: if you edit a room or an
+// The pages read the live Framer CMS ("services-posts", "blog-posts"); this
+// copy is shown while the CMS loads and if Framer's CDN cannot be reached.
+// Keep it roughly in step with the Framer CMS: when you add or edit a room or
 // article in Framer, update the matching entry below.
 
 export type RoomContent = {

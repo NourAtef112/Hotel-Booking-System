@@ -14,7 +14,9 @@ ENV VITE_API_BASE_URL=""
 RUN npm run build
 
 FROM nginx:1.27-alpine
-COPY deploy/nginx/spa.conf /etc/nginx/conf.d/default.conf
+# deploy/nginx/spa.conf for the dashboard, deploy/nginx/guest.conf for the guest site
+ARG NGINX_CONF=deploy/nginx/spa.conf
+COPY ${NGINX_CONF} /etc/nginx/conf.d/default.conf
 COPY --from=build /src/dist /usr/share/nginx/html
 EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://localhost/ >/dev/null || exit 1

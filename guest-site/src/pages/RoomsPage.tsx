@@ -1,4 +1,4 @@
-import { full, Section, Page, SITE } from '../layout'
+import { full, Section, Page, Framer } from '../layout'
 import RoomsHero from '../framer/rooms-section-1-hero'
 import RoomsAbout from '../framer/rooms-section-2-about'
 import RoomsList from '../framer/rooms-section-3-services'
@@ -6,18 +6,18 @@ import RoomsHowItWorks from '../framer/rooms-section-4-how-it-works'
 
 export default function RoomsPage() {
     return (
-        <Page title={`Rooms | ${SITE}`}>
+        <Page desktop={1400}>
             <Section>
-                <RoomsHero.Responsive style={full} />
+                <Framer C={RoomsHero} style={full} />
             </Section>
             <Section>
-                <RoomsAbout.Responsive style={full} />
+                <Framer C={RoomsAbout} style={full} />
             </Section>
             <Section>
-                <RoomsList.Responsive style={full} />
+                <Framer C={RoomsList} style={full} />
             </Section>
             <Section>
-                <RoomsHowItWorks.Responsive style={full} />
+                <Framer C={RoomsHowItWorks} style={full} />
             </Section>
         </Page>
     )

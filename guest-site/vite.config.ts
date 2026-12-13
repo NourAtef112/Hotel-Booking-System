@@ -1,10 +1,98 @@
-import { defineConfig } from 'vite'
+import fs from 'node:fs'
+import path from 'node:path'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import { ARTICLES, ROOMS } from './src/content'
+
+// Exposes the Framer CMS collections that unframer exported, as
+// `import collections from 'virtual:framer-collections'`, keyed by the
+// collection name in Framer (e.g. "services-posts"). The generated chunk file
+// names change on every export, so they are found by content at build time.
+function framerCollections(): Plugin {
+    const id = 'virtual:framer-collections'
+    const resolved = '\0' + id
+    const chunksDir = path.resolve(__dirname, 'src/framer/chunks')
+    return {
+        name: 'framer-collections',
+        resolveId: (source) => (source === id ? resolved : undefined),
+        load(loadId) {
+            if (loadId !== resolved) return
+            const lines: string[] = []
+            const entries: string[] = []
+            for (const file of fs.readdirSync(chunksDir).filter((f) => f.endsWith('.js')).sort()) {
+                const full = path.join(chunksDir, file)
+                const code = fs.readFileSync(full, 'utf8')
+                const exported = /^var stdin_default = (\w+);$/m.exec(code)
+                if (!exported) continue
+                const name = new RegExp(`var ${exported[1]} = \\{ collectionByLocaleId: .*displayName: "([^"]+)"`).exec(code)
+                if (!name) continue
+                this.addWatchFile(full)
+                const local = `collection${entries.length}`
+                lines.push(`import { stdin_default as ${local} } from ${JSON.stringify(full)}`)
+                entries.push(`${JSON.stringify(name[1])}: ${local}`)
+            }
+            return `${lines.join('\n')}\nexport default { ${entries.join(', ')} }\n`
+        },
+    }
+}
+
+// Lets src/layout.tsx choose section variants with Framer's own breakpoints.
+// unframer's .Responsive switches at 768/1200 px, while Framer switches at
+// 810 px and at each page's desktop width (1200 or 1400 px). Each generated
+// component keeps its breakpoint-to-variant map in a local variable; this
+// exposes it as Component.breakpointVariants without editing the files.
+function framerBreakpointVariants(): Plugin {
+    return {
+        name: 'framer-breakpoint-variants',
+        transform(code, id) {
+            if (!/[\\/]src[\\/]framer[\\/][^\\/]+\.jsx$/.test(id)) return
+            if (!code.includes('var defaultResponsiveVariants =')) return
+            return {
+                code: `${code}\ntry { ComponentWithRoot.breakpointVariants = defaultResponsiveVariants } catch {}\n`,
+                map: null,
+            }
+        },
+    }
+}
+
+// Link previews (WhatsApp, Facebook, search results) read the HTML without
+// running the app, so each room and guide page gets a copy of index.html with
+// its own title and image, as Framer serves them. nginx picks these files up
+// before falling back to index.html.
+function detailPageHeads(): Plugin {
+    const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+    return {
+        name: 'detail-page-heads',
+        apply: 'build',
+        writeBundle(options) {
+            const outDir = options.dir || path.resolve(__dirname, 'dist')
+            const base = fs.readFileSync(path.join(outDir, 'index.html'), 'utf8')
+            const pages = [
+                ...ROOMS.map((r) => ({ path: `rooms/${r.slug}`, title: `${r.name} - E-JUST Guest House`, image: r.image })),
+                ...ARTICLES.map((a) => ({ path: `blog/${a.slug}`, title: `${a.title} - E-JUST Guest House`, image: a.image })),
+            ]
+            for (const page of pages) {
+                const title = escape(page.title)
+                const image = escape(page.image)
+                const html = base
+                    .replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`)
+                    .replace(/(<meta property="og:title" content=")[^"]*"/, `$1${title}"`)
+                    .replace(/(<meta name="twitter:title" content=")[^"]*"/, `$1${title}"`)
+                    .replace(
+                        '</head>',
+                        `    <meta property="og:image" content="${image}" />\n        <meta name="twitter:image" content="${image}" />\n    </head>`,
+                    )
+                fs.mkdirSync(path.join(outDir, page.path), { recursive: true })
+                fs.writeFileSync(path.join(outDir, page.path, 'index.html'), html)
+            }
+        },
+    }
+}
 
 // In development the API calls go to /api on this server and are proxied to
 // the backend (default http://localhost:8000, override with API_PROXY_TARGET).
 export default defineConfig({
-    plugins: [react()],
+    plugins: [react(), framerCollections(), framerBreakpointVariants(), detailPageHeads()],
     // The Framer runtime (unframer) is one ~930 kB chunk shared by every page.
     build: { chunkSizeWarningLimit: 1000 },
     server: {

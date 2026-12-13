@@ -32,7 +32,7 @@
 }} Props
 
  */
-import { BookingWidget } from "./chunks/chunk-BHC2ZVW5.js";
+import { BookingWidget } from "./chunks/chunk-N4WL22BZ.js";
 import { routes } from "./chunks/chunk-GIH2ITNG.js";
 
 // virtual:booking-widget
