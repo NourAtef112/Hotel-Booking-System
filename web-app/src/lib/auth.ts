@@ -1,7 +1,7 @@
 const TOKEN_KEY = 'ejust_admin_token'
 
 /** Why the user was sent to the login page; shown as a notice there. */
-export type LogoutReason = 'expired' | 'not_staff'
+export type LogoutReason = 'expired' | 'not_staff' | 'disabled'
 
 export interface TokenPayload {
   sub?: string

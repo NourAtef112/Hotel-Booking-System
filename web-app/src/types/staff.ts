@@ -1,0 +1,54 @@
+/** Mirrors backend/app/core/permissions.py. */
+export type Perm =
+  | 'bookings.view'
+  | 'bookings.create'
+  | 'bookings.edit'
+  | 'bookings.status'
+  | 'rooms.view'
+  | 'rooms.manage'
+  | 'guests.view'
+  | 'guests.view_pii'
+  | 'staff.manage'
+  | 'audit.view'
+
+export type StaffRole = 'admin' | 'manager' | 'front_desk' | 'housekeeping' | 'maintenance' | 'viewer'
+
+/** GET /api/v1/auth/me */
+export interface Me {
+  id: number
+  full_name: string
+  email: string
+  role: StaffRole | 'guest'
+  permissions: Perm[]
+}
+
+export interface StaffMember {
+  id: number
+  email: string
+  full_name: string
+  role: StaffRole
+  is_active: boolean
+  created_at: string
+}
+
+export interface StaffCreate {
+  email: string
+  full_name: string
+  role: StaffRole
+  password?: string
+}
+
+export interface StaffUpdate {
+  full_name?: string
+  role?: StaffRole
+}
+
+export interface StaffCreated {
+  member: StaffMember
+  temporary_password: string | null
+}
+
+export interface RoleInfo {
+  role: StaffRole
+  permissions: Perm[]
+}

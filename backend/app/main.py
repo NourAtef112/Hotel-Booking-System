@@ -9,6 +9,7 @@ from app.api.v1 import api_router
 from app.api.v1.payment_router import router as payment_router
 from app.api.v1.ws_availability import router as ws_router
 from app.api.admin_routes import router as admin_router
+from app.api.admin_staff import router as staff_router
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal, create_all_tables
 from app.mocks.seed_rooms import run_seed
@@ -39,6 +40,7 @@ app.add_exception_handler(Exception, generic_exception_handler)
 app.include_router(api_router, prefix="/api/v1")
 app.include_router(ws_router)
 app.include_router(admin_router, prefix="/api/admin", tags=["admin"])
+app.include_router(staff_router, prefix="/api/admin")
 if settings.PAYMENTS_ENABLED:
     app.include_router(payment_router)
 

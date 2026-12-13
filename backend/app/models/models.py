@@ -24,7 +24,7 @@ class User(Base):
     hashed_password = Column(String(512), nullable=True)
     full_name = Column(String(255), nullable=False)
     role = Column(
-        Enum("guest", "admin", name="user_role"),
+        Enum("guest", "admin", "manager", "front_desk", "housekeeping", "maintenance", "viewer", name="user_role"),
         default="guest",
         nullable=False,
     )

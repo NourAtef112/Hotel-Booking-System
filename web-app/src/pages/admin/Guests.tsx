@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useCan } from '../../contexts/AuthContext'
 import { useAdminRooms, useGuestDetail, useGuestsPage } from '../../hooks/useAdminApi'
 import { adminApi, getErrorMessage } from '../../lib/apiClient'
 import { BOOKING_STATUS_CONFIG as STATUS_CONFIG, roomTypeLabel } from '../../lib/constants'
@@ -39,6 +40,7 @@ function GuestIdentity({ guest }: { guest: GuestSummary }) {
   const [pii, setPii] = useState<GuestPII | null>(null)
   const [revealing, setRevealing] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const canReveal = useCan('guests.view_pii')
 
   async function reveal() {
     setRevealing(true)
@@ -63,7 +65,7 @@ function GuestIdentity({ guest }: { guest: GuestSummary }) {
       <div className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.05]">
         <div className="flex items-center justify-between gap-2 mb-1">
           <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium">National ID</p>
-          {guest.national_id_masked && (
+          {canReveal && guest.national_id_masked && (
             pii ? (
               <button type="button" onClick={() => setPii(null)}
                 className="text-[10px] text-white/40 hover:text-white/70 transition-colors">

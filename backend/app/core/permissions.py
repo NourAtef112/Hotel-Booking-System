@@ -1,0 +1,63 @@
+"""
+permissions.py — Staff roles and what each one may do.
+
+Roles are stored on users.role. Permissions are not stored anywhere: they are
+derived from the role through ROLE_PERMISSIONS, so changing what a role can do
+is a code change that goes through review.
+
+`admin` is kept as a superuser (same as manager) so existing accounts, the
+Framer staff login and scripts/create_admin.py keep working.
+"""
+
+from __future__ import annotations
+
+from enum import Enum
+
+
+class Perm(str, Enum):
+    BOOKINGS_VIEW = "bookings.view"
+    BOOKINGS_CREATE = "bookings.create"
+    BOOKINGS_EDIT = "bookings.edit"
+    BOOKINGS_STATUS = "bookings.status"
+    ROOMS_VIEW = "rooms.view"
+    ROOMS_MANAGE = "rooms.manage"
+    GUESTS_VIEW = "guests.view"
+    GUESTS_VIEW_PII = "guests.view_pii"
+    STAFF_MANAGE = "staff.manage"
+    AUDIT_VIEW = "audit.view"
+
+
+GUEST_ROLE = "guest"
+
+ROLE_PERMISSIONS: dict[str, frozenset[Perm]] = {
+    "admin": frozenset(Perm),
+    "manager": frozenset(Perm),
+    "front_desk": frozenset({
+        Perm.BOOKINGS_VIEW, Perm.BOOKINGS_CREATE, Perm.BOOKINGS_EDIT, Perm.BOOKINGS_STATUS,
+        Perm.ROOMS_VIEW, Perm.GUESTS_VIEW,
+    }),
+    # Housekeeping and maintenance plan their work around who is in which room,
+    # so both read bookings (the dashboard's room views need them).
+    "housekeeping": frozenset({Perm.BOOKINGS_VIEW, Perm.ROOMS_VIEW}),
+    "maintenance": frozenset({Perm.BOOKINGS_VIEW, Perm.ROOMS_VIEW}),
+    # Read-only oversight (reports, audits).
+    "viewer": frozenset({Perm.BOOKINGS_VIEW, Perm.ROOMS_VIEW, Perm.GUESTS_VIEW, Perm.AUDIT_VIEW}),
+}
+
+STAFF_ROLES: tuple[str, ...] = tuple(ROLE_PERMISSIONS)
+ALL_ROLES: tuple[str, ...] = (GUEST_ROLE, *STAFF_ROLES)
+
+# Only an admin may hand out (or take away) the admin role.
+ADMIN_ONLY_ROLES = frozenset({"admin"})
+
+
+def permissions_for(role: str | None) -> frozenset[Perm]:
+    return ROLE_PERMISSIONS.get(role or "", frozenset())
+
+
+def is_staff(role: str | None) -> bool:
+    return role in ROLE_PERMISSIONS
+
+
+def has_perm(role: str | None, perm: Perm) -> bool:
+    return perm in permissions_for(role)

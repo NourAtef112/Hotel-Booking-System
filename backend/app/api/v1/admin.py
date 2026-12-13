@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.auth import get_current_admin
+from app.api.v1.auth import require
+from app.core.permissions import Perm
 from app.core.database import get_db
 from app.repositories.sql_booking_repository import SQLBookingRepository
 from app.schemas.booking import BookingPublic, BookingStatusUpdate
@@ -21,7 +22,7 @@ def get_booking_repo(db: AsyncSession = Depends(get_db)) -> SQLBookingRepository
     status_code=200,
 )
 async def list_all_bookings(
-    _admin=Depends(get_current_admin),
+    _admin=Depends(require(Perm.BOOKINGS_VIEW)),
     repo=Depends(get_booking_repo),
 ) -> list[BookingPublic]:
     bookings = await repo.get_all_bookings()
@@ -40,7 +41,7 @@ async def list_all_bookings(
 async def update_booking_status(
     booking_id: int,
     body: BookingStatusUpdate,
-    _admin=Depends(get_current_admin),
+    _admin=Depends(require(Perm.BOOKINGS_STATUS)),
     repo=Depends(get_booking_repo),
     db: AsyncSession = Depends(get_db),
 ) -> BookingPublic:

@@ -2,7 +2,8 @@
 admin_routes.py — Admin dashboard endpoints.
 
 Every route requires a valid JWT for a user with role == "admin"
-(enforced once, at router level, via get_current_admin). Guests get 403,
+(get_current_staff, at router level), and each route also requires the
+permission it needs (app.core.permissions). Guests get 403 NOT_STAFF,
 anonymous callers get 401. These routes expose guest PII (phone numbers,
 national IDs), so the guard must never be removed.
 
@@ -23,7 +24,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api import admin_errors as errors
 from app.api.deps import get_db
-from app.api.v1.auth import get_current_admin
+from app.api.v1.auth import get_current_staff, require
+from app.core.permissions import Perm
 from app.models.user import User
 from app.repositories.admin_repo import AdminRepository
 from app.repositories.guest_repo import GuestRepository, clean
@@ -44,7 +46,7 @@ from app.schemas.admin import (
     RoomUpdate,
 )
 
-router = APIRouter(dependencies=[Depends(get_current_admin)])
+router = APIRouter(dependencies=[Depends(get_current_staff)])
 
 # PII reveals are recorded here until the audit log (roadmap item 6) exists.
 # Uvicorn only configures its own loggers, so give this one a handler or INFO is dropped.
@@ -112,7 +114,7 @@ async def _update_guest_of(session: AsyncSession, booking, fields: dict) -> None
 # GET /admin/rooms
 # ---------------------------------------------------------------------------
 
-@router.get("/rooms", response_model=list[RoomResponse])
+@router.get("/rooms", response_model=list[RoomResponse], dependencies=[Depends(require(Perm.ROOMS_VIEW))])
 async def get_all_rooms(
     skip: int = 0,
     limit: int = 200,
@@ -135,7 +137,7 @@ async def get_all_rooms(
 # GET /admin/bookings
 # ---------------------------------------------------------------------------
 
-@router.get("/bookings", response_model=list[BookingResponse])
+@router.get("/bookings", response_model=list[BookingResponse], dependencies=[Depends(require(Perm.BOOKINGS_VIEW))])
 async def get_all_bookings(
     skip: int = 0,
     limit: int = 100,
@@ -151,7 +153,7 @@ async def get_all_bookings(
 # POST /admin/rooms
 # ---------------------------------------------------------------------------
 
-@router.post("/rooms", response_model=RoomResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/rooms", response_model=RoomResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require(Perm.ROOMS_MANAGE))])
 async def create_room(
     room: RoomCreate,
     session: AsyncSession = Depends(get_db),
@@ -184,7 +186,7 @@ async def create_room(
 # PATCH /admin/rooms/{room_id}  — edit room details
 # ---------------------------------------------------------------------------
 
-@router.patch("/rooms/{room_id}", response_model=RoomResponse)
+@router.patch("/rooms/{room_id}", response_model=RoomResponse, dependencies=[Depends(require(Perm.ROOMS_MANAGE))])
 async def update_room(
     room_id: int,
     payload: RoomUpdate,
@@ -221,7 +223,7 @@ async def update_room(
 # DELETE /admin/rooms/{room_id}  — soft-delete room
 # ---------------------------------------------------------------------------
 
-@router.delete("/rooms/{room_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/rooms/{room_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require(Perm.ROOMS_MANAGE))])
 async def delete_room(
     room_id: int,
     session: AsyncSession = Depends(get_db),
@@ -237,7 +239,7 @@ async def delete_room(
 # POST /admin/bookings/manual
 # ---------------------------------------------------------------------------
 
-@router.post("/bookings/manual", response_model=BookingResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/bookings/manual", response_model=BookingResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require(Perm.BOOKINGS_CREATE))])
 async def create_manual_booking(
     booking: ManualBookingCreate,
     session: AsyncSession = Depends(get_db),
@@ -291,7 +293,7 @@ async def create_manual_booking(
 # PATCH /admin/bookings/{booking_id}  — edit booking details
 # ---------------------------------------------------------------------------
 
-@router.patch("/bookings/{booking_id}", response_model=BookingResponse)
+@router.patch("/bookings/{booking_id}", response_model=BookingResponse, dependencies=[Depends(require(Perm.BOOKINGS_EDIT))])
 async def update_booking(
     booking_id: int,
     payload: BookingUpdate,
@@ -339,7 +341,7 @@ async def update_booking(
     return booking_response(await repo.get_booking_with_user(booking_id))
 
 
-@router.patch("/bookings/{booking_id}/status", response_model=BookingResponse)
+@router.patch("/bookings/{booking_id}/status", response_model=BookingResponse, dependencies=[Depends(require(Perm.BOOKINGS_STATUS))])
 async def update_booking_status(
     booking_id: int,
     payload: BookingStatusUpdate,
@@ -372,7 +374,7 @@ async def update_booking_status(
 # GUESTS — directory, profile, PII reveal
 # ---------------------------------------------------------------------------
 
-@router.get("/guests", response_model=GuestPage)
+@router.get("/guests", response_model=GuestPage, dependencies=[Depends(require(Perm.GUESTS_VIEW))])
 async def list_guests(
     q: str | None = Query(default=None, max_length=100, description="Name, e-mail, phone, university ID, or exact national ID"),
     sort: GuestSort = "last_visit",
@@ -393,7 +395,7 @@ async def list_guests(
     )
 
 
-@router.get("/guests/{guest_id}", response_model=GuestDetail)
+@router.get("/guests/{guest_id}", response_model=GuestDetail, dependencies=[Depends(require(Perm.GUESTS_VIEW))])
 async def get_guest(guest_id: int, session: AsyncSession = Depends(get_db)) -> GuestDetail:
     repo = GuestRepository(session)
     stats = await repo.stats_for(guest_id)
@@ -414,11 +416,10 @@ async def get_guest(guest_id: int, session: AsyncSession = Depends(get_db)) -> G
 async def reveal_guest_pii(
     guest_id: int,
     request: Request,
-    admin=Depends(get_current_admin),
+    admin=Depends(require(Perm.GUESTS_VIEW_PII)),
     session: AsyncSession = Depends(get_db),
 ) -> GuestPII:
-    """Unmasked national ID. Admin-only today; roadmap item 5 narrows this to
-    the guests.view_pii permission and item 6 writes it to the audit log."""
+    """Unmasked national ID, for roles with guests.view_pii."""
     guest = await GuestRepository(session).get(guest_id)
     if guest is None:
         raise errors.guest_not_found(guest_id)

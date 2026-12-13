@@ -12,6 +12,7 @@ from app.core.exceptions import (
     InvalidTokenError,
 )
 from app.core.firebase import verify_firebase_token_async
+from app.core.permissions import Perm, is_staff, permissions_for
 from app.repositories import user_repository
 from app.schemas.auth import (
     FirebaseLoginRequest,
@@ -28,7 +29,7 @@ from app.schemas.auth import (
     UpdateProfileRequest,
 )
 from app.schemas.common import ErrorResponse
-from app.schemas.user import UserPublic
+from app.schemas.user import MePublic, UserPublic
 from app.services import auth_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -42,7 +43,19 @@ async def get_current_user(
     token: str = Depends(oauth2_scheme),
     session: AsyncSession = Depends(get_db),
 ):
-    """Decode Bearer token (Firebase ID token or custom JWT) and return the User."""
+    """Decode Bearer token (Firebase ID token or custom JWT) and return the active User."""
+    user = await _resolve_user(token, session)
+    if not getattr(user, "is_active", True):
+        # Checked on every request, so deactivating a staff account takes effect at once.
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={"error_code": "ACCOUNT_DISABLED", "message": "This account has been deactivated"},
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return user
+
+
+async def _resolve_user(token: str, session: AsyncSession):
     if auth_service.is_token_blacklisted(token):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -68,18 +81,52 @@ async def get_current_user(
         )
 
 
-async def get_current_admin(
+async def get_current_staff(
     current_user=Depends(get_current_user),
 ):
-    """Same as get_current_user but additionally enforces role == admin."""
-    if current_user.role != "admin":
+    """The current user, who must hold a staff role (see app.core.permissions)."""
+    if not is_staff(current_user.role):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             # NOT_STAFF tells the dashboard to end the session (wrong kind of account),
-            # as opposed to a permission-specific 403 where the session stays.
+            # as opposed to FORBIDDEN (a missing permission), where the session stays.
             detail={"error_code": "NOT_STAFF", "message": "Staff access required"},
         )
     return current_user
+
+
+# Older name, kept for callers outside the dashboard API.
+get_current_admin = get_current_staff
+
+_PERM_LABEL = {
+    Perm.BOOKINGS_VIEW: "view bookings",
+    Perm.BOOKINGS_CREATE: "create bookings",
+    Perm.BOOKINGS_EDIT: "edit bookings",
+    Perm.BOOKINGS_STATUS: "change booking status",
+    Perm.ROOMS_VIEW: "view rooms",
+    Perm.ROOMS_MANAGE: "manage rooms",
+    Perm.GUESTS_VIEW: "view guests",
+    Perm.GUESTS_VIEW_PII: "view guests' ID numbers",
+    Perm.STAFF_MANAGE: "manage staff accounts",
+    Perm.AUDIT_VIEW: "view the audit log",
+}
+
+
+def require(*perms: Perm):
+    """Dependency factory: the current staff user, who must hold every perm in `perms`."""
+    async def dependency(current_user=Depends(get_current_staff)):
+        granted = permissions_for(current_user.role)
+        missing = [p for p in perms if p not in granted]
+        if missing:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "error_code": "FORBIDDEN",
+                    "message": f"Your role can't {_PERM_LABEL.get(missing[0], missing[0].value)}.",
+                },
+            )
+        return current_user
+    return dependency
 
 
 # ── Routes ──────────────────────────────────────────────────────────────────────
@@ -165,14 +212,16 @@ async def login(
 
 @router.get(
     "/me",
-    response_model=UserPublic,
+    response_model=MePublic,
     status_code=200,
     responses={
         401: {"model": ErrorResponse, "description": "Not authenticated"},
     },
 )
-async def get_me(current_user=Depends(get_current_user)) -> UserPublic:
-    return UserPublic.model_validate(current_user)
+async def get_me(current_user=Depends(get_current_user)) -> MePublic:
+    me = MePublic.model_validate(current_user)
+    me.permissions = sorted(p.value for p in permissions_for(current_user.role))
+    return me
 
 
 @router.post(

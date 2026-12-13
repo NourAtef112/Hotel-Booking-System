@@ -1,15 +1,20 @@
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import NotificationBell from '../components/NotificationBell'
 import ScrollArea from '../components/ScrollArea'
 import SessionExpiryBanner from '../components/SessionExpiryBanner'
 import ToastContainer from '../components/ToastContainer'
+import { useAuth } from '../contexts/AuthContext'
 import { useTheme, type ThemeMode } from '../contexts/ThemeContext'
 import { clearToken } from '../lib/auth'
+import { ROLE_LABEL } from '../lib/permissions'
+import type { Perm } from '../types/staff'
 
 const navItems = [
   {
     to: '/admin/overview',
+    perms: ['bookings.view', 'rooms.view'] as Perm[],
     label: 'Overview',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -22,6 +27,7 @@ const navItems = [
   },
   {
     to: '/admin/bookings',
+    perms: ['bookings.view', 'rooms.view'] as Perm[],
     label: 'Bookings',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -32,6 +38,7 @@ const navItems = [
   },
   {
     to: '/admin/rooms',
+    perms: ['bookings.view', 'rooms.view'] as Perm[],
     label: 'Rooms',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -42,6 +49,7 @@ const navItems = [
   },
   {
     to: '/admin/calendar',
+    perms: ['bookings.view', 'rooms.view'] as Perm[],
     label: 'Calendar',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -53,6 +61,7 @@ const navItems = [
   },
   {
     to: '/admin/guests',
+    perms: ['guests.view', 'rooms.view'] as Perm[],
     label: 'Guests',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -64,10 +73,22 @@ const navItems = [
   },
   {
     to: '/admin/housekeeping',
+    perms: ['bookings.view', 'rooms.view'] as Perm[],
     label: 'Housekeeping',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
         <path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+      </svg>
+    ),
+  },
+  {
+    to: '/admin/staff',
+    perms: ['staff.manage'] as Perm[],
+    label: 'Staff',
+    icon: (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        <path d="M9 12l2 2 4-4" />
       </svg>
     ),
   },
@@ -140,9 +161,12 @@ function ThemeToggle() {
 export default function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const { me, can } = useAuth()
 
   function handleLogout() {
     clearToken()
+    queryClient.clear() // the next person to sign in must not see this one's cached data
     navigate('/login')
   }
 
@@ -191,7 +215,7 @@ export default function AdminLayout() {
           <p className="px-3 mb-3 text-[10px] uppercase tracking-widest text-white/25 font-medium">
             Navigation
           </p>
-          {navItems.map(({ to, label, icon }) => (
+          {navItems.filter(({ perms }) => perms.every(can)).map(({ to, label, icon }) => (
             <NavLink
               key={to}
               to={to}
@@ -223,11 +247,12 @@ export default function AdminLayout() {
           <ThemeToggle />
           <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl mb-2">
             <div className="w-8 h-8 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center text-primary text-xs font-bold">
-              A
+              {(me.full_name || me.email).charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0">
-              <p className="text-white text-sm font-medium leading-none">Admin</p>
-              <p className="text-white/30 text-xs mt-0.5 truncate">admin@ejust.edu.eg</p>
+              <p className="text-white text-sm font-medium leading-none truncate">{me.full_name}</p>
+              <p className="text-white/30 text-xs mt-0.5 truncate">{me.email}</p>
+              <p className="text-primary/70 text-[10px] mt-0.5 uppercase tracking-wider" data-testid="my-role">{ROLE_LABEL[me.role]}</p>
             </div>
           </div>
           <button

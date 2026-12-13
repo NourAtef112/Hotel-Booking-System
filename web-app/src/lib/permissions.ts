@@ -1,0 +1,37 @@
+import type { Me, Perm, StaffRole } from '../types/staff'
+
+export const STAFF_ROLES: StaffRole[] = ['manager', 'front_desk', 'housekeeping', 'maintenance', 'viewer', 'admin']
+
+export const ROLE_LABEL: Record<StaffRole | 'guest', string> = {
+  admin: 'Admin',
+  manager: 'Manager',
+  front_desk: 'Front Desk',
+  housekeeping: 'Housekeeping',
+  maintenance: 'Maintenance',
+  viewer: 'Viewer',
+  guest: 'Guest',
+}
+
+export const ROLE_DESCRIPTION: Record<StaffRole, string> = {
+  admin: 'Everything, including admin accounts.',
+  manager: 'Everything except admin accounts.',
+  front_desk: 'Bookings (create, edit, status), rooms and guests. No ID numbers.',
+  housekeeping: 'Read-only bookings and rooms; lands on Housekeeping.',
+  maintenance: 'Read-only bookings and rooms; lands on Rooms.',
+  viewer: 'Read-only bookings, rooms, guests and the audit log.',
+}
+
+export function hasPerm(me: Pick<Me, 'permissions'> | null | undefined, perm: Perm): boolean {
+  return !!me?.permissions.includes(perm)
+}
+
+export function isStaff(me: Pick<Me, 'permissions'> | null | undefined): boolean {
+  return !!me && me.permissions.length > 0
+}
+
+/** Where a role starts after sign-in. */
+export function landingPath(me: Pick<Me, 'role'> | null | undefined): string {
+  if (me?.role === 'housekeeping') return '/admin/housekeeping'
+  if (me?.role === 'maintenance') return '/admin/rooms'
+  return '/admin/overview'
+}

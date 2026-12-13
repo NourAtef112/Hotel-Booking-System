@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import ExportButton from '../../components/ExportButton'
 import { useTheme } from '../../contexts/ThemeContext'
+import { useCan } from '../../contexts/AuthContext'
 import { useAdminBookings, useAdminRooms, useUpdateBookingStatus } from '../../hooks/useAdminApi'
 import { useGlowCard } from '../../hooks/useGlowCard'
 import { exportMonthlyChartExcel, exportOverviewExcel, exportRevenueTrendExcel } from '../../lib/exportExcel'
@@ -607,6 +608,7 @@ function PendingApprovals({
   loading: boolean
 }) {
   const updateStatus = useUpdateBookingStatus()
+  const canStatus = useCan('bookings.status')
   const pending = bookings.filter(b => b.status === 'pending')
 
   function calcNights(start: string, end: string) {
@@ -685,7 +687,7 @@ function PendingApprovals({
                     {cost !== null ? ` · ${fmtEGP(cost)}` : ''}
                   </p>
                 </div>
-                <div className="flex gap-1.5 shrink-0">
+                <div className={canStatus ? 'flex gap-1.5 shrink-0' : 'hidden'}>
                   <button
                     disabled={isUpdating}
                     onClick={() => updateStatus.mutate({ id: b.id, status: 'confirmed' })}

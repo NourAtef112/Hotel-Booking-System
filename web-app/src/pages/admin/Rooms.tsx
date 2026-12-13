@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import CustomSelect from '../../components/CustomSelect'
+import { useCan } from '../../contexts/AuthContext'
 import { useAdminBookings, useAdminRooms, useCreateRoom, useDeleteRoom, useUpdateRoom } from '../../hooks/useAdminApi'
 import { BOOKING_STATUS_BADGE as STATUS_BADGE, ROOM_TYPE_LABEL, ROOM_TYPE_OPTIONS, ROOM_TYPES, roomTypeColor } from '../../lib/constants'
 import type { Booking, Room, RoomCreate, RoomType, RoomUpdate } from '../../types/admin'
@@ -56,6 +57,7 @@ function RoomDetailModal({
   onDelete: () => void
 }) {
   const [visible, setVisible] = useState(false)
+  const canManage = useCan('rooms.manage')
 
   useEffect(() => {
     const raf = requestAnimationFrame(() => setVisible(true))
@@ -253,13 +255,13 @@ function RoomDetailModal({
             </button>
             <button
               onClick={() => { setVisible(false); setTimeout(() => { onClose(); onEdit() }, 280) }}
-              className="flex-1 py-2.5 text-sm font-semibold text-white/80 bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.10] rounded-xl transition-all"
+              className={`${canManage ? 'flex-1' : 'hidden'} py-2.5 text-sm font-semibold text-white/80 bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.10] rounded-xl transition-all`}
             >
               Edit Room
             </button>
             <button
               onClick={() => { setVisible(false); setTimeout(() => { onClose(); onDelete() }, 280) }}
-              className="px-5 py-2.5 text-sm font-semibold text-red-400 bg-red-500/[0.08] hover:bg-red-500/20 border border-red-500/[0.15] rounded-xl transition-all"
+              className={`${canManage ? '' : 'hidden'} px-5 py-2.5 text-sm font-semibold text-red-400 bg-red-500/[0.08] hover:bg-red-500/20 border border-red-500/[0.15] rounded-xl transition-all`}
             >
               Remove
             </button>
@@ -427,6 +429,7 @@ export default function Rooms() {
   const createRoom  = useCreateRoom()
   const updateRoom  = useUpdateRoom()
   const deleteRoom  = useDeleteRoom()
+  const canManage = useCan('rooms.manage')
 
   const filtered = rooms.filter((r) => {
     const matchSearch = r.room_number.toLowerCase().includes(search.toLowerCase())
@@ -473,7 +476,7 @@ export default function Rooms() {
           <h1 className="text-2xl font-semibold text-white tracking-tight">Rooms</h1>
         </div>
         <button onClick={() => setAddOpen(true)}
-          className="flex items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary-dark text-white text-sm font-medium rounded-xl transition-all shadow-glow-sm hover:shadow-glow-red">
+          className={`${canManage ? 'flex' : 'hidden'} items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary-dark text-white text-sm font-medium rounded-xl transition-all shadow-glow-sm hover:shadow-glow-red`}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
             <path d="M12 5v14M5 12h14"/>
           </svg>
@@ -588,7 +591,7 @@ export default function Rooms() {
                         <span className="text-white/30 ml-1 text-xs">EGP / night</span>
                       </td>
                       <td className="px-5 py-4" onClick={e => e.stopPropagation()}>
-                        <div className="flex items-center gap-1.5">
+                        <div className={canManage ? 'flex items-center gap-1.5' : 'hidden'}>
                           <button
                             onClick={() => setEditingRoom(room)}
                             disabled={room.id < 0}

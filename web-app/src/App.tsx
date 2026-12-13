@@ -1,8 +1,11 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
+import { AuthProvider, useAuth } from './contexts/AuthContext'
 import { NotificationProvider } from './contexts/NotificationContext'
 import { ThemeProvider } from './contexts/ThemeContext'
 import PrivateRoute from './components/PrivateRoute'
+import RequirePerm from './components/RequirePerm'
 import AdminLayout from './layouts/AdminLayout'
+import { landingPath } from './lib/permissions'
 import Login from './pages/admin/Login'
 import Bookings from './pages/admin/Bookings'
 import Calendar from './pages/admin/Calendar'
@@ -10,6 +13,15 @@ import Guests from './pages/admin/Guests'
 import Housekeeping from './pages/admin/Housekeeping'
 import Overview from './pages/admin/Overview'
 import Rooms from './pages/admin/Rooms'
+import Staff from './pages/admin/Staff'
+import type { Perm } from './types/staff'
+
+const BOARD: Perm[] = ['bookings.view', 'rooms.view']
+
+function Landing() {
+  const { me } = useAuth()
+  return <Navigate to={landingPath(me)} replace />
+}
 
 export default function App() {
   return (
@@ -20,21 +32,24 @@ export default function App() {
           {/* Notifications poll the admin API, so they only run behind the auth guard. */}
           <Route
             element={
-              <NotificationProvider>
-                <AdminLayout />
-              </NotificationProvider>
+              <AuthProvider>
+                <NotificationProvider>
+                  <AdminLayout />
+                </NotificationProvider>
+              </AuthProvider>
             }
           >
-            <Route path="/admin/overview" element={<Overview />} />
-            <Route path="/admin/bookings" element={<Bookings />} />
-            <Route path="/admin/rooms" element={<Rooms />} />
-            <Route path="/admin/calendar" element={<Calendar />} />
-            <Route path="/admin/guests" element={<Guests />} />
-            <Route path="/admin/housekeeping" element={<Housekeeping />} />
-            <Route path="/admin" element={<Navigate to="/admin/overview" replace />} />
+            <Route path="/admin/overview" element={<RequirePerm perms={BOARD}><Overview /></RequirePerm>} />
+            <Route path="/admin/bookings" element={<RequirePerm perms={BOARD}><Bookings /></RequirePerm>} />
+            <Route path="/admin/rooms" element={<RequirePerm perms={BOARD}><Rooms /></RequirePerm>} />
+            <Route path="/admin/calendar" element={<RequirePerm perms={BOARD}><Calendar /></RequirePerm>} />
+            <Route path="/admin/guests" element={<RequirePerm perms={['guests.view', 'rooms.view']}><Guests /></RequirePerm>} />
+            <Route path="/admin/housekeeping" element={<RequirePerm perms={BOARD}><Housekeeping /></RequirePerm>} />
+            <Route path="/admin/staff" element={<RequirePerm perms={['staff.manage']}><Staff /></RequirePerm>} />
+            <Route path="/admin" element={<Landing />} />
           </Route>
         </Route>
-        <Route path="*" element={<Navigate to="/admin/overview" replace />} />
+        <Route path="*" element={<Navigate to="/admin" replace />} />
       </Routes>
     </ThemeProvider>
   )

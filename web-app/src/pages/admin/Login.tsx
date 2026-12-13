@@ -1,16 +1,20 @@
 import { FormEvent, useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { clearToken, getToken, isTokenExpired, safeNextPath, saveToken, type LogoutReason } from '../../lib/auth'
+import { isStaff, landingPath } from '../../lib/permissions'
 
 const API = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 
 const REASON_NOTICE: Record<LogoutReason, string> = {
   expired: 'Your session has expired. Please sign in again.',
   not_staff: 'That account does not have staff access to the dashboard.',
+  disabled: 'This account has been deactivated. Ask a manager if you need access.',
 }
 
 export default function Login() {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [params] = useSearchParams()
   const reason = params.get('reason') as LogoutReason | null
   const notice = reason ? REASON_NOTICE[reason] : undefined
@@ -37,7 +41,9 @@ export default function Login() {
       })
 
       if (!loginRes.ok) {
-        setError('Invalid email or password')
+        const body = await loginRes.json().catch(() => null)
+        const message: string | undefined = body?.detail?.message
+        setError(message && /deactivated/i.test(message) ? message : 'Invalid email or password')
         return
       }
 
@@ -54,13 +60,14 @@ export default function Login() {
 
       const user = await meRes.json()
 
-      if (user.role !== 'admin') {
+      if (!isStaff(user)) {
         setError('You do not have staff access')
         return
       }
 
       saveToken(access_token)
-      navigate(safeNextPath(params.get('next')) ?? '/admin/overview', { replace: true })
+      queryClient.clear()
+      navigate(safeNextPath(params.get('next')) ?? landingPath(user), { replace: true })
     } catch {
       setError('Connection error. Please try again.')
     } finally {

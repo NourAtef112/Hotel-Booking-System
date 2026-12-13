@@ -4,6 +4,7 @@ import type {
   Booking, BookingStatus, BookingUpdate, GuestDetail, GuestPage, GuestPII, GuestQuery, ManualBookingCreate, Room,
   RoomCreate, RoomUpdate,
 } from '../types/admin'
+import type { Me, RoleInfo, StaffCreate, StaffCreated, StaffMember, StaffUpdate } from '../types/staff'
 
 const http = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000',
@@ -79,8 +80,8 @@ http.interceptors.response.use(
   (err) => {
     const status = err?.response?.status
     if (status === 401) {
-      // Expired, revoked, or unknown token.
-      endSession('expired')
+      // Expired, revoked, or unknown token, or a deactivated account.
+      endSession(errorDetail(err).error_code === 'ACCOUNT_DISABLED' ? 'disabled' : 'expired')
     } else if (status === 403) {
       const { error_code, message } = errorDetail(err)
       if (error_code === 'NOT_STAFF') {
@@ -130,4 +131,15 @@ export const adminApi = {
 
   revealGuestPII: (id: number) =>
     http.post<GuestPII>(`/api/admin/guests/${id}/reveal-pii`),
+
+  getMe: () => http.get<Me>('/api/v1/auth/me'),
+
+  getStaff: () => http.get<StaffMember[]>('/api/admin/staff'),
+  getRoles: () => http.get<RoleInfo[]>('/api/admin/staff/roles'),
+  createStaff: (data: StaffCreate) => http.post<StaffCreated>('/api/admin/staff', data),
+  updateStaff: (id: number, data: StaffUpdate) => http.patch<StaffMember>(`/api/admin/staff/${id}`, data),
+  setStaffActive: (id: number, active: boolean) =>
+    http.post<StaffMember>(`/api/admin/staff/${id}/${active ? 'activate' : 'deactivate'}`),
+  resetStaffPassword: (id: number) =>
+    http.post<{ temporary_password: string }>(`/api/admin/staff/${id}/reset-password`),
 }

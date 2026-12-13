@@ -66,6 +66,9 @@ async def login(session: AsyncSession, email: str, password: str) -> dict:
     user = await user_repository.get_by_email(session, email)
     if not user or not security.verify_password(password, user.hashed_password):
         raise AuthenticationError("Incorrect email or password")
+    if not user.is_active:
+        # Only said after the password checked out, so it reveals nothing to a guesser.
+        raise AuthenticationError("This account has been deactivated")
 
     token = security.create_access_token(data={"sub": str(user.id)})
     return {
