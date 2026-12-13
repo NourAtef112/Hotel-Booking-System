@@ -6,6 +6,8 @@ export type Perm =
   | 'bookings.status'
   | 'rooms.view'
   | 'rooms.manage'
+  | 'rooms.availability'
+  | 'housekeeping.update'
   | 'guests.view'
   | 'guests.view_pii'
   | 'staff.manage'

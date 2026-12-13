@@ -70,6 +70,9 @@ class RoomResponse(BaseModel):
     room_number: str
     type: str
     price_per_night: float
+    hk_status: str = "clean"
+    availability: str = "in_service"
+    availability_reason: str | None = None
 
     # Pydantic v2: allows reading directly from SQLAlchemy model instances
     model_config = {"from_attributes": True}

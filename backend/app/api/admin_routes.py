@@ -103,6 +103,9 @@ async def get_all_rooms(
             room_number=r.room_number,
             type=r.room_type,
             price_per_night=float(r.price_per_night),
+            hk_status=r.hk_status,
+            availability=r.availability,
+            availability_reason=r.availability_reason,
         )
         for r in rooms
     ]
@@ -158,6 +161,9 @@ async def create_room(
         room_number=new_room.room_number,
         type=new_room.room_type,
         price_per_night=float(new_room.price_per_night),
+        hk_status=new_room.hk_status,
+        availability=new_room.availability,
+        availability_reason=new_room.availability_reason,
     )
 
 
@@ -203,6 +209,9 @@ async def update_room(
         room_number=updated.room_number,
         type=updated.room_type,
         price_per_night=float(updated.price_per_night),
+        hk_status=updated.hk_status,
+        availability=updated.availability,
+        availability_reason=updated.availability_reason,
     )
 
 

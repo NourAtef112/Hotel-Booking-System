@@ -12,7 +12,8 @@
  * Every map is a Record over the union type, so adding a status or room type
  * without updating this file is a compile error.
  */
-import type { BookingStatus, FrontDeskAction, RoomType } from '../types/admin'
+import type { BookingStatus, FrontDeskAction, HKStatus, RoomAvailability, RoomType } from '../types/admin'
+import type { TaskKind, TaskStatus } from '../types/housekeeping'
 
 // ── Booking statuses ──────────────────────────────────────────────────────────
 
@@ -145,4 +146,54 @@ export function bookingActions(status: BookingStatus): { status: BookingStatus; 
   return BOOKING_TRANSITIONS[status]
     .filter((to) => !FRONT_DESK_STATUSES.includes(to))
     .map((to) => ({ status: to, ...BOOKING_STATUS_ACTION[to] }))
+}
+
+// ── Housekeeping ──────────────────────────────────────────────────────────────
+// Mirrors backend/app/services/housekeeping_service.py.
+
+export const HK_STATUSES: readonly HKStatus[] = ['dirty', 'pickup', 'clean', 'inspected']
+
+/** Clean or inspected: a guest can check in without the desk confirming. */
+export const isReady = (s: HKStatus | undefined): boolean => s === undefined || s === 'clean' || s === 'inspected'
+
+export const HK_STATUS_LABEL: Record<HKStatus, string> = {
+  dirty: 'Dirty',
+  pickup: 'Pickup',
+  clean: 'Clean',
+  inspected: 'Inspected',
+}
+
+export const HK_STATUS_BADGE: Record<HKStatus, string> = {
+  dirty: 'bg-red-500/10 text-red-300 border-red-500/25',
+  pickup: 'bg-amber-500/10 text-amber-300 border-amber-500/25',
+  clean: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25',
+  inspected: 'bg-sky-500/10 text-sky-300 border-sky-500/25',
+}
+
+/** The button that moves a room into a cleaning status. */
+export const HK_STATUS_ACTION: Record<HKStatus, string> = {
+  dirty: 'Mark dirty',
+  pickup: 'Needs pickup',
+  clean: 'Mark clean',
+  inspected: 'Inspected',
+}
+
+export const AVAILABILITY_LABEL: Record<RoomAvailability, string> = {
+  in_service: 'In service',
+  out_of_order: 'Out of order',
+  out_of_service: 'Out of service',
+}
+
+export const TASK_KIND_LABEL: Record<TaskKind, string> = {
+  departure: 'Departure clean',
+  stayover: 'Stay-over clean',
+  pickup: 'Pickup',
+  inspection: 'Inspection',
+}
+
+export const TASK_STATUS_LABEL: Record<TaskStatus, string> = {
+  open: 'To do',
+  in_progress: 'In progress',
+  done: 'Done',
+  cancelled: 'Cancelled',
 }

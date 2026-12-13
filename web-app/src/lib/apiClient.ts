@@ -1,11 +1,12 @@
 import axios from 'axios'
 import { endSession, getToken } from './auth'
 import type {
-  Booking, BookingStatus, BookingUpdate, FrontDeskAction, FrontDeskToday, GuestDetail, GuestPage, GuestPII, GuestQuery, ManualBookingCreate, Room,
+  Booking, BookingStatus, BookingUpdate, FrontDeskAction, FrontDeskToday, GuestDetail, HKStatus, RoomAvailability, GuestPage, GuestPII, GuestQuery, ManualBookingCreate, Room,
   RoomCreate, RoomUpdate,
 } from '../types/admin'
 import type { Me, RoleInfo, StaffCreate, StaffCreated, StaffMember, StaffUpdate } from '../types/staff'
 import type { AuditPage, AuditQuery } from '../types/audit'
+import type { BoardRoom, HKTask, HKTaskCreate, HKTaskUpdate, HousekeepingBoard } from '../types/housekeeping'
 
 const http = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000',
@@ -115,8 +116,21 @@ export const adminApi = {
   updateBookingStatus: (id: number, status: BookingStatus) =>
     http.patch<Booking>(`/api/admin/bookings/${id}/status`, { status }),
 
-  frontDeskAction: (id: number, action: FrontDeskAction) =>
-    http.post<Booking>(`/api/admin/bookings/${id}/${action}`),
+  /** allowNotReady: the desk confirmed checking in to a room that isn't clean yet. */
+  frontDeskAction: (id: number, action: FrontDeskAction, allowNotReady = false) =>
+    http.post<Booking>(`/api/admin/bookings/${id}/${action}`, allowNotReady ? { allow_not_ready: true } : undefined),
+
+  getHousekeepingBoard: () => http.get<HousekeepingBoard>('/api/admin/housekeeping/board'),
+
+  setRoomHKStatus: (roomId: number, hk_status: HKStatus) =>
+    http.patch<BoardRoom>(`/api/admin/rooms/${roomId}/housekeeping`, { hk_status }),
+
+  setRoomAvailability: (roomId: number, availability: RoomAvailability, reason?: string) =>
+    http.patch<BoardRoom>(`/api/admin/rooms/${roomId}/availability`, { availability, reason }),
+
+  createHKTask: (data: HKTaskCreate) => http.post<HKTask>('/api/admin/housekeeping/tasks', data),
+
+  updateHKTask: (id: number, data: HKTaskUpdate) => http.patch<HKTask>(`/api/admin/housekeeping/tasks/${id}`, data),
 
   getFrontDeskToday: () => http.get<FrontDeskToday>('/api/admin/front-desk/today'),
 

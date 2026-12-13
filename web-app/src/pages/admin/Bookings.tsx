@@ -11,7 +11,7 @@ import {
   useUpdateBookingStatus,
 } from '../../hooks/useAdminApi'
 import { useFrontDeskAction, useUpdateBooking } from '../../hooks/useAdminApi'
-import { getErrorMessage } from '../../lib/apiClient'
+import { getErrorCode, getErrorMessage } from '../../lib/apiClient'
 import { useNotifications } from '../../contexts/NotificationContext'
 import { useCan } from '../../contexts/AuthContext'
 import HistoryList from '../../components/HistoryList'
@@ -290,6 +290,7 @@ function BookingDetailModal({
 
   const [form, setForm] = useState<BookingUpdate>({})
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [notReady, setNotReady] = useState<string | null>(null)
   // `visible` lags one rAF behind `isOpen` so the CSS transition always plays from the hidden state
   const [visible, setVisible] = useState(false)
   // keep last non-null booking alive so content doesn't vanish during the close animation
@@ -317,6 +318,7 @@ function BookingDetailModal({
     if (b) {
       setForm({ guest_name: b.guest_name, guest_email: b.guest_email ?? '', guest_phone: b.guest_phone ?? '', university_id: b.university_id ?? '', national_id: '', start_date: b.start_date, end_date: b.end_date })
       setSaveError(null)
+      setNotReady(null)
     }
   }, [b?.id])
 
@@ -597,9 +599,12 @@ function BookingDetailModal({
                     disabled={frontDesk.isPending || isStatusUpdating}
                     onClick={() => {
                       setSaveError(null)
+                      setNotReady(null)
                       frontDesk.mutate({ id: b.id, action }, {
                         onSuccess: (updated) => onSaved(updated),
-                        onError: (err) => setSaveError(getErrorMessage(err)),
+                        onError: (err) => getErrorCode(err) === 'ROOM_NOT_READY'
+                          ? setNotReady(getErrorMessage(err))
+                          : setSaveError(getErrorMessage(err)),
                       })
                     }}
                     className={`flex-1 py-2 rounded-xl text-xs font-semibold border transition-all disabled:opacity-50 disabled:cursor-not-allowed ${cls}`}
@@ -607,6 +612,23 @@ function BookingDetailModal({
                     {frontDesk.isPending && frontDesk.variables?.action === action ? '…' : label}
                   </button>
                 ))}
+              </div>
+            )}
+
+            {notReady && (
+              <div className="flex flex-wrap items-center gap-2 px-3 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300" role="alert">
+                <span className="flex-1">{notReady}</span>
+                <button
+                  disabled={frontDesk.isPending}
+                  className="px-3 py-1.5 rounded-lg font-semibold text-sky-300 bg-sky-500/10 border border-sky-500/25 hover:bg-sky-500/20"
+                  onClick={() => frontDesk.mutate({ id: b.id, action: 'check-in', allowNotReady: true }, {
+                    onSuccess: (updated) => { setNotReady(null); onSaved(updated) },
+                    onError: (err) => { setNotReady(null); setSaveError(getErrorMessage(err)) },
+                  })}
+                >
+                  Check in anyway
+                </button>
+                <button className="px-2 py-1.5 text-white/50" onClick={() => setNotReady(null)}>Not now</button>
               </div>
             )}
 

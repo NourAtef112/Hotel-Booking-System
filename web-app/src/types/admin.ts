@@ -9,11 +9,17 @@ export type BookingStatus =
   | 'cancelled'
   | 'completed'
 
+export type HKStatus = 'clean' | 'dirty' | 'inspected' | 'pickup'
+export type RoomAvailability = 'in_service' | 'out_of_order' | 'out_of_service'
+
 export interface Room {
   id: number
   room_number: string
   type: RoomType
   price_per_night: number
+  hk_status?: HKStatus
+  availability?: RoomAvailability
+  availability_reason?: string | null
 }
 
 export interface RoomCreate {

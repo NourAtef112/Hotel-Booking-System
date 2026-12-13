@@ -1,14 +1,16 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNotifications } from '../contexts/NotificationContext'
-import { adminApi, getErrorMessage } from '../lib/apiClient'
+import { adminApi, getErrorCode, getErrorMessage } from '../lib/apiClient'
 import type {
-  Booking, BookingStatus, BookingUpdate, FrontDeskAction, GuestQuery, ManualBookingCreate, Room, RoomCreate, RoomUpdate,
+  Booking, BookingStatus, BookingUpdate, FrontDeskAction, GuestQuery, HKStatus, RoomAvailability, ManualBookingCreate, Room, RoomCreate, RoomUpdate,
 } from '../types/admin'
+import type { HKTaskCreate, HKTaskUpdate } from '../types/housekeeping'
 
 const ROOMS_KEY = ['admin', 'rooms'] as const
 const BOOKINGS_KEY = ['admin', 'bookings'] as const
 const GUESTS_KEY = ['admin', 'guests'] as const
 const FRONT_DESK_KEY = ['admin', 'front-desk'] as const
+const HK_KEY = ['admin', 'housekeeping'] as const
 
 /** What a booking form may put in the cached list before the server answers: never the raw national ID. */
 function shownFields<T extends { national_id?: string }>(data: T): Omit<T, 'national_id'> {
@@ -209,19 +211,22 @@ export function useFrontDeskAction() {
   const { notifyStatusChange, showError } = useNotifications()
 
   return useMutation({
-    mutationFn: ({ id, action }: { id: number; action: FrontDeskAction }) =>
-      adminApi.frontDeskAction(id, action).then((r) => r.data),
+    mutationFn: ({ id, action, allowNotReady = false }: { id: number; action: FrontDeskAction; allowNotReady?: boolean }) =>
+      adminApi.frontDeskAction(id, action, allowNotReady).then((r) => r.data),
 
     onSuccess: (booking) => notifyStatusChange(booking),
 
     onError: (err, { id }) => {
-      showError(`Booking #${id} not updated`, getErrorMessage(err))
+      // A room that isn't clean is a question for the desk, not a failure: the caller asks.
+      if (getErrorCode(err) !== 'ROOM_NOT_READY') showError(`Booking #${id} not updated`, getErrorMessage(err))
     },
 
     onSettled: () => {
       qc.invalidateQueries({ queryKey: BOOKINGS_KEY })
       qc.invalidateQueries({ queryKey: GUESTS_KEY })
       qc.invalidateQueries({ queryKey: FRONT_DESK_KEY })
+      qc.invalidateQueries({ queryKey: ROOMS_KEY })
+      qc.invalidateQueries({ queryKey: HK_KEY })
       qc.invalidateQueries({ queryKey: ['admin', 'audit'] })
     },
   })
@@ -256,6 +261,45 @@ export function useUpdateBookingStatus() {
     onSettled: () => {
       qc.invalidateQueries({ queryKey: BOOKINGS_KEY })
       qc.invalidateQueries({ queryKey: GUESTS_KEY })
+    },
+  })
+}
+
+// ── Housekeeping ──────────────────────────────────────────────────────────────
+
+/** The shared housekeeping board; every device sees the same state (refreshed every 30 s). */
+export function useHousekeepingBoard() {
+  return useQuery({
+    queryKey: [...HK_KEY, 'board'],
+    queryFn: () => adminApi.getHousekeepingBoard().then((r) => r.data),
+    refetchInterval: 30_000,
+  })
+}
+
+type HKChange =
+  | { kind: 'status'; roomId: number; hk_status: HKStatus }
+  | { kind: 'availability'; roomId: number; availability: RoomAvailability; reason?: string }
+  | { kind: 'task'; id: number; data: HKTaskUpdate }
+  | { kind: 'newTask'; data: HKTaskCreate }
+
+/** Any housekeeping change. The board is refetched afterwards, so nothing is guessed in the cache. */
+export function useHousekeepingChange() {
+  const qc = useQueryClient()
+  const { showError } = useNotifications()
+  return useMutation({
+    mutationFn: (c: HKChange): Promise<unknown> => {
+      switch (c.kind) {
+        case 'status': return adminApi.setRoomHKStatus(c.roomId, c.hk_status)
+        case 'availability': return adminApi.setRoomAvailability(c.roomId, c.availability, c.reason)
+        case 'task': return adminApi.updateHKTask(c.id, c.data)
+        case 'newTask': return adminApi.createHKTask(c.data)
+      }
+    },
+    onError: (err) => showError('Not saved', getErrorMessage(err)),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: HK_KEY })
+      qc.invalidateQueries({ queryKey: ROOMS_KEY })
+      qc.invalidateQueries({ queryKey: ['admin', 'audit'] })
     },
   })
 }

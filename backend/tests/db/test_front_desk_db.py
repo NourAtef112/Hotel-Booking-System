@@ -95,10 +95,14 @@ async def test_cannot_check_in_while_previous_guest_is_still_in(db_client, db_se
     assert resp.status_code == 409 and _code(resp) == "ROOM_OCCUPIED"
     assert f"#{staying.id}" in resp.json()["detail"]["message"]
 
-    # Once the previous guest leaves, the arrival goes through.
+    # Once the previous guest leaves, the room is dirty: the desk has to confirm.
     out = await db_client.post(f"/api/admin/bookings/{staying.id}/check-out", headers=auth_headers_for(desk))
     assert out.status_code == 200
     resp = await db_client.post(f"/api/admin/bookings/{arriving.id}/check-in", headers=auth_headers_for(desk))
+    assert resp.status_code == 409 and _code(resp) == "ROOM_NOT_READY"
+    assert resp.json()["detail"]["message"] == f"Room {room.room_number} is dirty. Check in anyway?"
+    resp = await db_client.post(f"/api/admin/bookings/{arriving.id}/check-in", headers=auth_headers_for(desk),
+                                json={"allow_not_ready": True})
     assert resp.status_code == 200
 
 

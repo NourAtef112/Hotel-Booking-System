@@ -1,5 +1,5 @@
 import type { AuditEntry } from '../types/audit'
-import { BOOKING_STATUS_LABEL } from './constants'
+import { AVAILABILITY_LABEL, BOOKING_STATUS_LABEL, HK_STATUS_LABEL, TASK_KIND_LABEL, TASK_STATUS_LABEL } from './constants'
 import { ROLE_LABEL } from './permissions'
 
 export const ACTION_LABEL: Record<string, string> = {
@@ -12,6 +12,11 @@ export const ACTION_LABEL: Record<string, string> = {
   'room.create': 'Added room',
   'room.update': 'Edited room',
   'room.delete': 'Removed room',
+  'room.hk_status': 'Changed cleaning status',
+  'room.availability': 'Changed room availability',
+  'hk_task.create': 'Added housekeeping task',
+  'hk_task.update': 'Updated housekeeping task',
+  'housekeeping.daily_run': 'Daily stay-over cleans',
   'guest.reveal_pii': "Viewed guest's ID number",
   'staff.create': 'Added staff account',
   'staff.update': 'Changed staff account',
@@ -29,6 +34,7 @@ export const ACTION_FILTERS: { value: string; label: string }[] = [
   { value: 'booking.check_out', label: 'Check-outs' },
   { value: 'booking.no_show', label: 'No-shows' },
   { value: 'room.', label: 'Rooms' },
+  { value: 'hk_task.', label: 'Housekeeping tasks' },
   { value: 'guest.reveal_pii', label: 'ID number views' },
   { value: 'staff.', label: 'Staff accounts' },
   { value: 'auth.', label: 'Sign-ins' },
@@ -53,6 +59,15 @@ const FIELD_LABEL: Record<string, string> = {
   full_name: 'Name',
   role: 'Role',
   source: 'Source',
+  hk_status: 'Cleaning',
+  availability: 'Availability',
+  availability_reason: 'Reason',
+  kind: 'Task',
+  assigned_to: 'Assigned to (staff #)',
+  notes: 'Notes',
+  due_date: 'Due',
+  date: 'Date',
+  rooms: 'Rooms (ids)',
 }
 
 export function actionLabel(action: string): string {
@@ -60,14 +75,24 @@ export function actionLabel(action: string): string {
 }
 
 export function targetLabel(e: Pick<AuditEntry, 'entity' | 'entity_id'>): string {
-  const name = { booking: 'Booking', room: 'Room', guest: 'Guest', user: 'Account' }[e.entity] ?? e.entity
+  const name = { booking: 'Booking', room: 'Room', guest: 'Guest', user: 'Account', hk_task: 'Task', housekeeping: 'Housekeeping' }[e.entity] ?? e.entity
   return e.entity_id != null ? `${name} #${e.entity_id}` : name
 }
 
 function show(v: unknown, key?: string): string {
   if (v === null || v === undefined || v === '') return '—'
   if (key === 'role' && typeof v === 'string' && v in ROLE_LABEL) return ROLE_LABEL[v as keyof typeof ROLE_LABEL]
-  if (key === 'status' && typeof v === 'string' && v in BOOKING_STATUS_LABEL) return BOOKING_STATUS_LABEL[v as keyof typeof BOOKING_STATUS_LABEL]
+  if (typeof v === 'string') {
+    const labels: Record<string, Record<string, string>> = {
+      status: { ...TASK_STATUS_LABEL, ...BOOKING_STATUS_LABEL },
+      hk_status: HK_STATUS_LABEL,
+      availability: AVAILABILITY_LABEL,
+      kind: TASK_KIND_LABEL,
+    }
+    const label = key ? labels[key]?.[v] : undefined
+    if (label) return label
+  }
+  if (Array.isArray(v)) return v.join(', ')
   if (typeof v === 'boolean') return v ? 'yes' : 'no'
   return String(v)
 }

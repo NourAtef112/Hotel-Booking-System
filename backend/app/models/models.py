@@ -54,7 +54,21 @@ class Room(Base):
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
+    # Housekeeping (migration c0d1e2f3a4b5). Occupancy is derived from checked-in bookings.
+    hk_status = Column(
+        Enum("clean", "dirty", "inspected", "pickup", name="room_hk_status"),
+        server_default="clean", default="clean", nullable=False,
+    )
+    availability = Column(
+        Enum("in_service", "out_of_order", "out_of_service", name="room_availability"),
+        server_default="in_service", default="in_service", nullable=False,
+    )
+    availability_reason = Column(String(300), nullable=True)
+    hk_updated_at = Column(DateTime(timezone=True), nullable=True)
+    hk_updated_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+
     bookings = relationship("Booking", back_populates="room")
+    hk_updater = relationship("User", foreign_keys=[hk_updated_by])
 
 
 class Booking(Base):
@@ -123,6 +137,42 @@ class Guest(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
     bookings = relationship("Booking", back_populates="guest")
+
+
+class HousekeepingTask(Base):
+    """A cleaning or inspection job for one room on one day.
+
+    departure / stayover tasks are created automatically (check-out, daily run);
+    pickup / inspection are created by staff.
+    """
+    __tablename__ = "housekeeping_tasks"
+    __table_args__ = (
+        Index("ix_hk_tasks_due_status", "due_date", "status"),
+        Index("ix_hk_tasks_room", "room_id"),
+        Index("uq_hk_tasks_auto", "room_id", "due_date", "kind", unique=True,
+              postgresql_where=text("kind IN ('departure', 'stayover')")),
+    )
+
+    id = Column(Integer, primary_key=True)
+    room_id = Column(Integer, ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    booking_id = Column(Integer, ForeignKey("bookings.id", ondelete="SET NULL"), nullable=True)
+    kind = Column(Enum("departure", "stayover", "pickup", "inspection", name="hk_task_kind"), nullable=False)
+    status = Column(
+        Enum("open", "in_progress", "done", "cancelled", name="hk_task_status"),
+        server_default="open", default="open", nullable=False,
+    )
+    due_date = Column(Date, nullable=False)
+    assigned_to = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    notes = Column(Text, nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+    completed_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+
+    room = relationship("Room")
+    assignee = relationship("User", foreign_keys=[assigned_to])
+    completer = relationship("User", foreign_keys=[completed_by])
 
 
 class AuditLog(Base):

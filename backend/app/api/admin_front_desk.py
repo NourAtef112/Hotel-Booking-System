@@ -7,9 +7,12 @@ missing tz package don't matter.
 
 Rules:
   check-in   confirmed booking, on or after its arrival date and before its
-             departure date, and the room has no guest still checked in.
+             departure date, the room has no guest still checked in and is in
+             service. A room that isn't clean or inspected needs
+             {"allow_not_ready": true} (the desk confirms "check in anyway").
   check-out  checked-in booking. Leaving early shortens the stay (frees the
              remaining nights); leaving on the arrival day counts one night.
+             The room becomes dirty with a departure clean for today.
   no-show    confirmed booking, on or after its arrival date.
 """
 
@@ -19,24 +22,31 @@ from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, Request, status
 from pydantic import BaseModel
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.api import admin_errors as errors
 from app.api.v1.auth import require
+from app.core.clock import local_today
 from app.core.database import get_db
 from app.core.permissions import Perm
 from app.models.models import Booking, Room, User
 from app.repositories.admin_repo import AdminRepository
 from app.schemas.admin import BookingResponse
 from app.services import audit_service as audit
+from app.services import housekeeping_service as hk
 from app.services.guest_display import booking_response
 
-LOCAL_TZ = "Africa/Cairo"
-
 router = APIRouter(tags=["admin-front-desk"])
+
+
+class CheckInOptions(BaseModel):
+    allow_not_ready: bool = False
+
+
+HK_LABEL = {"dirty": "dirty", "pickup": "waiting for a pickup clean"}
 
 
 class FrontDeskToday(BaseModel):
@@ -45,10 +55,6 @@ class FrontDeskToday(BaseModel):
     departures: list[BookingResponse]    # due out today or overdue, plus those already gone today
     in_house: list[BookingResponse]      # checked in now
     not_arrived: list[BookingResponse]   # confirmed, arrival date passed, not checked in
-
-
-async def local_today(session: AsyncSession) -> date:
-    return (await session.execute(select(func.date(func.timezone(LOCAL_TZ, func.now()))))).scalar_one()
 
 
 def _rule(code: str, message: str):
@@ -107,9 +113,11 @@ async def _finish(session, request, actor, booking_id, action, before) -> Bookin
 async def check_in(
     booking_id: int,
     request: Request,
+    options: CheckInOptions | None = None,
     actor: User = Depends(require(Perm.BOOKINGS_STATUS)),
     session: AsyncSession = Depends(get_db),
 ) -> BookingResponse:
+    options = options or CheckInOptions()
     booking = await _load(session, booking_id)
     today = await local_today(session)
     if booking.status == "pending":
@@ -126,11 +134,22 @@ async def check_in(
             Booking.room_id == booking.room_id, Booking.status == "checked_in", Booking.id != booking.id,
         ).limit(1)
     )).scalar_one_or_none()
+    room = (await session.execute(select(Room).where(Room.id == booking.room_id))).scalar_one()
     if occupant is not None:
-        room_number = (await session.execute(select(Room.room_number).where(Room.id == booking.room_id))).scalar_one()
         raise errors.api_error(
             status.HTTP_409_CONFLICT, "ROOM_OCCUPIED",
-            f"Room {room_number} still has a checked-in guest (booking #{occupant}). Check them out first.",
+            f"Room {room.room_number} still has a checked-in guest (booking #{occupant}). Check them out first.",
+        )
+    if room.availability != "in_service":
+        raise errors.api_error(
+            status.HTTP_409_CONFLICT, "ROOM_OUT_OF_ORDER",
+            f"Room {room.room_number} is out of order ({room.availability_reason or 'no reason given'}). "
+            "Move the booking to another room.",
+        )
+    if room.hk_status not in hk.READY_STATUSES and not options.allow_not_ready:
+        raise errors.api_error(
+            status.HTTP_409_CONFLICT, "ROOM_NOT_READY",
+            f"Room {room.room_number} is {HK_LABEL.get(room.hk_status, room.hk_status)}. Check in anyway?",
         )
 
     before = audit.booking_snapshot(booking)
@@ -154,6 +173,8 @@ async def check_out(
         # Early departure: the remaining nights go back on sale.
         booking.check_out = max(today, booking.check_in + timedelta(days=1))
     booking.status = "checked_out"
+    room = (await session.execute(select(Room).where(Room.id == booking.room_id))).scalar_one()
+    await hk.on_check_out(session, room, booking.id, today, actor.id)
     return await _finish(session, request, actor, booking_id, "booking.check_out", before)
 
 

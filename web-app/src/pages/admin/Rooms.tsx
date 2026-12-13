@@ -3,7 +3,10 @@ import CustomSelect from '../../components/CustomSelect'
 import { useCan } from '../../contexts/AuthContext'
 import HistoryList from '../../components/HistoryList'
 import { useAdminBookings, useAdminRooms, useCreateRoom, useDeleteRoom, useUpdateRoom } from '../../hooks/useAdminApi'
-import { BOOKING_STATUS_BADGE as STATUS_BADGE, ROOM_TYPE_LABEL, ROOM_TYPE_OPTIONS, ROOM_TYPES, isActive, isStay, roomTypeColor } from '../../lib/constants'
+import {
+  BOOKING_STATUS_BADGE as STATUS_BADGE, ROOM_TYPE_LABEL, ROOM_TYPE_OPTIONS, ROOM_TYPES, isActive, isStay, roomTypeColor,
+  AVAILABILITY_LABEL, HK_STATUS_BADGE, HK_STATUS_LABEL,
+} from '../../lib/constants'
 import type { Booking, Room, RoomCreate, RoomType, RoomUpdate } from '../../types/admin'
 
 const TYPE_CONFIG: Record<RoomType, { label: string; dot: string; className: string }> = {
@@ -13,6 +16,24 @@ const TYPE_CONFIG: Record<RoomType, { label: string; dot: string; className: str
   vip_suite: { label: ROOM_TYPE_LABEL.vip_suite,  dot: 'bg-emerald-400',className: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' },
 }
 
+
+/** Cleaning status, or "Out of order" when the room is out of service (from housekeeping). */
+function RoomStateBadge({ room }: { room: Room }) {
+  if (room.availability && room.availability !== 'in_service') {
+    return (
+      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-red-500/10 text-red-300 border-red-500/25"
+        title={room.availability_reason ?? undefined}>
+        {AVAILABILITY_LABEL[room.availability]}
+      </span>
+    )
+  }
+  if (!room.hk_status) return null
+  return (
+    <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${HK_STATUS_BADGE[room.hk_status]}`}>
+      {HK_STATUS_LABEL[room.hk_status]}
+    </span>
+  )
+}
 
 function fmtEGP(n: number) {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M EGP`
@@ -127,6 +148,7 @@ function RoomDetailModal({
               <div>
                 <div className="flex items-center gap-2.5">
                   <h2 className="text-lg font-bold text-white">Room {room.room_number}</h2>
+                  <RoomStateBadge room={room} />
                   <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${tc.className}`}>
                     <span className="w-1 h-1 rounded-full bg-current" />
                     {tc.label}
@@ -585,6 +607,7 @@ export default function Rooms() {
                           <span className="text-sm font-semibold text-white group-hover:text-primary/90 transition-colors">
                             {room.room_number}
                           </span>
+                          <RoomStateBadge room={room} />
                         </div>
                       </td>
                       <td className="px-5 py-4">

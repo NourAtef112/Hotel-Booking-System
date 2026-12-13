@@ -1,469 +1,301 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { useAdminBookings, useAdminRooms } from '../../hooks/useAdminApi'
-import { useTheme } from '../../contexts/ThemeContext'
-import { roomTypeColor, roomTypeLabel } from '../../lib/constants'
-import type { Room } from '../../types/admin'
+import { useMemo, useState } from 'react'
+import { useAuth } from '../../contexts/AuthContext'
+import { useHousekeepingBoard, useHousekeepingChange } from '../../hooks/useAdminApi'
+import { getErrorMessage } from '../../lib/apiClient'
+import {
+  AVAILABILITY_LABEL, HK_STATUSES, HK_STATUS_ACTION, HK_STATUS_BADGE, HK_STATUS_LABEL, TASK_KIND_LABEL,
+  TASK_STATUS_LABEL, isReady, roomTypeColor, roomTypeLabel,
+} from '../../lib/constants'
+import type { HKStatus, RoomAvailability } from '../../types/admin'
+import type { BoardRoom, HKTask, HousekeepingBoard } from '../../types/housekeeping'
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 
-type HKStatus = 'needs_cleaning' | 'being_cleaned' | 'ready'
+type Filter = '' | HKStatus | 'out' | 'mine'
 
-interface HKRoom {
-  roomId: number
-  status: HKStatus
-  checkoutDate?: string
+const OPEN = (t: HKTask) => t.status === 'open' || t.status === 'in_progress'
+
+/** Lower is more urgent: a guest arriving to a room that isn't ready comes first. */
+function urgency(r: BoardRoom): number {
+  if (r.availability !== 'in_service') return 9
+  const order: Record<HKStatus, number> = { dirty: 2, pickup: 3, clean: 5, inspected: 6 }
+  return (r.arrival_today && !isReady(r.hk_status) ? 0 : order[r.hk_status]) + (r.tasks.some(OPEN) ? 0 : 0.5)
 }
 
-// ─── Constants ────────────────────────────────────────────────────────────────
-
-const COLUMNS: { id: HKStatus; label: string; desc: string; color: string; cssColor: string; icon: React.ReactNode }[] = [
-  {
-    id: 'needs_cleaning',
-    label: 'Needs Cleaning',
-    desc: 'Checked out today',
-    color: 'text-red-400',
-    cssColor: '#f87171',
-    icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <path d="M3 6h18M3 12h18M3 18h18"/>
-        <circle cx="20" cy="6" r="2" fill="currentColor" stroke="none" className="text-red-400"/>
-      </svg>
-    ),
-  },
-  {
-    id: 'being_cleaned',
-    label: 'Being Cleaned',
-    desc: 'In progress',
-    color: 'text-amber-400',
-    cssColor: '#fbbf24',
-    icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
-      </svg>
-    ),
-  },
-  {
-    id: 'ready',
-    label: 'Ready',
-    desc: 'Clean & available',
-    color: 'text-emerald-400',
-    cssColor: '#34d399',
-    icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <polyline points="20 6 9 17 4 12"/>
-      </svg>
-    ),
-  },
-]
-
-const COL_STYLE: Record<HKStatus, { headerBg: string; cardBorder: string; dropBg: string; accentBorder: string }> = {
-  needs_cleaning: {
-    headerBg:    'rgba(239,68,68,0.09)',
-    cardBorder:  'border-red-400/30',
-    dropBg:      'rgba(239,68,68,0.07)',
-    accentBorder:'rgba(239,68,68,0.35)',
-  },
-  being_cleaned: {
-    headerBg:    'rgba(245,158,11,0.09)',
-    cardBorder:  'border-amber-400/30',
-    dropBg:      'rgba(245,158,11,0.07)',
-    accentBorder:'rgba(245,158,11,0.35)',
-  },
-  ready: {
-    headerBg:    'rgba(16,185,129,0.09)',
-    cardBorder:  'border-emerald-400/30',
-    dropBg:      'rgba(16,185,129,0.07)',
-    accentBorder:'rgba(16,185,129,0.35)',
-  },
+function fmtTime(iso: string | null): string {
+  return iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : ''
 }
 
+const BTN = 'min-h-[2.5rem] px-3 rounded-xl text-xs font-semibold border transition-all disabled:opacity-40 disabled:cursor-not-allowed'
+const GHOST = `${BTN} text-white/70 bg-white/[0.05] border-white/[0.10] hover:bg-white/[0.10]`
+const FIELD = 'w-full bg-white/[0.04] border border-white/[0.10] rounded-xl px-3 py-2 text-sm text-white placeholder-white/25 focus:outline-none focus:border-primary/50 [color-scheme:dark]'
 
-// ─── Storage ──────────────────────────────────────────────────────────────────
+// ─── Task row ─────────────────────────────────────────────────────────────────
 
-const TODAY = new Date().toISOString().split('T')[0]
-const STORAGE_KEY = `hk_board_${TODAY}`
-
-function loadBoard(): Record<number, HKStatus> | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? JSON.parse(raw) : null
-  } catch {
-    return null
-  }
-}
-
-function saveBoard(board: Record<number, HKStatus>) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(board))
-    // Clean up yesterday's key
-    const yesterday = new Date(Date.now() - 86_400_000).toISOString().split('T')[0]
-    localStorage.removeItem(`hk_board_${yesterday}`)
-  } catch {
-    // ignore storage errors
-  }
-}
-
-// ─── Room Card ────────────────────────────────────────────────────────────────
-
-function RoomCard({
-  room,
-  hkRoom,
-  isDragging,
-  onDragStart,
-}: {
-  room: Room
-  hkRoom: HKRoom
-  isDragging: boolean
-  onDragStart: () => void
-}) {
-  const col = COLUMNS.find(c => c.id === hkRoom.status)!
-  const { mode } = useTheme()
-  const isDark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+function TaskRow({ task, staff, canUpdate }: { task: HKTask; staff: HousekeepingBoard['staff']; canUpdate: boolean }) {
+  const change = useHousekeepingChange()
+  const busy = change.isPending
+  const open = OPEN(task)
+  const set = (data: Parameters<typeof change.mutate>[0]) => change.mutate(data)
 
   return (
-    <div
-      draggable
-      onDragStart={onDragStart}
-      className={`
-        flex items-center gap-3 p-3.5 rounded-xl border cursor-grab active:cursor-grabbing
-        transition-all select-none
-        ${COL_STYLE[hkRoom.status].cardBorder}
-        ${isDragging ? 'opacity-40 scale-95' : 'opacity-100 scale-100'}
-      `}
-      style={{
-        background: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.90)',
-        boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.30)' : '0 2px 8px rgba(0,0,0,0.08)',
-      }}
-    >
-      {/* Type dot */}
-      <div
-        className="w-2 h-2 rounded-full shrink-0"
-        style={{ background: roomTypeColor(room.type) }}
-      />
-
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-semibold text-white leading-none">Room {room.room_number}</p>
-        <p className="text-[11px] text-white/35 mt-0.5">{roomTypeLabel(room.type)}</p>
-        {hkRoom.checkoutDate && (
-          <p className="text-[10px] text-white/20 mt-0.5">Checked out {hkRoom.checkoutDate}</p>
+    <li className={`rounded-xl border px-3 py-2.5 ${open ? 'border-white/[0.10] bg-white/[0.03]' : 'border-transparent'}`}
+      data-testid={`task-${task.id}`}>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+        <span className={`font-semibold ${open ? 'text-white/85' : 'text-white/35 line-through'}`}>{TASK_KIND_LABEL[task.kind]}</span>
+        <span className={`text-[10px] px-1.5 py-0.5 rounded-md ${task.status === 'in_progress' ? 'bg-amber-500/15 text-amber-300' : 'text-white/35'}`}>
+          {TASK_STATUS_LABEL[task.status]}
+        </span>
+        {task.status === 'done' && task.completed_by_name && (
+          <span className="text-white/30">by {task.completed_by_name} · {fmtTime(task.completed_at)}</span>
         )}
+        {open && task.assigned_to_name && <span className="text-white/45">→ {task.assigned_to_name}</span>}
       </div>
-
-      {/* Status indicator */}
-      <div className={`shrink-0 ${col.color}`}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-          <circle cx="12" cy="12" r="5" fill="currentColor" fillOpacity="0.2"/>
-        </svg>
-      </div>
-
-      {/* Drag handle */}
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" className="text-white/15 shrink-0">
-        <circle cx="9" cy="5" r="1.5"/><circle cx="15" cy="5" r="1.5"/>
-        <circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/>
-        <circle cx="9" cy="19" r="1.5"/><circle cx="15" cy="19" r="1.5"/>
-      </svg>
-    </div>
-  )
-}
-
-// ─── Drop Column ──────────────────────────────────────────────────────────────
-
-function DropColumn({
-  col,
-  rooms,
-  hkRooms,
-  draggingId,
-  onDrop,
-  onDragStart,
-}: {
-  col: (typeof COLUMNS)[number]
-  rooms: Map<number, Room>
-  hkRooms: HKRoom[]
-  draggingId: number | null
-  onDrop: (targetStatus: HKStatus) => void
-  onDragStart: (id: number) => void
-}) {
-  const [isDragOver, setIsDragOver] = useState(false)
-  const { mode } = useTheme()
-  const isDark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-  const style = COL_STYLE[col.id]
-  const colRooms = hkRooms.filter(r => r.status === col.id)
-
-  return (
-    <div className="flex flex-col flex-1 min-w-[240px]">
-      {/* Column header */}
-      <div
-        className="flex items-center gap-2.5 px-4 py-3 rounded-t-2xl border border-b-0"
-        style={{
-          background: style.headerBg,
-          borderColor: style.accentBorder,
-        }}
-      >
-        <span className={col.color}>{col.icon}</span>
-        <div>
-          <p className={`text-sm font-semibold ${col.color}`}>{col.label}</p>
-          <p className="text-[10px] text-white/30">{col.desc}</p>
-        </div>
-        <div className={`ml-auto w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold ${col.color}`}
-          style={{ background: style.headerBg }}>
-          {colRooms.length}
-        </div>
-      </div>
-
-      {/* Drop zone */}
-      <div
-        className="flex-1 rounded-b-2xl border border-t-0 p-2 space-y-2 transition-all duration-200 min-h-[200px]"
-        style={{
-          background: isDragOver
-            ? style.dropBg
-            : isDark ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.60)',
-          borderColor: isDragOver
-            ? style.accentBorder
-            : isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.08)',
-          boxShadow: isDragOver ? `inset 0 0 20px ${style.dropBg}` : 'none',
-        }}
-        onDragOver={(e) => { e.preventDefault(); setIsDragOver(true) }}
-        onDragLeave={() => setIsDragOver(false)}
-        onDrop={() => { setIsDragOver(false); onDrop(col.id) }}
-      >
-        {colRooms.length === 0 ? (
-          <div className="h-full flex items-center justify-center py-8">
-            <p className="text-[11px] text-white/15 text-center">
-              {isDragOver ? 'Drop here' : 'No rooms'}
-            </p>
-          </div>
-        ) : (
-          colRooms.map((hkRoom) => {
-            const room = rooms.get(hkRoom.roomId)
-            if (!room) return null
-            return (
-              <RoomCard
-                key={hkRoom.roomId}
-                room={room}
-                hkRoom={hkRoom}
-                isDragging={draggingId === hkRoom.roomId}
-                onDragStart={() => onDragStart(hkRoom.roomId)}
-              />
-            )
-          })
-        )}
-
-        {isDragOver && draggingId !== null && (
-          <div
-            className="rounded-xl border-2 border-dashed h-14 flex items-center justify-center"
-            style={{ borderColor: style.accentBorder }}
-          >
-            <p className="text-[11px] font-medium" style={{ color: col.cssColor }}>
-              Move here →
-            </p>
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-// ─── Main Page ────────────────────────────────────────────────────────────────
-
-export default function Housekeeping() {
-  const { data: rooms = [], isLoading: roomsLoading } = useAdminRooms()
-  const { data: bookings = [], isLoading: bookingsLoading } = useAdminBookings()
-
-  const roomMap = useMemo(() => new Map(rooms.map(r => [r.id, r])), [rooms])
-
-  // Compute which rooms need initial placement
-  const checkoutRoomIds = useMemo(() => {
-    const ids = new Set<number>()
-    for (const b of bookings) {
-      if ((b.status === 'confirmed' || b.status === 'checked_in' || b.status === 'checked_out' || b.status === 'completed') && b.end_date === TODAY) {
-        ids.add(b.room_id)
-      }
-    }
-    return ids
-  }, [bookings])
-
-  const occupiedRooms = useMemo(() => {
-    const ids = new Set<number>()
-    for (const b of bookings) {
-      if ((b.status === 'confirmed' || b.status === 'checked_in') && b.start_date <= TODAY && b.end_date > TODAY) {
-        ids.add(b.room_id)
-      }
-    }
-    return ids
-  }, [bookings])
-
-  // Board state: roomId → HKStatus
-  const [board, setBoard] = useState<Record<number, HKStatus>>({})
-  const initialized = useRef(false)
-
-  useEffect(() => {
-    if (initialized.current || rooms.length === 0) return
-    initialized.current = true
-
-    const saved = loadBoard()
-    if (saved) {
-      setBoard(saved)
-      return
-    }
-
-    // Default: checkout rooms → needs_cleaning, rest → ready
-    const initial: Record<number, HKStatus> = {}
-    for (const room of rooms) {
-      if (occupiedRooms.has(room.id)) continue // occupied — skip from board
-      initial[room.id] = checkoutRoomIds.has(room.id) ? 'needs_cleaning' : 'ready'
-    }
-    setBoard(initial)
-  }, [rooms, checkoutRoomIds, occupiedRooms])
-
-  const draggingIdRef = useRef<number | null>(null)
-  const [draggingId, setDraggingId] = useState<number | null>(null)
-
-  function handleDragStart(roomId: number) {
-    draggingIdRef.current = roomId
-    setDraggingId(roomId)
-  }
-
-  function handleDrop(targetStatus: HKStatus) {
-    const id = draggingIdRef.current
-    if (id === null) return
-    setBoard(prev => {
-      const next = { ...prev, [id]: targetStatus }
-      saveBoard(next)
-      return next
-    })
-    draggingIdRef.current = null
-    setDraggingId(null)
-  }
-
-  function handleDragEnd() {
-    draggingIdRef.current = null
-    setDraggingId(null)
-  }
-
-  // Build HKRoom list (only non-occupied rooms)
-  const hkRooms: HKRoom[] = useMemo(() => {
-    return Object.entries(board).map(([id, status]) => ({
-      roomId: Number(id),
-      status,
-      checkoutDate: checkoutRoomIds.has(Number(id)) ? TODAY : undefined,
-    }))
-  }, [board, checkoutRoomIds])
-
-  function resetToday() {
-    const fresh: Record<number, HKStatus> = {}
-    for (const room of rooms) {
-      if (occupiedRooms.has(room.id)) continue
-      fresh[room.id] = checkoutRoomIds.has(room.id) ? 'needs_cleaning' : 'ready'
-    }
-    setBoard(fresh)
-    saveBoard(fresh)
-  }
-
-  const isLoading = roomsLoading || bookingsLoading
-
-  const needsCount   = hkRooms.filter(r => r.status === 'needs_cleaning').length
-  const cleaningCount = hkRooms.filter(r => r.status === 'being_cleaned').length
-  const readyCount   = hkRooms.filter(r => r.status === 'ready').length
-
-  return (
-    <div className="space-y-6" onDragEnd={handleDragEnd}>
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-[11px] uppercase tracking-widest text-white/30 font-medium mb-1">Operations</p>
-          <h1 className="text-2xl font-semibold text-white tracking-tight">Housekeeping</h1>
-        </div>
-
-        <div className="flex items-center gap-3">
-          {/* Stats */}
-          {!isLoading && (
-            <div className="flex items-center gap-3 glass px-4 py-2 rounded-xl">
-              <div className="text-center">
-                <p className="text-base font-semibold text-red-400">{needsCount}</p>
-                <p className="text-[10px] text-white/30 uppercase tracking-wider">To Clean</p>
-              </div>
-              <div className="w-px h-7 bg-white/[0.07]" />
-              <div className="text-center">
-                <p className="text-base font-semibold text-amber-400">{cleaningCount}</p>
-                <p className="text-[10px] text-white/30 uppercase tracking-wider">In Progress</p>
-              </div>
-              <div className="w-px h-7 bg-white/[0.07]" />
-              <div className="text-center">
-                <p className="text-base font-semibold text-emerald-400">{readyCount}</p>
-                <p className="text-[10px] text-white/30 uppercase tracking-wider">Ready</p>
-              </div>
-              {occupiedRooms.size > 0 && (
-                <>
-                  <div className="w-px h-7 bg-white/[0.07]" />
-                  <div className="text-center">
-                    <p className="text-base font-semibold text-blue-400">{occupiedRooms.size}</p>
-                    <p className="text-[10px] text-white/30 uppercase tracking-wider">Occupied</p>
-                  </div>
-                </>
-              )}
-            </div>
+      {task.notes && <p className="text-[11px] text-white/45 mt-1">{task.notes}</p>}
+      {open && canUpdate && (
+        <div className="flex flex-wrap gap-2 mt-2">
+          {task.status === 'open' && (
+            <button disabled={busy} className={GHOST} onClick={() => set({ kind: 'task', id: task.id, data: { status: 'in_progress' } })}>
+              Start
+            </button>
           )}
-
-          <button
-            onClick={resetToday}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl glass border border-white/[0.08] text-sm text-white/40 hover:text-white/70 hover:border-white/[0.15] transition-all"
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
-            </svg>
-            Reset Today
+          <button disabled={busy}
+            className={`${BTN} text-emerald-300 bg-emerald-500/10 border-emerald-500/25 hover:bg-emerald-500/20`}
+            onClick={() => set({ kind: 'task', id: task.id, data: { status: 'done' } })}>
+            {task.kind === 'inspection' ? 'Passed' : 'Done'}
           </button>
+          <select aria-label="Assign to" disabled={busy} value={task.assigned_to ?? ''}
+            onChange={(e) => set({ kind: 'task', id: task.id, data: { assigned_to: e.target.value ? Number(e.target.value) : null } })}
+            className="min-h-[2.5rem] bg-white/[0.04] border border-white/[0.10] rounded-xl px-2 text-xs text-white/70 [color-scheme:dark]">
+            <option value="">Unassigned</option>
+            {staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+          {(task.kind === 'pickup' || task.kind === 'inspection') && (
+            <button disabled={busy} className={`${BTN} text-white/40 border-transparent hover:text-red-300`}
+              onClick={() => set({ kind: 'task', id: task.id, data: { status: 'cancelled' } })}>
+              Cancel
+            </button>
+          )}
         </div>
-      </div>
+      )}
+    </li>
+  )
+}
 
-      {/* Occupied rooms notice */}
-      {occupiedRooms.size > 0 && !isLoading && (
-        <div className="flex flex-wrap items-center gap-2 p-3.5 rounded-xl bg-blue-500/[0.06] border border-blue-500/15">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-blue-400 shrink-0">
-            <circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>
-          </svg>
-          <span className="text-xs text-blue-300/70">
-            Currently occupied (not on board):&nbsp;
-            {Array.from(occupiedRooms).map(id => {
-              const r = roomMap.get(id)
-              return r ? `Room ${r.room_number}` : `#${id}`
-            }).join(', ')}
-          </span>
+// ─── Room card ────────────────────────────────────────────────────────────────
+
+function RoomCard({ room, staff }: { room: BoardRoom; staff: HousekeepingBoard['staff'] }) {
+  const { can } = useAuth()
+  const canUpdate = can('housekeeping.update')
+  const canBlock = can('rooms.availability')
+  const change = useHousekeepingChange()
+  const busy = change.isPending
+  const [panel, setPanel] = useState<'none' | 'task' | 'block'>('none')
+  const [taskKind, setTaskKind] = useState<'pickup' | 'inspection'>('pickup')
+  const [taskNotes, setTaskNotes] = useState('')
+  const [taskAssignee, setTaskAssignee] = useState('')
+  const [blockKind, setBlockKind] = useState<RoomAvailability>('out_of_order')
+  const [reason, setReason] = useState('')
+
+  const out = room.availability !== 'in_service'
+  const color = roomTypeColor(room.type)
+  const tasks = [...room.tasks].sort((a, b) => Number(OPEN(b)) - Number(OPEN(a)))
+
+  const done = () => { setPanel('none'); setTaskNotes(''); setTaskAssignee(''); setReason('') }
+  const submitTask = () => change.mutate(
+    { kind: 'newTask', data: { room_id: room.id, kind: taskKind, notes: taskNotes.trim() || undefined, assigned_to: taskAssignee ? Number(taskAssignee) : null } },
+    { onSuccess: done },
+  )
+  const submitBlock = () => change.mutate(
+    { kind: 'availability', roomId: room.id, availability: blockKind, reason: reason.trim() },
+    { onSuccess: done },
+  )
+
+  return (
+    <article className={`glass rounded-2xl p-4 space-y-3 ${out ? 'opacity-80' : ''}`} data-testid={`hk-room-${room.room_number}`}>
+      {/* Head */}
+      <header className="flex items-start gap-3">
+        <div className="flex-1 min-w-0">
+          <div className="flex items-baseline gap-2">
+            <h2 className="text-xl font-semibold text-white leading-none">{room.room_number}</h2>
+            <span className="text-[11px] font-medium" style={{ color }}>{roomTypeLabel(room.type)}</span>
+          </div>
+          <p className="text-xs text-white/45 mt-1 truncate">
+            {room.occupied ? <>Occupied · {room.guest_name}</> : 'Vacant'}
+          </p>
+        </div>
+        <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${HK_STATUS_BADGE[room.hk_status]}`}
+          data-testid="hk-status">
+          {HK_STATUS_LABEL[room.hk_status]}
+        </span>
+      </header>
+
+      {/* Flags */}
+      {(room.arrival_today || room.departure_today || out) && (
+        <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold">
+          {room.arrival_today && (
+            <span className={`px-2 py-0.5 rounded-md ${isReady(room.hk_status) ? 'bg-sky-500/10 text-sky-300' : 'bg-red-500/15 text-red-300'}`}>
+              {isReady(room.hk_status) ? 'Arrival today' : 'Arrival today · clean first'}
+            </span>
+          )}
+          {room.departure_today && <span className="px-2 py-0.5 rounded-md bg-white/[0.06] text-white/60">Due out today</span>}
+          {out && (
+            <span className="px-2 py-0.5 rounded-md bg-red-500/15 text-red-300" data-testid="hk-out">
+              {AVAILABILITY_LABEL[room.availability]}{room.availability_reason ? ` · ${room.availability_reason}` : ''}
+            </span>
+          )}
         </div>
       )}
 
-      {/* Hint */}
-      <p className="text-[11px] text-white/20 flex items-center gap-1.5">
-        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>
-        </svg>
-        Drag and drop rooms between columns · State saved for today and resets each morning
-      </p>
+      {/* Tasks */}
+      {tasks.length > 0 && (
+        <ul className="space-y-1.5">
+          {tasks.map((t) => <TaskRow key={t.id} task={t} staff={staff} canUpdate={canUpdate} />)}
+        </ul>
+      )}
 
-      {/* Board */}
-      {isLoading ? (
-        <div className="flex gap-4">
-          {COLUMNS.map(col => (
-            <div key={col.id} className="flex-1 glass rounded-2xl p-4 space-y-3 min-h-[300px]">
-              <div className="h-4 bg-white/[0.06] rounded-full w-32 animate-pulse" />
-              <div className="h-14 bg-white/[0.04] rounded-xl animate-pulse" />
-              <div className="h-14 bg-white/[0.04] rounded-xl animate-pulse" />
-            </div>
+      {/* Status buttons */}
+      {canUpdate && (
+        <div className="grid grid-cols-3 gap-2">
+          {HK_STATUSES.filter((s) => s !== room.hk_status).map((s) => (
+            <button key={s} disabled={busy} className={GHOST} onClick={() => change.mutate({ kind: 'status', roomId: room.id, hk_status: s })}>
+              {HK_STATUS_ACTION[s]}
+            </button>
           ))}
         </div>
+      )}
+
+      {/* Secondary actions */}
+      {(canUpdate || canBlock) && panel === 'none' && (
+        <div className="flex flex-wrap gap-2">
+          {canUpdate && <button className={`${BTN} text-white/50 border-transparent hover:text-white`} onClick={() => setPanel('task')}>+ Task</button>}
+          {canBlock && !out && (
+            <button className={`${BTN} text-red-300/80 border-transparent hover:text-red-300`} onClick={() => setPanel('block')}>Out of order…</button>
+          )}
+          {canBlock && out && (
+            <button disabled={busy} className={`${BTN} text-emerald-300 bg-emerald-500/10 border-emerald-500/25`}
+              onClick={() => change.mutate({ kind: 'availability', roomId: room.id, availability: 'in_service' })}>
+              Back in service
+            </button>
+          )}
+        </div>
+      )}
+
+      {panel === 'task' && (
+        <form className="space-y-2 rounded-xl border border-white/[0.08] p-3" aria-label={`New task for room ${room.room_number}`}
+          onSubmit={(e) => { e.preventDefault(); submitTask() }}>
+          <div className="grid grid-cols-2 gap-2">
+            <select className={FIELD} value={taskKind} onChange={(e) => setTaskKind(e.target.value as 'pickup' | 'inspection')} aria-label="Task">
+              <option value="pickup">Pickup</option>
+              <option value="inspection">Inspection</option>
+            </select>
+            <select className={FIELD} value={taskAssignee} onChange={(e) => setTaskAssignee(e.target.value)} aria-label="Assign to">
+              <option value="">Unassigned</option>
+              {staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </div>
+          <input className={FIELD} placeholder="Note (e.g. extra towels)" value={taskNotes} maxLength={1000}
+            onChange={(e) => setTaskNotes(e.target.value)} aria-label="Note" />
+          <div className="flex gap-2 justify-end">
+            <button type="button" className={GHOST} onClick={done}>Cancel</button>
+            <button type="submit" disabled={busy} className={`${BTN} text-white bg-primary/80 border-primary hover:bg-primary`}>Add task</button>
+          </div>
+        </form>
+      )}
+
+      {panel === 'block' && (
+        <form className="space-y-2 rounded-xl border border-red-500/20 p-3" aria-label={`Take room ${room.room_number} out`}
+          onSubmit={(e) => { e.preventDefault(); submitBlock() }}>
+          <select className={FIELD} value={blockKind} onChange={(e) => setBlockKind(e.target.value as RoomAvailability)} aria-label="Availability">
+            <option value="out_of_order">Out of order (needs repair)</option>
+            <option value="out_of_service">Out of service (not sold, still usable)</option>
+          </select>
+          <input className={FIELD} placeholder="Reason (required)" value={reason} maxLength={300} required
+            onChange={(e) => setReason(e.target.value)} aria-label="Reason" />
+          <div className="flex gap-2 justify-end">
+            <button type="button" className={GHOST} onClick={done}>Cancel</button>
+            <button type="submit" disabled={busy || !reason.trim()} className={`${BTN} text-red-200 bg-red-500/20 border-red-500/40 hover:bg-red-500/30`}>Take out</button>
+          </div>
+        </form>
+      )}
+
+      {room.hk_updated_at && (
+        <p className="text-[10px] text-white/25">
+          {HK_STATUS_LABEL[room.hk_status]} since {fmtTime(room.hk_updated_at)}{room.hk_updated_by_name ? ` · ${room.hk_updated_by_name}` : ''}
+        </p>
+      )}
+    </article>
+  )
+}
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
+
+export default function Housekeeping() {
+  const { data, isLoading, isError, error, dataUpdatedAt, isFetching } = useHousekeepingBoard()
+  const { me, can } = useAuth()
+  const [filter, setFilter] = useState<Filter>('')
+  const [q, setQ] = useState('')
+
+  const rooms = useMemo(() => [...(data?.rooms ?? [])].sort((a, b) =>
+    urgency(a) - urgency(b) || a.room_number.localeCompare(b.room_number, undefined, { numeric: true })), [data])
+
+  if (isLoading) return <div className="space-y-4"><div className="glass rounded-2xl h-24 animate-pulse" /><div className="glass rounded-2xl h-72 animate-pulse" /></div>
+  if (isError || !data) return <p className="text-sm text-red-400" role="alert">{getErrorMessage(error, 'Could not load the housekeeping board.')}</p>
+
+  const count = (f: Filter) => rooms.filter((r) => matches(r, f)).length
+  function matches(r: BoardRoom, f: Filter): boolean {
+    if (f === '') return true
+    if (f === 'out') return r.availability !== 'in_service'
+    if (f === 'mine') return r.tasks.some((t) => OPEN(t) && t.assigned_to === me.id)
+    return r.hk_status === f && r.availability === 'in_service'
+  }
+  const query = q.trim().toLowerCase()
+  const shown = rooms.filter((r) => matches(r, filter) && (!query || r.room_number.toLowerCase().includes(query)))
+
+  const chips: { value: Filter; label: string }[] = [
+    { value: '', label: 'All' },
+    ...(can('housekeeping.update') ? [{ value: 'mine' as Filter, label: 'My tasks' }] : []),
+    ...HK_STATUSES.map((s) => ({ value: s as Filter, label: HK_STATUS_LABEL[s] })),
+    { value: 'out', label: 'Out of order' },
+  ]
+  const toClean = rooms.filter((r) => r.availability === 'in_service' && !isReady(r.hk_status)).length
+  const urgent = rooms.filter((r) => r.arrival_today && !isReady(r.hk_status) && r.availability === 'in_service').length
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-[11px] uppercase tracking-widest text-white/30 font-medium mb-1">Operations</p>
+          <h1 className="text-2xl font-semibold text-white tracking-tight">Housekeeping</h1>
+          <p className="text-xs text-white/40 mt-1" data-testid="hk-summary">
+            {toClean} to clean{urgent ? ` · ${urgent} before an arrival today` : ''}
+          </p>
+        </div>
+        <div className="flex items-center gap-3 w-full sm:w-auto">
+          <span className="text-[11px] text-white/25 hidden sm:inline">
+            {isFetching ? 'Refreshing…' : `Updated ${fmtTime(new Date(dataUpdatedAt).toISOString())}`}
+          </span>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Room…" aria-label="Search rooms" inputMode="search"
+            className="flex-1 sm:w-40 bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2 text-sm text-white placeholder-white/25 focus:outline-none focus:border-primary/50" />
+        </div>
+      </div>
+
+      <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" role="tablist" aria-label="Filter rooms">
+        {chips.map((c) => (
+          <button key={c.value || 'all'} role="tab" aria-selected={filter === c.value} onClick={() => setFilter(c.value)}
+            className={`shrink-0 min-h-[2.25rem] px-3.5 rounded-full text-xs font-medium border transition-all ${
+              filter === c.value ? 'bg-primary/20 text-white border-primary/40' : 'text-white/50 border-white/[0.08] hover:text-white/80'
+            }`}>
+            {c.label} <span className="text-white/35">{count(c.value)}</span>
+          </button>
+        ))}
+      </div>
+
+      {shown.length === 0 ? (
+        <div className="glass rounded-2xl py-16 text-center text-sm text-white/30">No rooms here.</div>
       ) : (
-        <div className="flex gap-4 items-start">
-          {COLUMNS.map(col => (
-            <DropColumn
-              key={col.id}
-              col={col}
-              rooms={roomMap}
-              hkRooms={hkRooms}
-              draggingId={draggingId}
-              onDrop={handleDrop}
-              onDragStart={handleDragStart}
-            />
-          ))}
+        <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
+          {shown.map((r) => <RoomCard key={r.id} room={r} staff={data.staff} />)}
         </div>
       )}
     </div>

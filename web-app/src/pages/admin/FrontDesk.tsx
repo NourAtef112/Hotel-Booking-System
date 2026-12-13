@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useCan } from '../../contexts/AuthContext'
 import { useAdminRooms, useFrontDeskAction, useFrontDeskToday } from '../../hooks/useAdminApi'
-import { getErrorMessage } from '../../lib/apiClient'
-import { BOOKING_STATUS_BADGE, BOOKING_STATUS_LABEL, roomTypeColor, roomTypeLabel } from '../../lib/constants'
+import { getErrorCode, getErrorMessage } from '../../lib/apiClient'
+import {
+  AVAILABILITY_LABEL, BOOKING_STATUS_BADGE, BOOKING_STATUS_LABEL, HK_STATUS_BADGE, HK_STATUS_LABEL, roomTypeColor,
+  roomTypeLabel,
+} from '../../lib/constants'
 import type { Booking, FrontDeskAction, Room } from '../../types/admin'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -69,6 +72,14 @@ function BookingRow({ booking, room, actions, note }: {
       <div className="w-14 shrink-0">
         <p className="text-base font-semibold text-white leading-none">{room?.room_number ?? `#${booking.room_id}`}</p>
         <p className="text-[10px] mt-1 font-medium" style={{ color }}>{room ? roomTypeLabel(room.type) : 'Room'}</p>
+        {room?.availability && room.availability !== 'in_service' ? (
+          <p className="text-[10px] mt-1 font-semibold text-red-300" data-testid="room-hk">{AVAILABILITY_LABEL[room.availability]}</p>
+        ) : room?.hk_status && booking.status !== 'checked_in' && booking.status !== 'checked_out' && (
+          <span className={`inline-block mt-1 px-1.5 py-px rounded-md text-[9px] font-semibold border ${HK_STATUS_BADGE[room.hk_status]}`}
+            data-testid="room-hk">
+            {HK_STATUS_LABEL[room.hk_status]}
+          </span>
+        )}
       </div>
       <div className="flex-1 min-w-[10rem]">
         <p className="text-sm font-medium text-white/90">{booking.guest_name}</p>
@@ -91,7 +102,16 @@ function BookingRow({ booking, room, actions, note }: {
           ))}
         </div>
       )}
-      {run.isError && (
+      {run.isError && getErrorCode(run.error) === 'ROOM_NOT_READY' ? (
+        <div className="basis-full flex flex-wrap items-center gap-2 text-[11px] text-amber-300" role="alert">
+          {getErrorMessage(run.error)}
+          <button disabled={busy} className={`${BTN} ${ACTION_STYLE['check-in']}`}
+            onClick={() => run.mutate({ id: booking.id, action: 'check-in', allowNotReady: true })}>
+            Check in anyway
+          </button>
+          <button className={`${BTN} text-white/50 border-transparent`} onClick={() => run.reset()}>Not now</button>
+        </div>
+      ) : run.isError && (
         <p className="basis-full text-[11px] text-red-400" role="alert">{getErrorMessage(run.error)}</p>
       )}
     </li>

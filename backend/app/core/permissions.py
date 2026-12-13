@@ -21,6 +21,8 @@ class Perm(str, Enum):
     BOOKINGS_STATUS = "bookings.status"
     ROOMS_VIEW = "rooms.view"
     ROOMS_MANAGE = "rooms.manage"
+    ROOMS_AVAILABILITY = "rooms.availability"   # out of order / out of service
+    HOUSEKEEPING_UPDATE = "housekeeping.update"  # cleaning status and housekeeping tasks
     GUESTS_VIEW = "guests.view"
     GUESTS_VIEW_PII = "guests.view_pii"
     STAFF_MANAGE = "staff.manage"
@@ -38,8 +40,8 @@ ROLE_PERMISSIONS: dict[str, frozenset[Perm]] = {
     }),
     # Housekeeping and maintenance plan their work around who is in which room,
     # so both read bookings (the dashboard's room views need them).
-    "housekeeping": frozenset({Perm.BOOKINGS_VIEW, Perm.ROOMS_VIEW}),
-    "maintenance": frozenset({Perm.BOOKINGS_VIEW, Perm.ROOMS_VIEW}),
+    "housekeeping": frozenset({Perm.BOOKINGS_VIEW, Perm.ROOMS_VIEW, Perm.HOUSEKEEPING_UPDATE}),
+    "maintenance": frozenset({Perm.BOOKINGS_VIEW, Perm.ROOMS_VIEW, Perm.ROOMS_AVAILABILITY}),
     # Read-only oversight (reports, audits).
     "viewer": frozenset({Perm.BOOKINGS_VIEW, Perm.ROOMS_VIEW, Perm.GUESTS_VIEW, Perm.AUDIT_VIEW}),
 }
