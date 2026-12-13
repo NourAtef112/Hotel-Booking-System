@@ -37,6 +37,7 @@ from app.repositories.admin_repo import AdminRepository
 from app.schemas.admin import BookingResponse
 from app.services import audit_service as audit
 from app.services import housekeeping_service as hk
+from app.services import room_blocks as rb
 from app.services.guest_display import booking_response
 
 router = APIRouter(tags=["admin-front-desk"])
@@ -144,6 +145,13 @@ async def check_in(
         raise errors.api_error(
             status.HTTP_409_CONFLICT, "ROOM_OUT_OF_ORDER",
             f"Room {room.room_number} is out of order ({room.availability_reason or 'no reason given'}). "
+            "Move the booking to another room.",
+        )
+    block = await rb.block_on(session, room.id, today)
+    if block is not None:
+        raise errors.api_error(
+            status.HTTP_409_CONFLICT, "ROOM_OUT_OF_ORDER",
+            f"Room {room.room_number} is blocked until {block.end_date:%d %b} ({block.reason}). "
             "Move the booking to another room.",
         )
     if room.hk_status not in hk.READY_STATUSES and not options.allow_not_ready:

@@ -13,7 +13,7 @@ from typing import Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.models import Booking, Room, User
+from app.models.models import Booking, Room, RoomBlock, User
 from app.repositories.booking_repository import BookingData, RoomData
 from app.repositories.guest_repo import GuestRepository
 from app.services.booking_service import ACTIVE_STATUSES
@@ -70,6 +70,18 @@ class SQLBookingRepository:
             for b in bookings
             if b.check_in < check_out and check_in < b.check_out
         ]
+
+    async def get_blocks(self, room_id: int, check_in: date, check_out: date) -> list[RoomBlock]:
+        """Room blocks overlapping [check_in, check_out). Call after get_overlapping_bookings,
+        which has already locked the room row, so a block can't appear in between."""
+        result = await self._session.execute(
+            select(RoomBlock).where(
+                RoomBlock.room_id == room_id,
+                RoomBlock.start_date < check_out,
+                RoomBlock.end_date > check_in,
+            )
+        )
+        return list(result.scalars().all())
 
     async def get_bookings_for_room(self, room_id: int) -> list[BookingData]:
         result = await self._session.execute(

@@ -14,6 +14,9 @@ export const ACTION_LABEL: Record<string, string> = {
   'room.delete': 'Removed room',
   'room.hk_status': 'Changed cleaning status',
   'room.availability': 'Changed room availability',
+  'room_block.create': 'Blocked room',
+  'room_block.update': 'Changed room block',
+  'room_block.delete': 'Removed room block',
   'hk_task.create': 'Added housekeeping task',
   'hk_task.update': 'Updated housekeeping task',
   'housekeeping.daily_run': 'Daily stay-over cleans',
@@ -34,6 +37,7 @@ export const ACTION_FILTERS: { value: string; label: string }[] = [
   { value: 'booking.check_out', label: 'Check-outs' },
   { value: 'booking.no_show', label: 'No-shows' },
   { value: 'room.', label: 'Rooms' },
+  { value: 'room_block.', label: 'Room blocks' },
   { value: 'hk_task.', label: 'Housekeeping tasks' },
   { value: 'guest.reveal_pii', label: 'ID number views' },
   { value: 'staff.', label: 'Staff accounts' },
@@ -62,7 +66,10 @@ const FIELD_LABEL: Record<string, string> = {
   hk_status: 'Cleaning',
   availability: 'Availability',
   availability_reason: 'Reason',
-  kind: 'Task',
+  kind: 'Kind',
+  start_date: 'From',
+  end_date: 'Back on',
+  reason: 'Reason',
   assigned_to: 'Assigned to (staff #)',
   notes: 'Notes',
   due_date: 'Due',
@@ -75,7 +82,7 @@ export function actionLabel(action: string): string {
 }
 
 export function targetLabel(e: Pick<AuditEntry, 'entity' | 'entity_id'>): string {
-  const name = { booking: 'Booking', room: 'Room', guest: 'Guest', user: 'Account', hk_task: 'Task', housekeeping: 'Housekeeping' }[e.entity] ?? e.entity
+  const name = { booking: 'Booking', room: 'Room', guest: 'Guest', user: 'Account', hk_task: 'Task', housekeeping: 'Housekeeping', room_block: 'Room block' }[e.entity] ?? e.entity
   return e.entity_id != null ? `${name} #${e.entity_id}` : name
 }
 
@@ -87,7 +94,7 @@ function show(v: unknown, key?: string): string {
       status: { ...TASK_STATUS_LABEL, ...BOOKING_STATUS_LABEL },
       hk_status: HK_STATUS_LABEL,
       availability: AVAILABILITY_LABEL,
-      kind: TASK_KIND_LABEL,
+      kind: { ...TASK_KIND_LABEL, ...AVAILABILITY_LABEL },
     }
     const label = key ? labels[key]?.[v] : undefined
     if (label) return label

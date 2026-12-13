@@ -4,13 +4,14 @@ import { adminApi, getErrorCode, getErrorMessage } from '../lib/apiClient'
 import type {
   Booking, BookingStatus, BookingUpdate, FrontDeskAction, GuestQuery, HKStatus, RoomAvailability, ManualBookingCreate, Room, RoomCreate, RoomUpdate,
 } from '../types/admin'
-import type { HKTaskCreate, HKTaskUpdate } from '../types/housekeeping'
+import type { HKTaskCreate, HKTaskUpdate, RoomBlockCreate, RoomBlockUpdate } from '../types/housekeeping'
 
 const ROOMS_KEY = ['admin', 'rooms'] as const
 const BOOKINGS_KEY = ['admin', 'bookings'] as const
 const GUESTS_KEY = ['admin', 'guests'] as const
 const FRONT_DESK_KEY = ['admin', 'front-desk'] as const
 const HK_KEY = ['admin', 'housekeeping'] as const
+const BLOCKS_KEY = ['admin', 'room-blocks'] as const
 
 /** What a booking form may put in the cached list before the server answers: never the raw national ID. */
 function shownFields<T extends { national_id?: string }>(data: T): Omit<T, 'national_id'> {
@@ -313,6 +314,39 @@ export function useCalendarBookings(dateFrom: string, dateTo: string) {
     queryFn: () => adminApi.getCalendarBookings(dateFrom, dateTo).then((r) => r.data),
     placeholderData: keepPreviousData,
     refetchInterval: 60_000,
+  })
+}
+
+export function useRoomBlocks(dateFrom: string, dateTo: string) {
+  return useQuery({
+    queryKey: [...BLOCKS_KEY, dateFrom, dateTo],
+    queryFn: () => adminApi.getRoomBlocks(dateFrom, dateTo).then((r) => r.data),
+    placeholderData: keepPreviousData,
+    refetchInterval: 60_000,
+  })
+}
+
+type BlockChange =
+  | { kind: 'create'; data: RoomBlockCreate }
+  | { kind: 'update'; id: number; data: RoomBlockUpdate }
+  | { kind: 'delete'; id: number }
+
+/** Add, change or remove a room block. Errors are left to the caller (the dialog shows them). */
+export function useRoomBlockChange() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (c: BlockChange): Promise<unknown> => {
+      switch (c.kind) {
+        case 'create': return adminApi.createRoomBlock(c.data)
+        case 'update': return adminApi.updateRoomBlock(c.id, c.data)
+        case 'delete': return adminApi.deleteRoomBlock(c.id)
+      }
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: BLOCKS_KEY })
+      qc.invalidateQueries({ queryKey: HK_KEY })
+      qc.invalidateQueries({ queryKey: ['admin', 'audit'] })
+    },
   })
 }
 

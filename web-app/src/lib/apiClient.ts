@@ -6,7 +6,9 @@ import type {
 } from '../types/admin'
 import type { Me, RoleInfo, StaffCreate, StaffCreated, StaffMember, StaffUpdate } from '../types/staff'
 import type { AuditPage, AuditQuery } from '../types/audit'
-import type { BoardRoom, HKTask, HKTaskCreate, HKTaskUpdate, HousekeepingBoard } from '../types/housekeeping'
+import type {
+  BoardRoom, HKTask, HKTaskCreate, HKTaskUpdate, HousekeepingBoard, RoomBlock, RoomBlockCreate, RoomBlockUpdate,
+} from '../types/housekeeping'
 
 const http = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000',
@@ -123,6 +125,12 @@ export const adminApi = {
   /** allowNotReady: the desk confirmed checking in to a room that isn't clean yet. */
   frontDeskAction: (id: number, action: FrontDeskAction, allowNotReady = false) =>
     http.post<Booking>(`/api/admin/bookings/${id}/${action}`, allowNotReady ? { allow_not_ready: true } : undefined),
+
+  getRoomBlocks: (dateFrom: string, dateTo: string) =>
+    http.get<RoomBlock[]>('/api/admin/room-blocks', { params: { date_from: dateFrom, date_to: dateTo } }),
+  createRoomBlock: (data: RoomBlockCreate) => http.post<RoomBlock>('/api/admin/room-blocks', data),
+  updateRoomBlock: (id: number, data: RoomBlockUpdate) => http.patch<RoomBlock>(`/api/admin/room-blocks/${id}`, data),
+  deleteRoomBlock: (id: number) => http.delete(`/api/admin/room-blocks/${id}`),
 
   getHousekeepingBoard: () => http.get<HousekeepingBoard>('/api/admin/housekeeping/board'),
 

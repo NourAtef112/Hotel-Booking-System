@@ -113,6 +113,9 @@ class AsyncMockBookingRepository:
             and check_in < b.end_date
         ]
 
+    async def get_blocks(self, room_id: int, check_in: date, check_out: date):
+        return []
+
     async def create_booking(self, data: dict):
         return self._mock.create_booking(data)
 

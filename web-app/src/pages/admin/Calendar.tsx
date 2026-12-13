@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCan } from '../../contexts/AuthContext'
-import { useAdminRooms, useCalendarBookings, useCreateManualBooking, useMoveBooking } from '../../hooks/useAdminApi'
+import {
+  useAdminRooms, useCalendarBookings, useCreateManualBooking, useMoveBooking, useRoomBlockChange, useRoomBlocks,
+} from '../../hooks/useAdminApi'
 import { getErrorMessage } from '../../lib/apiClient'
 import {
   AVAILABILITY_LABEL, BOOKING_STATUS_BADGE, BOOKING_STATUS_LABEL, HK_STATUS_BADGE, HK_STATUS_LABEL, isActive, isReady,
   roomTypeColor, roomTypeLabel,
 } from '../../lib/constants'
 import type { Booking, BookingStatus, Room } from '../../types/admin'
+import type { RoomBlock, RoomBlockKind } from '../../types/housekeeping'
 
 // ─── Dates (ISO strings; arithmetic in UTC so DST never shifts a day) ─────────
 
@@ -59,12 +62,103 @@ interface Selection { roomId: number; a: number; b: number }
 
 // ─── Quick booking dialog ─────────────────────────────────────────────────────
 
+const FIELD = 'w-full bg-white/[0.04] border border-white/[0.10] rounded-xl px-3 py-2 text-sm text-white placeholder-white/25 focus:outline-none focus:border-primary/50 [color-scheme:dark]'
+
+function Buttons({ busy, label, onClose }: { busy: boolean; label: string; onClose: () => void }) {
+  return (
+    <div className="flex justify-end gap-2 pt-1">
+      <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-xs font-semibold text-white/60 border border-white/[0.10] hover:bg-white/[0.06]">Cancel</button>
+      <button type="submit" disabled={busy} className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-primary/80 border border-primary hover:bg-primary disabled:opacity-50">
+        {busy ? 'Saving…' : label}
+      </button>
+    </div>
+  )
+}
+
+/** Drag-selected days: make a booking, or block the room (whichever the user may do). */
+function NewOnChart({ rooms, initial, canBook, canBlock, onClose }: {
+  rooms: Room[]; initial: Place; canBook: boolean; canBlock: boolean; onClose: () => void
+}) {
+  const [what, setWhat] = useState<'booking' | 'block'>(canBook ? 'booking' : 'block')
+  // On the window, not the dialog: focus can leave the dialog (e.g. a save button disabled while saving).
+  useEffect(() => {
+    const close = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', close)
+    return () => window.removeEventListener('keydown', close)
+  }, [onClose])
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-label={what === 'booking' ? 'New booking' : 'Block room'} className="glass rounded-2xl w-full max-w-md p-5 space-y-3 bg-[#111]">
+        {canBook && canBlock ? (
+          <div className="flex gap-1 p-1 rounded-xl bg-white/[0.04] w-fit" role="tablist">
+            {(['booking', 'block'] as const).map((w) => (
+              <button key={w} type="button" role="tab" aria-selected={what === w} onClick={() => setWhat(w)}
+                className={`px-3 py-1 rounded-lg text-xs font-semibold ${what === w ? 'bg-primary/80 text-white' : 'text-white/50 hover:text-white/80'}`}>
+                {w === 'booking' ? 'Booking' : 'Block room'}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <h2 className="text-base font-semibold text-white">{what === 'booking' ? 'New booking' : 'Block room'}</h2>
+        )}
+        {what === 'booking'
+          ? <QuickBook rooms={rooms} initial={initial} onClose={onClose} />
+          : <BlockForm rooms={rooms} initial={initial} onClose={onClose} />}
+      </div>
+    </div>
+  )
+}
+
+function BlockForm({ rooms, initial, onClose }: { rooms: Room[]; initial: Place; onClose: () => void }) {
+  const change = useRoomBlockChange()
+  const [form, setForm] = useState({ room_id: initial.roomId, start_date: initial.start, end_date: initial.end, kind: 'out_of_order' as RoomBlockKind, reason: '' })
+  const [error, setError] = useState<string | null>(null)
+  const nights = diffDays(form.start_date, form.end_date)
+
+  const submit = () => {
+    if (!form.reason.trim()) { setError('Say why the room is blocked.'); return }
+    if (nights < 1) { setError('The room must be back after the block starts.'); return }
+    setError(null)
+    change.mutate({ kind: 'create', data: { ...form, reason: form.reason.trim() } },
+      { onSuccess: onClose, onError: (err) => setError(getErrorMessage(err)) })
+  }
+
+  return (
+    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); submit() }}>
+      <div className="grid grid-cols-3 gap-2">
+        <label className="text-[11px] text-white/40 space-y-1">Room
+          <select className={FIELD} value={form.room_id} onChange={(e) => setForm({ ...form, room_id: Number(e.target.value) })}>
+            {rooms.map((r) => <option key={r.id} value={r.id}>{r.room_number}</option>)}
+          </select>
+        </label>
+        <label className="text-[11px] text-white/40 space-y-1">From
+          <input type="date" className={FIELD} value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} />
+        </label>
+        <label className="text-[11px] text-white/40 space-y-1">Back on
+          <input type="date" className={FIELD} value={form.end_date} min={form.start_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} />
+        </label>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        <select className={FIELD} aria-label="Kind" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as RoomBlockKind })}>
+          <option value="out_of_order">{AVAILABILITY_LABEL.out_of_order}</option>
+          <option value="out_of_service">{AVAILABILITY_LABEL.out_of_service}</option>
+        </select>
+        <input autoFocus className={`${FIELD} col-span-2`} placeholder="Reason (e.g. Painting)" aria-label="Reason" maxLength={300}
+          value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
+      </div>
+      <p className="text-xs text-white/35">{nights > 0 ? `Closed for ${nights} night${nights === 1 ? '' : 's'}` : '—'}</p>
+      {error && <p className="text-xs text-red-400" role="alert">{error}</p>}
+      <Buttons busy={change.isPending} label="Block room" onClose={onClose} />
+    </form>
+  )
+}
+
 function QuickBook({ rooms, initial, onClose }: { rooms: Room[]; initial: Place; onClose: () => void }) {
   const create = useCreateManualBooking()
   const [form, setForm] = useState({ guest_name: '', guest_phone: '', guest_email: '', room_id: initial.roomId, start_date: initial.start, end_date: initial.end })
   const [error, setError] = useState<string | null>(null)
   const nights = diffDays(form.start_date, form.end_date)
-  const field = 'w-full bg-white/[0.04] border border-white/[0.10] rounded-xl px-3 py-2 text-sm text-white placeholder-white/25 focus:outline-none focus:border-primary/50 [color-scheme:dark]'
+  const field = FIELD
 
   const submit = () => {
     if (!form.guest_name.trim()) { setError('Enter the guest name.'); return }
@@ -77,10 +171,7 @@ function QuickBook({ rooms, initial, onClose }: { rooms: Room[]; initial: Place;
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <form role="dialog" aria-label="New booking" className="glass rounded-2xl w-full max-w-md p-5 space-y-3 bg-[#111]"
-        onSubmit={(e) => { e.preventDefault(); submit() }} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-        <h2 className="text-base font-semibold text-white">New booking</h2>
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); submit() }}>
         <div className="grid grid-cols-3 gap-2">
           <label className="col-span-1 text-[11px] text-white/40 space-y-1">Room
             <select className={field} value={form.room_id} onChange={(e) => setForm({ ...form, room_id: Number(e.target.value) })}>
@@ -101,14 +192,8 @@ function QuickBook({ rooms, initial, onClose }: { rooms: Room[]; initial: Place;
         </div>
         <p className="text-xs text-white/35">{nights > 0 ? `${nights} night${nights === 1 ? '' : 's'}` : '—'}</p>
         {error && <p className="text-xs text-red-400" role="alert">{error}</p>}
-        <div className="flex justify-end gap-2 pt-1">
-          <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-xs font-semibold text-white/60 border border-white/[0.10] hover:bg-white/[0.06]">Cancel</button>
-          <button type="submit" disabled={create.isPending} className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-primary/80 border border-primary hover:bg-primary disabled:opacity-50">
-            {create.isPending ? 'Saving…' : 'Create booking'}
-          </button>
-        </div>
+        <Buttons busy={create.isPending} label="Create booking" onClose={onClose} />
       </form>
-    </div>
   )
 }
 
@@ -123,11 +208,15 @@ export default function Calendar() {
 
   const canEdit = useCan('bookings.edit')
   const canCreate = useCan('bookings.create')
+  const canBlock = useCan('rooms.availability')
+  const canSelect = canCreate || canBlock
+  const blockChange = useRoomBlockChange()
   const qc = useQueryClient()
   const move = useMoveBooking()
 
   const { data: roomsRaw = [], isLoading: roomsLoading } = useAdminRooms()
   const { data: bookings = [], isLoading: bookingsLoading, isFetching } = useCalendarBookings(start, end)
+  const { data: blocks = [] } = useRoomBlocks(start, end)
 
   const rooms = useMemo(
     () => [...roomsRaw].filter((r) => r.id > 0).sort((a, b) => a.room_number.localeCompare(b.room_number, undefined, { numeric: true })),
@@ -140,14 +229,15 @@ export default function Calendar() {
   const [sel, setSel] = useState<Selection | null>(null)
   const [quick, setQuick] = useState<Place | null>(null)
   const [popup, setPopup] = useState<{ booking: Booking; x: number; y: number } | null>(null)
+  const [blockPopup, setBlockPopup] = useState<{ block: RoomBlock; x: number; y: number; error?: string } | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (!popup) return
-    const close = (e: KeyboardEvent) => e.key === 'Escape' && setPopup(null)
+    if (!popup && !blockPopup) return
+    const close = (e: KeyboardEvent) => { if (e.key === 'Escape') { setPopup(null); setBlockPopup(null) } }
     window.addEventListener('keydown', close)
     return () => window.removeEventListener('keydown', close)
-  }, [popup])
+  }, [popup, blockPopup])
 
   // Where each booking is drawn: the server's answer, a drop waiting for the server, or the live drag.
   function placeOf(b: Booking): Place {
@@ -170,8 +260,19 @@ export default function Calendar() {
     return { start: s, end: e, roomId }
   }
 
-  function overlaps(b: Booking, p: Place): boolean {
-    return bookings.some((o) => o.id !== b.id && isActive(o.status) && o.room_id === p.roomId && o.start_date < p.end && o.end_date > p.start)
+  function overlaps(b: Booking, p: Place): string | null {
+    if (bookings.some((o) => o.id !== b.id && isActive(o.status) && o.room_id === p.roomId && o.start_date < p.end && o.end_date > p.start)) {
+      return 'overlaps another booking'
+    }
+    if (blocks.some((k) => k.room_id === p.roomId && k.start_date < p.end && k.end_date > p.start)) return 'the room is blocked'
+    return null
+  }
+
+  function removeBlock(k: RoomBlock) {
+    blockChange.mutate({ kind: 'delete', id: k.id }, {
+      onSuccess: () => setBlockPopup(null),
+      onError: (err) => setBlockPopup((p) => (p ? { ...p, error: getErrorMessage(err) } : p)),
+    })
   }
 
   // ── Drag a bar ──
@@ -223,7 +324,7 @@ export default function Calendar() {
     return Math.min(span - 1, Math.max(0, Math.floor((e.clientX - track.getBoundingClientRect().left) / W)))
   }
   function onTrackDown(e: React.PointerEvent<HTMLDivElement>, room: Room) {
-    if (!canCreate || e.button !== 0) return
+    if (!canSelect || e.button !== 0) return
     e.currentTarget.setPointerCapture(e.pointerId)
     setPopup(null)
     const d = dayAt(e, e.currentTarget)
@@ -298,11 +399,12 @@ export default function Calendar() {
           </span>
         ))}
         <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-red-400" />Needs cleaning</span>
-        <span className="flex items-center gap-1.5"><span className="w-3 h-2.5 rounded-sm tc-ooo" />Out of order</span>
-        {(canEdit || canCreate) && (
+        <span className="flex items-center gap-1.5"><span className="w-3 h-2.5 rounded-sm tc-ooo" />Out of order / blocked</span>
+        {(canEdit || canSelect) && (
           <span className="text-white/30">
             {canEdit ? 'Drag a booking to move it, drag its ends to change dates. ' : ''}
-            {canCreate ? 'Drag across empty days to book.' : ''}
+            {canCreate && canBlock ? 'Drag across empty days to book or block a room.'
+              : canCreate ? 'Drag across empty days to book.' : canBlock ? 'Drag across empty days to block a room.' : ''}
           </span>
         )}
       </div>
@@ -337,6 +439,7 @@ export default function Calendar() {
             {rooms.map((room) => {
               const out = room.availability && room.availability !== 'in_service'
               const rowBookings = bookings.filter((b) => placeOf(b).roomId === room.id)
+              const rowBlocks = blocks.filter((k) => k.room_id === room.id)
               return (
                 <div key={room.id} className="flex border-b border-white/[0.05]" style={{ height: ROW_H }} data-testid={`tc-row-${room.room_number}`}>
                   {/* Room label */}
@@ -354,7 +457,7 @@ export default function Calendar() {
                   </div>
 
                   {/* Track */}
-                  <div className={`relative shrink-0 ${canCreate ? 'cursor-cell' : ''}`} style={{ width: span * W }}
+                  <div className={`relative shrink-0 ${canSelect ? 'cursor-cell' : ''}`} style={{ width: span * W }}
                     onPointerDown={(e) => onTrackDown(e, room)} onPointerMove={onTrackMove} onPointerUp={onTrackUp}
                     data-testid={`tc-track-${room.room_number}`}>
                     {/* Day cells */}
@@ -381,6 +484,28 @@ export default function Calendar() {
                         title={`Room is ${HK_STATUS_LABEL[room.hk_status].toLowerCase()}`} />
                     )}
 
+                    {/* Planned blocks */}
+                    {rowBlocks.map((k) => {
+                      const a = diffDays(start, k.start_date), z = diffDays(start, k.end_date)
+                      if (z <= 0 || a >= span) return null
+                      const left = Math.max(0, (a + 0.5) * W)
+                      const right = Math.min(span * W, (z + 0.5) * W)
+                      return (
+                        <div key={`k${k.id}`} role="button" tabIndex={0} data-testid={`tc-block-${k.id}`}
+                          aria-label={`Blocked: ${k.reason}, ${k.start_date} to ${k.end_date}`}
+                          title={`${AVAILABILITY_LABEL[k.kind]} · ${k.reason}`}
+                          className="absolute top-1.5 bottom-1.5 z-10 rounded-lg border border-red-500/40 tc-ooo flex items-center overflow-hidden cursor-pointer"
+                          style={{ left, width: Math.max(6, right - left - 2) }}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => { setPopup(null); setBlockPopup({ block: k, x: e.clientX, y: e.clientY }) }}
+                          onKeyDown={(e) => { if (e.key === 'Enter') { const r = e.currentTarget.getBoundingClientRect(); setBlockPopup({ block: k, x: r.left + 20, y: r.bottom }) } }}>
+                          <span className="px-2.5 text-[10px] font-semibold text-red-200/90 truncate pointer-events-none">
+                            {a < 0 ? '‹ ' : ''}{k.reason}
+                          </span>
+                        </div>
+                      )
+                    })}
+
                     {/* New booking selection */}
                     {sel && sel.roomId === room.id && (
                       <div className="absolute top-1.5 bottom-1.5 rounded-lg border-2 border-dashed border-primary/70 bg-primary/15 pointer-events-none"
@@ -403,7 +528,7 @@ export default function Calendar() {
                       return (
                         <div key={b.id} role="button" tabIndex={0} data-testid={`tc-bar-${b.id}`}
                           aria-label={`${b.guest_name}, ${BOOKING_STATUS_LABEL[b.status]}, ${p.start} to ${p.end}`}
-                          title={`${b.guest_name} · ${nights} night${nights === 1 ? '' : 's'}${clash ? ' · overlaps another booking' : ''}`}
+                          title={`${b.guest_name} · ${nights} night${nights === 1 ? '' : 's'}${clash ? ` · ${clash}` : ''}`}
                           className={`absolute top-1.5 bottom-1.5 rounded-lg border flex items-center overflow-hidden text-[11px] font-medium transition-shadow
                             ${rights.move ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}
                             ${dragging ? 'z-20 shadow-2xl ring-2 ring-white/40' : 'z-10'} ${saving ? 'opacity-70 animate-pulse' : ''}
@@ -467,7 +592,35 @@ export default function Calendar() {
         </div>
       )}
 
-      {quick && <QuickBook rooms={rooms} initial={quick} onClose={() => setQuick(null)} />}
+      {/* Block details */}
+      {blockPopup && (
+        <div className="fixed inset-0 z-40" onPointerDown={() => setBlockPopup(null)}>
+          <div role="dialog" aria-label="Block details" className="absolute glass rounded-xl p-4 w-64 bg-[#121212] shadow-2xl space-y-2"
+            style={{ left: Math.min(blockPopup.x, window.innerWidth - 272), top: Math.min(blockPopup.y + 8, window.innerHeight - 220) }}
+            onPointerDown={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-sm font-semibold text-white">{blockPopup.block.reason}</p>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-red-500/10 text-red-300 border-red-500/25 shrink-0">
+                {AVAILABILITY_LABEL[blockPopup.block.kind]}
+              </span>
+            </div>
+            <p className="text-xs text-white/50">Room {blockPopup.block.room_number}</p>
+            <p className="text-xs text-white/70">
+              {fmt(blockPopup.block.start_date, { weekday: 'short', day: 'numeric', month: 'short' })} → back {fmt(blockPopup.block.end_date, { weekday: 'short', day: 'numeric', month: 'short' })}
+            </p>
+            {blockPopup.block.created_by_name && <p className="text-[10px] text-white/35">Added by {blockPopup.block.created_by_name}</p>}
+            {blockPopup.error && <p className="text-xs text-red-400" role="alert">{blockPopup.error}</p>}
+            {canBlock && (
+              <button onClick={() => removeBlock(blockPopup.block)} disabled={blockChange.isPending}
+                className="w-full mt-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-red-300 border border-red-500/30 hover:bg-red-500/10 disabled:opacity-50">
+                {blockChange.isPending ? 'Removing…' : 'Remove block'}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {quick && <NewOnChart rooms={rooms} initial={quick} canBook={canCreate} canBlock={canBlock} onClose={() => setQuick(null)} />}
     </div>
   )
 }

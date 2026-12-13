@@ -2,7 +2,9 @@
 room_routes.py — Room listing and detail endpoints.
 """
 
-from fastapi import APIRouter, Query, Depends
+from datetime import date
+
+from fastapi import APIRouter, HTTPException, Query, Depends
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.schemas.room_schemas import RoomResponse, RoomListResponse
@@ -42,10 +44,19 @@ async def list_rooms(
     room_type: Optional[str] = Query(None, description="Filter by room type"),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
+    check_in: Optional[date] = Query(None, description="Only rooms free from this date"),
+    check_out: Optional[date] = Query(None, description="...until this date (exclusive)"),
     session: AsyncSession = Depends(get_db),
 ):
+    if (check_in is None) != (check_out is None):
+        raise HTTPException(status_code=422, detail={
+            "error_code": "INVALID_DATE_RANGE", "message": "Give both check_in and check_out, or neither."})
+    if check_in is not None and check_out <= check_in:
+        raise HTTPException(status_code=422, detail={
+            "error_code": "INVALID_DATE_RANGE", "message": "check_out must be after check_in."})
+    stay = {"check_in": check_in, "check_out": check_out} if check_in is not None else {}
     result = await room_service.get_rooms(
-        session, available=available, room_type=room_type, page=page, page_size=page_size
+        session, available=available, room_type=room_type, page=page, page_size=page_size, **stay
     )
     return {
         "rooms": [_to_room_dict(r) for r in result["rooms"]],

@@ -139,6 +139,29 @@ class Guest(Base):
     bookings = relationship("Booking", back_populates="guest")
 
 
+class RoomBlock(Base):
+    """A room off sale for [start_date, end_date): repairs, painting, VIP hold...
+
+    Constraints (migration d1e2f3a4b5c6): end after start; no two blocks in a
+    room overlap. Bookings vs blocks is enforced in app/services/room_blocks.py.
+    """
+    __tablename__ = "room_blocks"
+    __table_args__ = (Index("ix_room_blocks_room_dates", "room_id", "start_date"),)
+
+    id = Column(Integer, primary_key=True)
+    room_id = Column(Integer, ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    start_date = Column(Date, nullable=False)
+    end_date = Column(Date, nullable=False)
+    kind = Column(Enum("out_of_order", "out_of_service", name="room_block_kind"),
+                  server_default="out_of_order", default="out_of_order", nullable=False)
+    reason = Column(String(300), nullable=False)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    room = relationship("Room")
+    creator = relationship("User")
+
+
 class HousekeepingTask(Base):
     """A cleaning or inspection job for one room on one day.
 

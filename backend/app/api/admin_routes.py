@@ -32,6 +32,7 @@ from app.models.user import User
 from app.repositories.admin_repo import AdminRepository
 from app.repositories.guest_repo import GuestRepository, clean
 from app.services import audit_service as audit
+from app.services import room_blocks as rb
 from app.services.booking_service import FRONT_DESK_STATUSES, can_transition
 from app.services.guest_display import booking_response, guest_summary, parse_legacy_manual
 from app.schemas.admin import (
@@ -321,6 +322,10 @@ async def create_manual_booking(
     room = await repo.get_room(booking.room_id)
     if room is None or not room.is_active:
         raise errors.room_not_found(booking.room_id)
+    try:
+        await rb.ensure_not_blocked(session, room.id, check_in, check_out)
+    except rb.RoomBlockedError as exc:
+        raise errors.room_blocked(exc.block, room.room_number)
 
     try:
         guest = await GuestRepository(session).find_or_create(
@@ -391,6 +396,15 @@ async def update_booking(
     if fields and fields.get("check_out", current.check_out) <= fields.get("check_in", current.check_in):
         raise errors.invalid_date_range()
     await _check_stay_change(session, current, fields)
+    if fields.keys() & {"check_in", "check_out", "room_id"}:
+        room_id = fields.get("room_id", current.room_id)
+        try:
+            await rb.ensure_not_blocked(session, room_id,
+                                        fields.get("check_in", current.check_in),
+                                        fields.get("check_out", current.check_out))
+        except rb.RoomBlockedError as exc:
+            room = await session.get(Room, room_id)
+            raise errors.room_blocked(exc.block, room.room_number if room else None)
 
     try:
         updated = await repo.update_booking(booking_id, fields)

@@ -13,6 +13,7 @@ from app.api.admin_audit import router as audit_router
 from app.api.admin_staff import router as staff_router
 from app.api.admin_front_desk import router as front_desk_router
 from app.api.admin_housekeeping import router as housekeeping_router
+from app.api.admin_room_blocks import router as room_blocks_router
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal, create_all_tables
 from app.mocks.seed_rooms import run_seed
@@ -47,6 +48,7 @@ app.include_router(staff_router, prefix="/api/admin")
 app.include_router(audit_router, prefix="/api/admin")
 app.include_router(front_desk_router, prefix="/api/admin")
 app.include_router(housekeeping_router, prefix="/api/admin")
+app.include_router(room_blocks_router, prefix="/api/admin")
 if settings.PAYMENTS_ENABLED:
     app.include_router(payment_router)
 

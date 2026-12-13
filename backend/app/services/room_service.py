@@ -2,6 +2,7 @@
 room_service.py — Business logic layer for rooms.
 """
 
+from datetime import date
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import HTTPException
@@ -14,8 +15,18 @@ async def get_rooms(
     room_type: Optional[str] = None,
     page: int = 1,
     page_size: int = 10,
+    check_in: Optional[date] = None,
+    check_out: Optional[date] = None,
 ) -> dict:
-    """Retrieve a paginated, filtered list of rooms."""
+    """Retrieve a paginated, filtered list of rooms.
+
+    With check_in/check_out, rooms that can't be sold for the whole stay (booked, blocked,
+    out of order or inactive) are left out.
+    """
+    exclude_ids = None
+    if check_in is not None and check_out is not None:
+        from app.services.room_blocks import unavailable_room_ids
+        exclude_ids = await unavailable_room_ids(session, check_in, check_out)
     status_filter = "available" if available is True else None
     if available is False:
         status_filter = "occupied" # Or whatever mapping makes sense, assuming available means status=="available"
@@ -25,7 +36,8 @@ async def get_rooms(
         status=status_filter,
         room_type=room_type,
         page=page,
-        page_size=page_size
+        page_size=page_size,
+        exclude_ids=exclude_ids,
     )
 
 

@@ -34,7 +34,34 @@ export interface BoardRoom {
   hk_updated_at: string | null
   hk_updated_by_name: string | null
   tasks: HKTask[]
+  /** A planned room block covering today. */
+  block_today: { id: number; kind: RoomBlockKind; reason: string; start_date: string; end_date: string } | null
 }
+
+export type RoomBlockKind = 'out_of_order' | 'out_of_service'
+
+/** A dated period a room can't be sold. end_date is the day it is back (exclusive, like a check-out). */
+export interface RoomBlock {
+  id: number
+  room_id: number
+  room_number: string
+  start_date: string
+  end_date: string
+  kind: RoomBlockKind
+  reason: string
+  created_by_name: string | null
+  created_at: string
+}
+
+export interface RoomBlockCreate {
+  room_id: number
+  start_date: string
+  end_date: string
+  kind: RoomBlockKind
+  reason: string
+}
+
+export type RoomBlockUpdate = Partial<Omit<RoomBlockCreate, 'room_id'>>
 
 export interface HousekeepingBoard {
   date: string

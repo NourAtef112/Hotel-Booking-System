@@ -30,6 +30,14 @@ class TaskOut(BaseModel):
     completed_by_name: str | None = None
 
 
+class BlockToday(BaseModel):
+    id: int
+    kind: str
+    reason: str
+    start_date: date
+    end_date: date                         # first day the room is back (exclusive)
+
+
 class BoardRoom(BaseModel):
     id: int
     room_number: str
@@ -44,6 +52,7 @@ class BoardRoom(BaseModel):
     hk_updated_at: datetime | None = None
     hk_updated_by_name: str | None = None
     tasks: list[TaskOut]
+    block_today: BlockToday | None = None  # a planned room block covering today
 
 
 class StaffRef(BaseModel):

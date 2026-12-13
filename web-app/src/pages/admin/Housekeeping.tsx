@@ -16,8 +16,12 @@ type Filter = '' | HKStatus | 'out' | 'mine'
 const OPEN = (t: HKTask) => t.status === 'open' || t.status === 'in_progress'
 
 /** Lower is more urgent: a guest arriving to a room that isn't ready comes first. */
+/** Not sellable today: switched out of service by hand, or inside a planned block. */
+const isOut = (r: BoardRoom) => r.availability !== 'in_service' || !!r.block_today
+const fmtDay = (iso: string) => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' })
+
 function urgency(r: BoardRoom): number {
-  if (r.availability !== 'in_service') return 9
+  if (isOut(r)) return 9
   const order: Record<HKStatus, number> = { dirty: 2, pickup: 3, clean: 5, inspected: 6 }
   return (r.arrival_today && !isReady(r.hk_status) ? 0 : order[r.hk_status]) + (r.tasks.some(OPEN) ? 0 : 0.5)
 }
@@ -98,6 +102,7 @@ function RoomCard({ room, staff }: { room: BoardRoom; staff: HousekeepingBoard['
   const [reason, setReason] = useState('')
 
   const out = room.availability !== 'in_service'
+  const blocked = room.block_today
   const color = roomTypeColor(room.type)
   const tasks = [...room.tasks].sort((a, b) => Number(OPEN(b)) - Number(OPEN(a)))
 
@@ -112,7 +117,7 @@ function RoomCard({ room, staff }: { room: BoardRoom; staff: HousekeepingBoard['
   )
 
   return (
-    <article className={`glass rounded-2xl p-4 space-y-3 ${out ? 'opacity-80' : ''}`} data-testid={`hk-room-${room.room_number}`}>
+    <article className={`glass rounded-2xl p-4 space-y-3 ${out || blocked ? 'opacity-80' : ''}`} data-testid={`hk-room-${room.room_number}`}>
       {/* Head */}
       <header className="flex items-start gap-3">
         <div className="flex-1 min-w-0">
@@ -131,7 +136,7 @@ function RoomCard({ room, staff }: { room: BoardRoom; staff: HousekeepingBoard['
       </header>
 
       {/* Flags */}
-      {(room.arrival_today || room.departure_today || out) && (
+      {(room.arrival_today || room.departure_today || out || blocked) && (
         <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold">
           {room.arrival_today && (
             <span className={`px-2 py-0.5 rounded-md ${isReady(room.hk_status) ? 'bg-sky-500/10 text-sky-300' : 'bg-red-500/15 text-red-300'}`}>
@@ -142,6 +147,11 @@ function RoomCard({ room, staff }: { room: BoardRoom; staff: HousekeepingBoard['
           {out && (
             <span className="px-2 py-0.5 rounded-md bg-red-500/15 text-red-300" data-testid="hk-out">
               {AVAILABILITY_LABEL[room.availability]}{room.availability_reason ? ` · ${room.availability_reason}` : ''}
+            </span>
+          )}
+          {blocked && (
+            <span className="px-2 py-0.5 rounded-md bg-red-500/15 text-red-300" data-testid="hk-blocked">
+              Blocked until {fmtDay(blocked.end_date)} · {blocked.reason}
             </span>
           )}
         </div>
@@ -245,9 +255,9 @@ export default function Housekeeping() {
   const count = (f: Filter) => rooms.filter((r) => matches(r, f)).length
   function matches(r: BoardRoom, f: Filter): boolean {
     if (f === '') return true
-    if (f === 'out') return r.availability !== 'in_service'
+    if (f === 'out') return isOut(r)
     if (f === 'mine') return r.tasks.some((t) => OPEN(t) && t.assigned_to === me.id)
-    return r.hk_status === f && r.availability === 'in_service'
+    return r.hk_status === f && !isOut(r)
   }
   const query = q.trim().toLowerCase()
   const shown = rooms.filter((r) => matches(r, filter) && (!query || r.room_number.toLowerCase().includes(query)))
@@ -258,8 +268,8 @@ export default function Housekeeping() {
     ...HK_STATUSES.map((s) => ({ value: s as Filter, label: HK_STATUS_LABEL[s] })),
     { value: 'out', label: 'Out of order' },
   ]
-  const toClean = rooms.filter((r) => r.availability === 'in_service' && !isReady(r.hk_status)).length
-  const urgent = rooms.filter((r) => r.arrival_today && !isReady(r.hk_status) && r.availability === 'in_service').length
+  const toClean = rooms.filter((r) => !isOut(r) && !isReady(r.hk_status)).length
+  const urgent = rooms.filter((r) => r.arrival_today && !isReady(r.hk_status) && !isOut(r)).length
 
   return (
     <div className="space-y-5">

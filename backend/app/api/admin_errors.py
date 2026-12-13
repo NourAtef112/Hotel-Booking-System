@@ -17,6 +17,8 @@ from sqlalchemy.exc import IntegrityError
 
 # Constraint names, from the Alembic migrations.
 OVERLAP = "bookings_no_overlap"            # d5e6f7a8b9c0 exclusion constraint
+BLOCK_OVERLAP = "room_blocks_no_overlap"   # d1e2f3a4b5c6 exclusion constraint
+BLOCK_DATES_VALID = "ck_room_blocks_dates"
 DATES_VALID = "bookings_dates_valid"       # d5e6f7a8b9c0 CHECK (check_out > check_in)
 ROOM_FK = "bookings_room_id_fkey"          # a1b2c3d4e5f6 bookings.room_id → rooms.id
 ROOM_NUMBER_UNIQUE = "ix_rooms_room_number"  # a1b2c3d4e5f6 unique index
@@ -35,6 +37,15 @@ def use_front_desk_action(target: str) -> HTTPException:
     return api_error(
         status.HTTP_422_UNPROCESSABLE_ENTITY, "USE_FRONT_DESK_ACTION",
         f"Use the front desk {action} action for this; it checks the dates and the room first.",
+    )
+
+
+def room_blocked(block, room_number: str | None = None) -> HTTPException:
+    """A booking would land on dates a room is blocked."""
+    room = f"Room {room_number}" if room_number else "The room"
+    return api_error(
+        status.HTTP_409_CONFLICT, "ROOM_BLOCKED",
+        f"{room} is blocked from {block.start_date:%d %b} until {block.end_date:%d %b} ({block.reason}).",
     )
 
 
@@ -87,6 +98,10 @@ def from_integrity_error(exc: IntegrityError, *, room_id: int | None = None, roo
     name = constraint_name(exc)
     if name == OVERLAP:
         return booking_overlap()
+    if name == BLOCK_OVERLAP:
+        return api_error(status.HTTP_409_CONFLICT, "BLOCK_OVERLAP", "The room is already blocked on some of those dates.")
+    if name == BLOCK_DATES_VALID:
+        return invalid_date_range()
     if name == DATES_VALID:
         return invalid_date_range()
     if name == ROOM_FK:

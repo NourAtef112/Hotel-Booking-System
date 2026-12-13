@@ -49,6 +49,12 @@ async def create_booking(
             status_code=409,
             detail={"error_code": "BOOKING_OVERLAP", "message": "Room is already booked for those dates"},
         )
+    # Staff-planned closures (maintenance etc.). Guests get a generic message, not the internal reason.
+    if await repo.get_blocks(body.room_id, body.start_date, body.end_date):
+        raise HTTPException(
+            status_code=409,
+            detail={"error_code": "ROOM_UNAVAILABLE", "message": "Room is not available for those dates"},
+        )
 
     cost = calculate_cost(room.price_per_night, body.start_date, body.end_date)
     try:

@@ -27,9 +27,9 @@ from app.api.v1.auth import require
 from app.core.clock import local_today
 from app.core.database import get_db
 from app.core.permissions import ROLE_PERMISSIONS, Perm
-from app.models.models import Booking, HousekeepingTask, Room, User
+from app.models.models import Booking, HousekeepingTask, Room, RoomBlock, User
 from app.schemas.housekeeping import (
-    BoardRoom, HousekeepingBoard, RoomAvailabilityUpdate, RoomHKUpdate, StaffRef, TaskCreate, TaskOut, TaskUpdate,
+    BlockToday, BoardRoom, HousekeepingBoard, RoomAvailabilityUpdate, RoomHKUpdate, StaffRef, TaskCreate, TaskOut, TaskUpdate,
 )
 from app.services import audit_service as audit
 from app.services import housekeeping_service as hk
@@ -92,9 +92,14 @@ async def _board_rooms(session: AsyncSession, today, room_id: int | None = None)
     for t in tasks:
         by_room.setdefault(t.room_id, []).append(_task_out(t))
 
+    blocks = {b.room_id: b for b in (await session.execute(
+        select(RoomBlock).where(RoomBlock.room_id.in_(ids), RoomBlock.start_date <= today, RoomBlock.end_date > today)
+    )).scalars().all()}
+
     out = []
     for r in rooms:
         guest = in_house.get(r.id)
+        blk = blocks.get(r.id)
         out.append(BoardRoom(
             id=r.id, room_number=r.room_number, type=r.room_type, hk_status=r.hk_status,
             availability=r.availability, availability_reason=r.availability_reason,
@@ -103,6 +108,8 @@ async def _board_rooms(session: AsyncSession, today, room_id: int | None = None)
             departure_today=guest is not None and guest.check_out <= today,
             hk_updated_at=r.hk_updated_at, hk_updated_by_name=r.hk_updater.full_name if r.hk_updater else None,
             tasks=by_room.get(r.id, []),
+            block_today=BlockToday(id=blk.id, kind=blk.kind, reason=blk.reason,
+                                   start_date=blk.start_date, end_date=blk.end_date) if blk else None,
         ))
     return out
 
