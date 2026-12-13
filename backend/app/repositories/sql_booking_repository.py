@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.models import Booking, Room, User
 from app.repositories.booking_repository import BookingData, RoomData
 from app.repositories.guest_repo import GuestRepository
+from app.services.booking_service import ACTIVE_STATUSES
 
 
 class SQLBookingRepository:
@@ -60,7 +61,7 @@ class SQLBookingRepository:
         result = await self._session.execute(
             select(Booking)
             .where(Booking.room_id == room_id)
-            .where(Booking.status.in_(["pending", "confirmed"]))
+            .where(Booking.status.in_(ACTIVE_STATUSES))
             .with_for_update()
         )
         bookings = result.scalars().all()
@@ -74,7 +75,7 @@ class SQLBookingRepository:
         result = await self._session.execute(
             select(Booking)
             .where(Booking.room_id == room_id)
-            .where(Booking.status.in_(["pending", "confirmed"]))
+            .where(Booking.status.in_(ACTIVE_STATUSES))
         )
         return [self._booking_to_data(b) for b in result.scalars().all()]
 

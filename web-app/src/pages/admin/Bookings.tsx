@@ -10,7 +10,7 @@ import {
   useCreateManualBooking,
   useUpdateBookingStatus,
 } from '../../hooks/useAdminApi'
-import { useUpdateBooking } from '../../hooks/useAdminApi'
+import { useFrontDeskAction, useUpdateBooking } from '../../hooks/useAdminApi'
 import { getErrorMessage } from '../../lib/apiClient'
 import { useNotifications } from '../../contexts/NotificationContext'
 import { useCan } from '../../contexts/AuthContext'
@@ -20,6 +20,8 @@ import {
   BOOKING_STATUS_OPTIONS as STATUS_OPTIONS,
   bookingActions,
   canTransition,
+  frontDeskActions,
+  isActive,
   roomTypeColor,
   roomTypeLabel,
 } from '../../lib/constants'
@@ -167,15 +169,19 @@ function RoomPickerSelect({
 // ─── Status Flow Bar ─────────────────────────────────────────────────────────
 
 function StatusFlowBar({ status }: { status: BookingStatus }) {
-  const isCancelled = status === 'cancelled' || status === 'rejected'
-  const order = ['pending', 'confirmed', 'completed'] as const
-  const currentIdx = isCancelled ? -1 : order.indexOf(status as typeof order[number])
+  const isCancelled = status === 'cancelled' || status === 'rejected' || status === 'no_show'
+  const order = ['pending', 'confirmed', 'checked_in', 'checked_out'] as const
+  // Older bookings were closed as 'completed' without a check-in: show them at the last step.
+  const shownAs = status === 'completed' ? 'checked_out' : status
+  const currentIdx = isCancelled ? -1 : order.indexOf(shownAs as typeof order[number])
 
   const STEP = {
-    pending:   { label: 'Pending',   activeColor: '#f59e0b' },
-    confirmed: { label: 'Confirmed', activeColor: '#10b981' },
-    completed: { label: 'Completed', activeColor: 'rgba(255,255,255,0.5)' },
+    pending:     { label: 'Pending',   activeColor: '#f59e0b' },
+    confirmed:   { label: 'Confirmed', activeColor: '#10b981' },
+    checked_in:  { label: 'Checked in', activeColor: '#38bdf8' },
+    checked_out: { label: status === 'completed' ? 'Completed' : 'Checked out', activeColor: 'rgba(255,255,255,0.5)' },
   }
+  const endedAs = status === 'no_show' ? 'Guest did not arrive (no-show)' : status === 'rejected' ? 'Booking rejected' : 'Booking cancelled'
 
   return (
     <div className="space-y-3">
@@ -184,7 +190,7 @@ function StatusFlowBar({ status }: { status: BookingStatus }) {
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
             <circle cx="12" cy="12" r="10" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" />
           </svg>
-          Booking cancelled
+          {endedAs}
         </div>
       )}
 
@@ -192,7 +198,7 @@ function StatusFlowBar({ status }: { status: BookingStatus }) {
         {order.map((step, i) => {
           const s = STEP[step]
           const isDone = !isCancelled && order.indexOf(step) < currentIdx
-          const isCurrent = !isCancelled && step === status
+          const isCurrent = !isCancelled && i === currentIdx
           const isLast = i === order.length - 1
           const active = isDone || isCurrent
 
@@ -269,6 +275,7 @@ function BookingDetailModal({
   isStatusUpdating: boolean
 }) {
   const updateBooking = useUpdateBooking()
+  const frontDesk = useFrontDeskAction()
   const canEdit = useCan('bookings.edit')
   const canStatus = useCan('bookings.status')
   const canAudit = useCan('audit.view')
@@ -341,6 +348,7 @@ function BookingDetailModal({
   const room = rooms.find((r) => r.id === b.room_id)
   const cost = room && nights > 0 ? nights * room.price_per_night : null
   const transitions = canStatus ? bookingActions(b.status) : []
+  const deskActions = canStatus ? frontDeskActions(b.status) : []
   const st = STATUS_CONFIG[b.status]
 
   function handleSave() {
@@ -580,6 +588,28 @@ function BookingDetailModal({
 
           {/* ── Footer ── */}
           <div className="px-6 py-4 border-t border-white/[0.06] shrink-0 space-y-3">
+            {/* Front desk: check in / check out / no-show (the server checks dates and the room) */}
+            {deskActions.length > 0 && (
+              <div className="flex gap-2" data-testid="front-desk-actions">
+                {deskActions.map(({ action, label, cls }) => (
+                  <button
+                    key={action}
+                    disabled={frontDesk.isPending || isStatusUpdating}
+                    onClick={() => {
+                      setSaveError(null)
+                      frontDesk.mutate({ id: b.id, action }, {
+                        onSuccess: (updated) => onSaved(updated),
+                        onError: (err) => setSaveError(getErrorMessage(err)),
+                      })
+                    }}
+                    className={`flex-1 py-2 rounded-xl text-xs font-semibold border transition-all disabled:opacity-50 disabled:cursor-not-allowed ${cls}`}
+                  >
+                    {frontDesk.isPending && frontDesk.variables?.action === action ? '…' : label}
+                  </button>
+                ))}
+              </div>
+            )}
+
             {/* Status actions */}
             {transitions.length > 0 && (
               <div className="flex gap-2">
@@ -690,7 +720,7 @@ export default function Bookings() {
     if (!form.start_date || !form.end_date) return new Set<number>()
     const busy = new Set<number>()
     for (const b of bookings ?? []) {
-      if (b.status !== 'pending' && b.status !== 'confirmed') continue
+      if (!isActive(b.status)) continue
       if (b.start_date < form.end_date && b.end_date > form.start_date) busy.add(b.room_id)
     }
     return busy

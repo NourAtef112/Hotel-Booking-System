@@ -30,6 +30,14 @@ def booking_not_found(booking_id: int) -> HTTPException:
     return api_error(status.HTTP_404_NOT_FOUND, "BOOKING_NOT_FOUND", f"Booking #{booking_id} was not found.")
 
 
+def use_front_desk_action(target: str) -> HTTPException:
+    action = {"checked_in": "check-in", "checked_out": "check-out", "no_show": "no-show"}.get(target, target)
+    return api_error(
+        status.HTTP_422_UNPROCESSABLE_ENTITY, "USE_FRONT_DESK_ACTION",
+        f"Use the front desk {action} action for this; it checks the dates and the room first.",
+    )
+
+
 def room_not_found(room_id: int) -> HTTPException:
     return api_error(status.HTTP_404_NOT_FOUND, "ROOM_NOT_FOUND", f"Room #{room_id} was not found.")
 

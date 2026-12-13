@@ -2,12 +2,13 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useNotifications } from '../contexts/NotificationContext'
 import { adminApi, getErrorMessage } from '../lib/apiClient'
 import type {
-  Booking, BookingStatus, BookingUpdate, GuestQuery, ManualBookingCreate, Room, RoomCreate, RoomUpdate,
+  Booking, BookingStatus, BookingUpdate, FrontDeskAction, GuestQuery, ManualBookingCreate, Room, RoomCreate, RoomUpdate,
 } from '../types/admin'
 
 const ROOMS_KEY = ['admin', 'rooms'] as const
 const BOOKINGS_KEY = ['admin', 'bookings'] as const
 const GUESTS_KEY = ['admin', 'guests'] as const
+const FRONT_DESK_KEY = ['admin', 'front-desk'] as const
 
 /** What a booking form may put in the cached list before the server answers: never the raw national ID. */
 function shownFields<T extends { national_id?: string }>(data: T): Omit<T, 'national_id'> {
@@ -189,6 +190,39 @@ export function useDeleteRoom() {
 
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ROOMS_KEY })
+    },
+  })
+}
+
+/** Today's arrivals, departures and in-house guests; refreshed every minute. */
+export function useFrontDeskToday() {
+  return useQuery({
+    queryKey: [...FRONT_DESK_KEY, 'today'],
+    queryFn: () => adminApi.getFrontDeskToday().then((r) => r.data),
+    refetchInterval: 60_000,
+  })
+}
+
+/** Check in, check out, or mark a no-show. The server checks dates and the room, so nothing is guessed in the cache. */
+export function useFrontDeskAction() {
+  const qc = useQueryClient()
+  const { notifyStatusChange, showError } = useNotifications()
+
+  return useMutation({
+    mutationFn: ({ id, action }: { id: number; action: FrontDeskAction }) =>
+      adminApi.frontDeskAction(id, action).then((r) => r.data),
+
+    onSuccess: (booking) => notifyStatusChange(booking),
+
+    onError: (err, { id }) => {
+      showError(`Booking #${id} not updated`, getErrorMessage(err))
+    },
+
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: BOOKINGS_KEY })
+      qc.invalidateQueries({ queryKey: GUESTS_KEY })
+      qc.invalidateQueries({ queryKey: FRONT_DESK_KEY })
+      qc.invalidateQueries({ queryKey: ['admin', 'audit'] })
     },
   })
 }

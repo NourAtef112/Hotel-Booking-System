@@ -5,7 +5,7 @@ import { useCan } from '../../contexts/AuthContext'
 import { useAdminBookings, useAdminRooms, useUpdateBookingStatus } from '../../hooks/useAdminApi'
 import { useGlowCard } from '../../hooks/useGlowCard'
 import { exportMonthlyChartExcel, exportOverviewExcel, exportRevenueTrendExcel } from '../../lib/exportExcel'
-import { BOOKING_STATUS_LABEL, roomTypeColor, roomTypeLabel } from '../../lib/constants'
+import { BOOKING_STATUS_LABEL, isStay, roomTypeColor, roomTypeLabel } from '../../lib/constants'
 import type { Booking, BookingStatus, Room } from '../../types/admin'
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -16,6 +16,9 @@ const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct
 const STATUS_STYLE: Record<BookingStatus, { bar: string; text: string; badge: string }> = {
   confirmed: { bar: 'bg-emerald-500', text: 'text-emerald-400', badge: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' },
   pending:   { bar: 'bg-amber-500',   text: 'text-amber-400',   badge: 'bg-amber-500/10 text-amber-400 border-amber-500/20' },
+  checked_in:  { bar: 'bg-sky-500',    text: 'text-sky-300',     badge: 'bg-sky-500/10 text-sky-300 border-sky-500/25' },
+  checked_out: { bar: 'bg-white/40',   text: 'text-white/50',    badge: 'bg-white/5 text-white/50 border-white/10' },
+  no_show:     { bar: 'bg-orange-400', text: 'text-orange-300',  badge: 'bg-orange-500/10 text-orange-300 border-orange-500/20' },
   cancelled: { bar: 'bg-red-500',     text: 'text-red-400',     badge: 'bg-red-500/10 text-red-400 border-red-500/20' },
   rejected:  { bar: 'bg-rose-400',    text: 'text-rose-300',    badge: 'bg-rose-500/10 text-rose-300 border-rose-500/20' },
   completed: { bar: 'bg-white/25',    text: 'text-white/40',    badge: 'bg-white/5 text-white/40 border-white/10' },
@@ -734,6 +737,9 @@ export default function Overview() {
     total:     bookings.length,
     confirmed: bookings.filter(b => b.status === 'confirmed').length,
     pending:   bookings.filter(b => b.status === 'pending').length,
+    checked_in:  bookings.filter(b => b.status === 'checked_in').length,
+    checked_out: bookings.filter(b => b.status === 'checked_out').length,
+    no_show:     bookings.filter(b => b.status === 'no_show').length,
     cancelled: bookings.filter(b => b.status === 'cancelled').length,
     rejected:  bookings.filter(b => b.status === 'rejected').length,
     completed: bookings.filter(b => b.status === 'completed').length,
@@ -745,7 +751,7 @@ export default function Overview() {
       const room = roomMap.get(b.room_id)
       if (!room) continue
       const amt = calcNights(b.start_date, b.end_date) * room.price_per_night
-      if (b.status === 'confirmed' || b.status === 'completed') confirmed += amt
+      if (isStay(b.status)) confirmed += amt
       else if (b.status === 'pending') pending += amt
     }
     return { confirmed, pending }
@@ -771,7 +777,7 @@ export default function Overview() {
   const revenueByType = useMemo(() => {
     const map: Record<string, number> = {}
     for (const b of bookings) {
-      if (b.status !== 'confirmed' && b.status !== 'completed') continue
+      if (!isStay(b.status)) continue
       const room = roomMap.get(b.room_id)
       if (!room) continue
       map[room.type] = (map[room.type] ?? 0) + calcNights(b.start_date, b.end_date) * room.price_per_night
@@ -785,7 +791,7 @@ export default function Overview() {
     [...bookings].sort((a, b) => b.id - a.id).slice(0, 7), [bookings])
 
   const occupancy = counts.total > 0
-    ? Math.round(((counts.confirmed + counts.completed) / counts.total) * 100)
+    ? Math.round(((counts.confirmed + counts.checked_in + counts.checked_out + counts.completed) / counts.total) * 100)
     : 0
 
   const glowPipeline    = useGlowCard()
@@ -796,7 +802,7 @@ export default function Overview() {
 
   // Every status, so the breakdown always adds up to the total.
   const statusRows: { key: BookingStatus; label: string }[] = (
-    ['confirmed', 'pending', 'rejected', 'cancelled', 'completed'] as const
+    ['pending', 'confirmed', 'checked_in', 'checked_out', 'completed', 'no_show', 'rejected', 'cancelled'] as const
   ).map((key) => ({ key, label: BOOKING_STATUS_LABEL[key] }))
 
   // ── Export helpers ───────────────────────────────────────────────────────────

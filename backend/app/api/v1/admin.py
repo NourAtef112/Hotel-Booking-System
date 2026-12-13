@@ -8,7 +8,8 @@ from app.repositories.sql_booking_repository import SQLBookingRepository
 from app.schemas.booking import BookingPublic, BookingStatusUpdate
 from app.schemas.common import ErrorResponse
 from app.services import audit_service as audit
-from app.services.booking_service import _ALLOWED_TRANSITIONS
+from app.api import admin_errors
+from app.services.booking_service import _ALLOWED_TRANSITIONS, FRONT_DESK_STATUSES
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -55,6 +56,8 @@ async def update_booking_status(
         )
 
     new_status = body.status.value
+    if new_status in FRONT_DESK_STATUSES:
+        raise admin_errors.use_front_desk_action(new_status)
     allowed = _ALLOWED_TRANSITIONS.get(booking.status, set())
     if new_status not in allowed:
         raise HTTPException(

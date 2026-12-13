@@ -28,7 +28,7 @@ from app.models.user import User
 from app.repositories.admin_repo import AdminRepository
 from app.repositories.guest_repo import GuestRepository, clean
 from app.services import audit_service as audit
-from app.services.booking_service import can_transition
+from app.services.booking_service import FRONT_DESK_STATUSES, can_transition
 from app.services.guest_display import booking_response, guest_summary, parse_legacy_manual
 from app.schemas.admin import (
     BookingResponse,
@@ -353,6 +353,8 @@ async def update_booking_status(
     current = await repo.get_booking_with_user(booking_id)
     if current is None:
         raise errors.booking_not_found(booking_id)
+    if current.status != payload.status and payload.status in FRONT_DESK_STATUSES:
+        raise errors.use_front_desk_action(payload.status)
     if current.status != payload.status and not can_transition(current.status, payload.status):
         raise errors.api_error(
             status.HTTP_422_UNPROCESSABLE_ENTITY,

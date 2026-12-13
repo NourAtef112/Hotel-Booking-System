@@ -55,9 +55,16 @@ def stored(monkeypatch):
 # ── Status changes ────────────────────────────────────────────────────────────
 
 def test_unknown_status_is_a_validation_error(client, admin_headers, stored):
-    resp = client.patch("/api/admin/bookings/7/status", json={"status": "checked_in"}, headers=admin_headers)
+    resp = client.patch("/api/admin/bookings/7/status", json={"status": "occupied"}, headers=admin_headers)
     assert resp.status_code == 422
     assert _code(resp) == "VALIDATION_ERROR"
+
+
+@pytest.mark.parametrize("target", ["checked_in", "checked_out", "no_show"])
+def test_front_desk_statuses_need_the_front_desk_actions(client, admin_headers, stored, target):
+    resp = client.patch("/api/admin/bookings/7/status", json={"status": target}, headers=admin_headers)
+    assert resp.status_code == 422
+    assert _code(resp) == "USE_FRONT_DESK_ACTION"
 
 
 @pytest.mark.parametrize("current,target", [

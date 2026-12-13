@@ -17,7 +17,9 @@ RoomType = Literal["single", "double", "suite", "vip_suite"]
 
 # Must match the booking_status enum in the database. The dashboard mirrors
 # this list in web-app/src/lib/constants.ts.
-BookingStatus = Literal["pending", "confirmed", "rejected", "cancelled", "completed"]
+BookingStatus = Literal[
+    "pending", "confirmed", "rejected", "cancelled", "completed", "checked_in", "checked_out", "no_show",
+]
 
 
 # ---------------------------------------------------------------------------

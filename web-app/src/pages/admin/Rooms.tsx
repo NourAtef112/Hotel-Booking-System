@@ -3,7 +3,7 @@ import CustomSelect from '../../components/CustomSelect'
 import { useCan } from '../../contexts/AuthContext'
 import HistoryList from '../../components/HistoryList'
 import { useAdminBookings, useAdminRooms, useCreateRoom, useDeleteRoom, useUpdateRoom } from '../../hooks/useAdminApi'
-import { BOOKING_STATUS_BADGE as STATUS_BADGE, ROOM_TYPE_LABEL, ROOM_TYPE_OPTIONS, ROOM_TYPES, roomTypeColor } from '../../lib/constants'
+import { BOOKING_STATUS_BADGE as STATUS_BADGE, ROOM_TYPE_LABEL, ROOM_TYPE_OPTIONS, ROOM_TYPES, isActive, isStay, roomTypeColor } from '../../lib/constants'
 import type { Booking, Room, RoomCreate, RoomType, RoomUpdate } from '../../types/admin'
 
 const TYPE_CONFIG: Record<RoomType, { label: string; dot: string; className: string }> = {
@@ -78,20 +78,20 @@ function RoomDetailModal({
   const roomBookings = bookings.filter(b => b.room_id === room.id)
 
   const upcoming = roomBookings
-    .filter(b => b.end_date > today && (b.status === 'pending' || b.status === 'confirmed'))
+    .filter(b => b.end_date > today && isActive(b.status))
     .sort((a, b) => a.start_date.localeCompare(b.start_date))
 
   const past = roomBookings
-    .filter(b => b.end_date <= today || b.status === 'completed' || b.status === 'cancelled')
+    .filter(b => b.end_date <= today || !isActive(b.status))
     .sort((a, b) => b.start_date.localeCompare(a.start_date))
     .slice(0, 5)
 
   const occupiedToday = roomBookings.find(
-    b => b.start_date <= today && b.end_date > today && (b.status === 'confirmed' || b.status === 'pending'),
+    b => b.start_date <= today && b.end_date > today && isActive(b.status),
   )
 
   const totalRevenue = roomBookings
-    .filter(b => b.status === 'confirmed' || b.status === 'completed')
+    .filter(b => isStay(b.status))
     .reduce((sum, b) => sum + nights(b.start_date, b.end_date) * room.price_per_night, 0)
 
   return (

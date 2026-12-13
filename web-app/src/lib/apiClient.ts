@@ -1,7 +1,7 @@
 import axios from 'axios'
 import { endSession, getToken } from './auth'
 import type {
-  Booking, BookingStatus, BookingUpdate, GuestDetail, GuestPage, GuestPII, GuestQuery, ManualBookingCreate, Room,
+  Booking, BookingStatus, BookingUpdate, FrontDeskAction, FrontDeskToday, GuestDetail, GuestPage, GuestPII, GuestQuery, ManualBookingCreate, Room,
   RoomCreate, RoomUpdate,
 } from '../types/admin'
 import type { Me, RoleInfo, StaffCreate, StaffCreated, StaffMember, StaffUpdate } from '../types/staff'
@@ -114,6 +114,11 @@ export const adminApi = {
 
   updateBookingStatus: (id: number, status: BookingStatus) =>
     http.patch<Booking>(`/api/admin/bookings/${id}/status`, { status }),
+
+  frontDeskAction: (id: number, action: FrontDeskAction) =>
+    http.post<Booking>(`/api/admin/bookings/${id}/${action}`),
+
+  getFrontDeskToday: () => http.get<FrontDeskToday>('/api/admin/front-desk/today'),
 
   updateBooking: (id: number, data: BookingUpdate) =>
     http.patch<Booking>(`/api/admin/bookings/${id}`, data),

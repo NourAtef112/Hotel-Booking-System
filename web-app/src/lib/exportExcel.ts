@@ -17,15 +17,19 @@ const C = {
   cancelledBg: 'FFFEE2E2', cancelledFg: 'FF991B1B',
   rejectedBg:  'FFFFE4E6', rejectedFg:  'FF9F1239',
   completedBg: 'FFF3F4F6', completedFg: 'FF374151',
+  checkedInBg: 'FFE0F2FE', checkedInFg: 'FF075985',
+  noShowBg:    'FFFFEDD5', noShowFg:    'FF9A3412',
 } as const
 
 const STATUS_BG: Record<BookingStatus, string> = {
   confirmed: C.confirmedBg, pending: C.pendingBg, rejected: C.rejectedBg,
   cancelled: C.cancelledBg, completed: C.completedBg,
+  checked_in: C.checkedInBg, checked_out: C.completedBg, no_show: C.noShowBg,
 }
 const STATUS_FG: Record<BookingStatus, string> = {
   confirmed: C.confirmedFg, pending: C.pendingFg, rejected: C.rejectedFg,
   cancelled: C.cancelledFg, completed: C.completedFg,
+  checked_in: C.checkedInFg, checked_out: C.completedFg, no_show: C.noShowFg,
 }
 
 // ── Low-level helpers ─────────────────────────────────────────────────────
@@ -252,6 +256,9 @@ export async function exportOverviewExcel(
     ['Total Bookings', counts.total],
     ['Confirmed', counts.confirmed],
     ['Pending', counts.pending],
+    ['Checked in', counts.checked_in ?? 0],
+    ['Checked out', counts.checked_out ?? 0],
+    ['No-show', counts.no_show ?? 0],
     ['Rejected', counts.rejected ?? 0],
     ['Cancelled', counts.cancelled],
     ['Completed', counts.completed],

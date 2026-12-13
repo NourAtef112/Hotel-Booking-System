@@ -275,7 +275,7 @@ export default function Housekeeping() {
   const checkoutRoomIds = useMemo(() => {
     const ids = new Set<number>()
     for (const b of bookings) {
-      if ((b.status === 'confirmed' || b.status === 'completed') && b.end_date === TODAY) {
+      if ((b.status === 'confirmed' || b.status === 'checked_in' || b.status === 'checked_out' || b.status === 'completed') && b.end_date === TODAY) {
         ids.add(b.room_id)
       }
     }
@@ -285,7 +285,7 @@ export default function Housekeeping() {
   const occupiedRooms = useMemo(() => {
     const ids = new Set<number>()
     for (const b of bookings) {
-      if (b.status === 'confirmed' && b.start_date <= TODAY && b.end_date > TODAY) {
+      if ((b.status === 'confirmed' || b.status === 'checked_in') && b.start_date <= TODAY && b.end_date > TODAY) {
         ids.add(b.room_id)
       }
     }

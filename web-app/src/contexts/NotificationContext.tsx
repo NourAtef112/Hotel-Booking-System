@@ -18,6 +18,20 @@ interface NotificationContextValue {
   notifyNewRoom: (room: Room) => void
 }
 
+/** The notification for a booking that just reached `b.status`, if that status is worth one. */
+function statusNotice(b: Booking): [NotificationType, string, string] | null {
+  const who = `Booking #${b.id} (${b.guest_name})`
+  switch (b.status) {
+    case 'confirmed': return ['booking_confirmed', 'Booking Confirmed', `${who} confirmed`]
+    case 'checked_in': return ['booking_confirmed', 'Guest Checked In', `${who} checked in`]
+    case 'checked_out': return ['booking_completed', 'Guest Checked Out', `${who} checked out`]
+    case 'completed': return ['booking_completed', 'Payment Received', `${who} marked as completed`]
+    case 'no_show': return ['booking_cancelled', 'No-show', `${who} did not arrive`]
+    case 'cancelled': return ['booking_cancelled', 'Booking Cancelled', `${who} cancelled`]
+    default: return null
+  }
+}
+
 const NotificationContext = createContext<NotificationContextValue>({
   notifications: [],
   toasts: [],
@@ -85,13 +99,8 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   const notifyStatusChange = useCallback(
     (booking: Booking) => {
       knownBookings.current.set(booking.id, booking.status)
-      if (booking.status === 'confirmed') {
-        push('booking_confirmed', 'Booking Confirmed', `Booking #${booking.id} (${booking.guest_name}) confirmed`)
-      } else if (booking.status === 'completed') {
-        push('booking_completed', 'Payment Received', `Booking #${booking.id} (${booking.guest_name}) marked as completed`)
-      } else if (booking.status === 'cancelled') {
-        push('booking_cancelled', 'Booking Cancelled', `Booking #${booking.id} (${booking.guest_name}) cancelled`)
-      }
+      const notice = statusNotice(booking)
+      if (notice) push(...notice)
     },
     [push],
   )
@@ -130,13 +139,8 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
             push('new_booking', 'New Booking', `Booking #${b.id} received from ${b.guest_name}`)
             knownBookings.current.set(b.id, b.status)
           } else if (prev !== b.status) {
-            if (b.status === 'confirmed') {
-              push('booking_confirmed', 'Booking Confirmed', `Booking #${b.id} (${b.guest_name}) confirmed`)
-            } else if (b.status === 'completed') {
-              push('booking_completed', 'Payment Received', `Booking #${b.id} (${b.guest_name}) completed`)
-            } else if (b.status === 'cancelled') {
-              push('booking_cancelled', 'Booking Cancelled', `Booking #${b.id} (${b.guest_name}) cancelled`)
-            }
+            const notice = statusNotice(b)
+            if (notice) push(...notice)
             knownBookings.current.set(b.id, b.status)
           }
         }

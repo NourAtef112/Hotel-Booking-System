@@ -26,6 +26,17 @@ const navItems = [
     ),
   },
   {
+    to: '/admin/front-desk',
+    perms: ['bookings.view', 'rooms.view'] as Perm[],
+    label: 'Front Desk',
+    icon: (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <path d="M3 21h18M5 21V10h14v11M9 21v-5h6v5" />
+        <path d="M12 3v3M8.5 6.5h7a3.5 3.5 0 0 1-7 0Z" />
+      </svg>
+    ),
+  },
+  {
     to: '/admin/bookings',
     perms: ['bookings.view', 'rooms.view'] as Perm[],
     label: 'Bookings',

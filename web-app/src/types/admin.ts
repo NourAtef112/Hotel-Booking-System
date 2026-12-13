@@ -1,5 +1,13 @@
 export type RoomType = 'single' | 'double' | 'suite' | 'vip_suite'
-export type BookingStatus = 'pending' | 'confirmed' | 'rejected' | 'cancelled' | 'completed'
+export type BookingStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'checked_in'
+  | 'checked_out'
+  | 'no_show'
+  | 'rejected'
+  | 'cancelled'
+  | 'completed'
 
 export interface Room {
   id: number
@@ -100,4 +108,20 @@ export interface GuestQuery {
   order: 'asc' | 'desc'
   page: number
   page_size: number
+}
+
+/** A front desk action: check in, check out, or mark a no-show. */
+export type FrontDeskAction = 'check-in' | 'check-out' | 'no-show'
+
+/** GET /api/admin/front-desk/today. "Today" is the guest house's day (Cairo). */
+export interface FrontDeskToday {
+  date: string
+  /** Due in today, including those already checked in. */
+  arrivals: Booking[]
+  /** Due out today or overdue, plus those who left today. */
+  departures: Booking[]
+  /** Checked in right now. */
+  in_house: Booking[]
+  /** Confirmed, arrival date passed, never checked in. */
+  not_arrived: Booking[]
 }

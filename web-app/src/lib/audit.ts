@@ -1,10 +1,14 @@
 import type { AuditEntry } from '../types/audit'
+import { BOOKING_STATUS_LABEL } from './constants'
 import { ROLE_LABEL } from './permissions'
 
 export const ACTION_LABEL: Record<string, string> = {
   'booking.create': 'Created booking',
   'booking.update': 'Edited booking',
   'booking.status': 'Changed booking status',
+  'booking.check_in': 'Checked guest in',
+  'booking.check_out': 'Checked guest out',
+  'booking.no_show': 'Marked no-show',
   'room.create': 'Added room',
   'room.update': 'Edited room',
   'room.delete': 'Removed room',
@@ -21,6 +25,9 @@ export const ACTION_LABEL: Record<string, string> = {
 export const ACTION_FILTERS: { value: string; label: string }[] = [
   { value: '', label: 'All actions' },
   { value: 'booking.', label: 'Bookings' },
+  { value: 'booking.check_in', label: 'Check-ins' },
+  { value: 'booking.check_out', label: 'Check-outs' },
+  { value: 'booking.no_show', label: 'No-shows' },
   { value: 'room.', label: 'Rooms' },
   { value: 'guest.reveal_pii', label: 'ID number views' },
   { value: 'staff.', label: 'Staff accounts' },
@@ -60,6 +67,7 @@ export function targetLabel(e: Pick<AuditEntry, 'entity' | 'entity_id'>): string
 function show(v: unknown, key?: string): string {
   if (v === null || v === undefined || v === '') return '—'
   if (key === 'role' && typeof v === 'string' && v in ROLE_LABEL) return ROLE_LABEL[v as keyof typeof ROLE_LABEL]
+  if (key === 'status' && typeof v === 'string' && v in BOOKING_STATUS_LABEL) return BOOKING_STATUS_LABEL[v as keyof typeof BOOKING_STATUS_LABEL]
   if (typeof v === 'boolean') return v ? 'yes' : 'no'
   return String(v)
 }

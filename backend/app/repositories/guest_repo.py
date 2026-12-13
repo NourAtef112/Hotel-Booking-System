@@ -29,7 +29,8 @@ from sqlalchemy.orm import selectinload
 from app.models.models import Booking, Guest, Room
 
 # Bookings that count towards a guest's stays, nights and spend.
-COUNTED_STATUSES = ("confirmed", "completed")
+# Stays that happened or are happening.
+COUNTED_STATUSES = ("confirmed", "checked_in", "checked_out", "completed")
 
 GuestSort = Literal["last_visit", "stays", "nights", "spent", "name"]
 
@@ -149,7 +150,7 @@ class GuestRepository:
             "stays": func.count(Booking.id).filter(counted),
             "nights": func.coalesce(func.sum(nights).filter(counted), 0),
             "spent": func.coalesce(func.sum(price).filter(counted), 0),
-            "last_visit": func.max(Booking.check_in).filter(Booking.status.notin_(("cancelled", "rejected"))),
+            "last_visit": func.max(Booking.check_in).filter(Booking.status.notin_(("cancelled", "rejected", "no_show"))),
             "confirmed": func.count(Booking.id).filter(Booking.status == "confirmed"),
             "pending": func.count(Booking.id).filter(Booking.status == "pending"),
         }

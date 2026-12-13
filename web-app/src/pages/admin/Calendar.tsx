@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAdminBookings, useAdminRooms } from '../../hooks/useAdminApi'
 import { useTheme } from '../../contexts/ThemeContext'
-import { BOOKING_STATUS_LABEL as STATUS_LABEL, roomTypeColor, roomTypeLabel } from '../../lib/constants'
+import { BOOKING_STATUS_LABEL as STATUS_LABEL, isActive, roomTypeColor, roomTypeLabel } from '../../lib/constants'
 import type { Booking, BookingStatus, Room } from '../../types/admin'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -23,6 +23,9 @@ function initials(name: string) {
 const STATUS_COLOR: Record<BookingStatus, { bg: string; border: string; text: string }> = {
   confirmed: { bg: 'rgba(16,185,129,0.18)',  border: 'rgba(16,185,129,0.35)',  text: '#34d399' },
   pending:   { bg: 'rgba(245,158,11,0.18)',  border: 'rgba(245,158,11,0.35)',  text: '#fbbf24' },
+  checked_in:  { bg: 'rgba(14,165,233,0.20)',  border: 'rgba(14,165,233,0.40)',  text: '#7dd3fc' },
+  checked_out: { bg: 'rgba(148,163,184,0.15)', border: 'rgba(148,163,184,0.30)', text: '#94a3b8' },
+  no_show:     { bg: 'rgba(249,115,22,0.12)',  border: 'rgba(249,115,22,0.30)',  text: '#fdba74' },
   completed: { bg: 'rgba(148,163,184,0.15)', border: 'rgba(148,163,184,0.30)', text: '#94a3b8' },
   cancelled: { bg: 'rgba(239,68,68,0.12)',   border: 'rgba(239,68,68,0.30)',   text: '#f87171' },
   rejected:  { bg: 'rgba(244,63,94,0.10)',   border: 'rgba(244,63,94,0.28)',   text: '#fda4af' },
@@ -138,7 +141,7 @@ function BookingPopup({
 
 function Legend() {
   const items: { status: BookingStatus; label: string }[] = (
-    ['confirmed', 'pending', 'completed', 'cancelled', 'rejected'] as const
+    ['checked_in', 'confirmed', 'pending', 'checked_out', 'completed', 'no_show', 'cancelled', 'rejected'] as const
   ).map((status) => ({ status, label: STATUS_LABEL[status] }))
   return (
     <div className="flex items-center gap-4">
@@ -258,7 +261,7 @@ export default function Calendar() {
       for (let d = 1; d <= numDays; d++) {
         const str = toDateStr(year, month, d)
         const b = dayMap.get(str)
-        if (b && (b.status === 'confirmed' || b.status === 'pending')) occupied++
+        if (b && isActive(b.status)) occupied++
       }
       void roomId
     }
@@ -292,7 +295,7 @@ export default function Calendar() {
 
           {/* Status filter */}
           <div className="flex items-center gap-1 glass px-2 py-1.5 rounded-xl">
-            {(['', 'confirmed', 'pending', 'completed', 'cancelled'] as const).map((s) => (
+            {(['', 'checked_in', 'confirmed', 'pending', 'completed', 'cancelled'] as const).map((s) => (
               <button
                 key={s}
                 onClick={() => setStatusFilter(s)}

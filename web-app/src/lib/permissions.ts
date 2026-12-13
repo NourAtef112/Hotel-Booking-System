@@ -33,5 +33,6 @@ export function isStaff(me: Pick<Me, 'permissions'> | null | undefined): boolean
 export function landingPath(me: Pick<Me, 'role'> | null | undefined): string {
   if (me?.role === 'housekeeping') return '/admin/housekeeping'
   if (me?.role === 'maintenance') return '/admin/rooms'
+  if (me?.role === 'front_desk') return '/admin/front-desk'
   return '/admin/overview'
 }
