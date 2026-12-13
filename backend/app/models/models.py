@@ -3,7 +3,7 @@ models.py — SQLAlchemy 2.x ORM models for User, Room, and Booking.
 Single source of truth. All other model files re-export from here.
 """
 
-from sqlalchemy import Boolean, Column, Date, DateTime, Enum, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy import Boolean, Column, Date, DateTime, Enum, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, relationship
 from sqlalchemy.sql import func
 
@@ -14,10 +14,12 @@ class Base(DeclarativeBase):
 
 class User(Base):
     __tablename__ = "users"
+    # Mirrors migration b3c4d5e6f7a8: a named unique constraint plus a plain index.
+    __table_args__ = (UniqueConstraint("firebase_uid", name="uq_users_firebase_uid"),)
 
     id = Column(Integer, primary_key=True, index=True)
     email = Column(String(255), unique=True, nullable=False, index=True)
-    firebase_uid = Column(String(255), unique=True, nullable=True, index=True)
+    firebase_uid = Column(String(255), nullable=True, index=True)
     hashed_password = Column(String(512), nullable=True)
     full_name = Column(String(255), nullable=False)
     role = Column(
