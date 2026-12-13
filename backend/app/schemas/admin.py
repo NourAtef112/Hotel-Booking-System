@@ -43,9 +43,11 @@ class ManualBookingCreate(BaseModel):
     Dates must be strings in YYYY-MM-DD format.
     """
 
-    guest_name: str
-    guest_email: str | None = None
-    guest_phone: str | None = None
+    guest_name: str = Field(min_length=1, max_length=255)
+    guest_email: str | None = Field(default=None, max_length=255)
+    guest_phone: str | None = Field(default=None, max_length=30)
+    university_id: str | None = Field(default=None, max_length=50)
+    national_id: str | None = Field(default=None, max_length=50)
     room_id: int
     start_date: str   # YYYY-MM-DD
     end_date: str     # YYYY-MM-DD
@@ -80,9 +82,14 @@ class BookingResponse(BaseModel):
     """
 
     id: int
+    guest_id: int | None = None
     guest_name: str
     guest_email: str | None = None
     guest_phone: str | None = None
+    university_id: str | None = None
+    # PII: only the last 4 characters, e.g. "•••• 1234". Full value via
+    # POST /api/admin/guests/{id}/reveal-pii.
+    national_id_masked: str | None = None
     room_id: int
     start_date: str
     end_date: str
@@ -99,9 +106,12 @@ class BookingStatusUpdate(BaseModel):
 
 class BookingUpdate(BaseModel):
     """Body for PATCH /api/admin/bookings/{id} — edit booking details."""
-    guest_name: str | None = None
-    guest_email: str | None = None
-    guest_phone: str | None = None
+    # Guest fields update the guest's profile (shared by all their bookings).
+    guest_name: str | None = Field(default=None, min_length=1, max_length=255)
+    guest_email: str | None = Field(default=None, max_length=255)
+    guest_phone: str | None = Field(default=None, max_length=30)
+    university_id: str | None = Field(default=None, max_length=50)
+    national_id: str | None = Field(default=None, max_length=50)
     start_date: str | None = None   # YYYY-MM-DD
     end_date: str | None = None     # YYYY-MM-DD
 
@@ -111,3 +121,54 @@ class RoomUpdate(BaseModel):
     room_number: str | None = Field(default=None, min_length=1, max_length=100)
     type: RoomType | None = None
     price_per_night: float | None = Field(default=None, gt=0, le=1_000_000)
+
+
+# ---------------------------------------------------------------------------
+# GUESTS
+# ---------------------------------------------------------------------------
+
+GuestSort = Literal["last_visit", "stays", "nights", "spent", "name"]
+
+
+class GuestSummary(BaseModel):
+    """One row of the guest directory (GET /api/admin/guests)."""
+    id: int
+    full_name: str
+    email: str | None = None
+    phone: str | None = None
+    university_id: str | None = None
+    national_id_masked: str | None = None
+    nationality: str | None = None
+    flags: list[str] = []
+    stays: int            # confirmed + completed bookings
+    nights: int           # nights across those stays
+    spent: float          # EGP across those stays
+    last_visit: str | None = None   # latest check-in (YYYY-MM-DD), ignoring cancelled/rejected
+    confirmed: int
+    pending: int
+
+
+class GuestTotals(BaseModel):
+    guests: int
+    stays: int
+    revenue: float
+
+
+class GuestPage(BaseModel):
+    items: list[GuestSummary]
+    total: int
+    page: int
+    page_size: int
+    totals: GuestTotals
+
+
+class GuestDetail(GuestSummary):
+    """GET /api/admin/guests/{id}: profile plus booking history (newest first)."""
+    notes: str | None = None
+    bookings: list[BookingResponse]
+
+
+class GuestPII(BaseModel):
+    """POST /api/admin/guests/{id}/reveal-pii — unmasked identifiers."""
+    national_id: str | None = None
+    university_id: str | None = None

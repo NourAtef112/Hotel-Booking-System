@@ -13,8 +13,9 @@ from typing import Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.models import Booking, Room
+from app.models.models import Booking, Room, User
 from app.repositories.booking_repository import BookingData, RoomData
+from app.repositories.guest_repo import GuestRepository
 
 
 class SQLBookingRepository:
@@ -78,8 +79,10 @@ class SQLBookingRepository:
         return [self._booking_to_data(b) for b in result.scalars().all()]
 
     async def create_booking(self, data: dict) -> BookingData:
+        guest_id = await self._link_guest(data)
         booking = Booking(
             user_id=data["user_id"],
+            guest_id=guest_id,
             room_id=data["room_id"],
             check_in=data["start_date"],
             check_out=data["end_date"],
@@ -94,6 +97,24 @@ class SQLBookingRepository:
         await self._session.flush()
         await self._session.refresh(booking)
         return self._booking_to_data(booking)
+
+    async def _link_guest(self, data: dict) -> Optional[int]:
+        """Find or create the guest profile for a guest-site booking, so staff
+        see one record per person however they booked."""
+        user = (await self._session.execute(
+            select(User).where(User.id == data["user_id"])
+        )).scalar_one_or_none()
+        if user is None:
+            return None
+        guest = await GuestRepository(self._session).find_or_create(
+            full_name=user.full_name,
+            email=user.email,
+            phone=data.get("phone_number"),
+            university_id=data.get("university_id"),
+            national_id=data.get("national_id"),
+            user_id=user.id,
+        )
+        return guest.id
 
     async def get_booking_by_id(self, booking_id: int) -> Optional[BookingData]:
         result = await self._session.execute(

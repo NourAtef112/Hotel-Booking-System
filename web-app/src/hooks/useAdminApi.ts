@@ -1,10 +1,36 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNotifications } from '../contexts/NotificationContext'
 import { adminApi, getErrorMessage } from '../lib/apiClient'
-import type { Booking, BookingStatus, BookingUpdate, ManualBookingCreate, Room, RoomCreate, RoomUpdate } from '../types/admin'
+import type {
+  Booking, BookingStatus, BookingUpdate, GuestQuery, ManualBookingCreate, Room, RoomCreate, RoomUpdate,
+} from '../types/admin'
 
 const ROOMS_KEY = ['admin', 'rooms'] as const
 const BOOKINGS_KEY = ['admin', 'bookings'] as const
+const GUESTS_KEY = ['admin', 'guests'] as const
+
+/** What a booking form may put in the cached list before the server answers: never the raw national ID. */
+function shownFields<T extends { national_id?: string }>(data: T): Omit<T, 'national_id'> {
+  const rest = { ...data }
+  delete rest.national_id
+  return rest
+}
+
+export function useGuestsPage(query: GuestQuery) {
+  return useQuery({
+    queryKey: [...GUESTS_KEY, 'page', query],
+    queryFn: () => adminApi.getGuests(query).then((r) => r.data),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useGuestDetail(id: number | null) {
+  return useQuery({
+    queryKey: [...GUESTS_KEY, 'detail', id],
+    queryFn: () => adminApi.getGuest(id as number).then((r) => r.data),
+    enabled: id != null,
+  })
+}
 
 export function useAdminRooms() {
   return useQuery({
@@ -64,7 +90,7 @@ export function useCreateManualBooking() {
 
       qc.setQueryData<Booking[]>(BOOKINGS_KEY, [
         ...snapshot,
-        { id: tempId, ...newBooking, status: 'confirmed' as const },
+        { id: tempId, ...shownFields(newBooking), status: 'confirmed' as const },
       ])
       return { snapshot, tempId }
     },
@@ -82,6 +108,7 @@ export function useCreateManualBooking() {
 
     onSettled: () => {
       qc.invalidateQueries({ queryKey: BOOKINGS_KEY })
+      qc.invalidateQueries({ queryKey: GUESTS_KEY })
     },
   })
 }
@@ -97,7 +124,7 @@ export function useUpdateBooking() {
       await qc.cancelQueries({ queryKey: BOOKINGS_KEY })
       const snapshot = qc.getQueryData<Booking[]>(BOOKINGS_KEY)
       qc.setQueryData<Booking[]>(BOOKINGS_KEY, (old = []) =>
-        old.map((b) => (b.id === id ? { ...b, ...data } : b)),
+        old.map((b) => (b.id === id ? { ...b, ...shownFields(data) } : b)),
       )
       return { snapshot }
     },
@@ -108,6 +135,7 @@ export function useUpdateBooking() {
 
     onSettled: () => {
       qc.invalidateQueries({ queryKey: BOOKINGS_KEY })
+      qc.invalidateQueries({ queryKey: GUESTS_KEY })
     },
   })
 }
@@ -193,6 +221,7 @@ export function useUpdateBookingStatus() {
 
     onSettled: () => {
       qc.invalidateQueries({ queryKey: BOOKINGS_KEY })
+      qc.invalidateQueries({ queryKey: GUESTS_KEY })
     },
   })
 }

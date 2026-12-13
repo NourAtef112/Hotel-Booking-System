@@ -22,9 +22,13 @@ export interface RoomUpdate {
 
 export interface Booking {
   id: number
+  guest_id?: number | null
   guest_name: string
-  guest_email?: string
-  guest_phone?: string
+  guest_email?: string | null
+  guest_phone?: string | null
+  university_id?: string | null
+  /** e.g. "•••• 4567"; the full number needs a reveal (see revealGuestPII). */
+  national_id_masked?: string | null
   room_id: number
   start_date: string
   end_date: string
@@ -35,6 +39,8 @@ export interface ManualBookingCreate {
   guest_name: string
   guest_email?: string
   guest_phone?: string
+  university_id?: string
+  national_id?: string
   room_id: number
   start_date: string
   end_date: string
@@ -44,6 +50,54 @@ export interface BookingUpdate {
   guest_name?: string
   guest_email?: string
   guest_phone?: string
+  university_id?: string
+  /** Leave out to keep the stored number. */
+  national_id?: string
   start_date?: string
   end_date?: string
+}
+
+export type GuestSort = 'last_visit' | 'stays' | 'nights' | 'spent' | 'name'
+
+export interface GuestSummary {
+  id: number
+  full_name: string
+  email?: string | null
+  phone?: string | null
+  university_id?: string | null
+  national_id_masked?: string | null
+  nationality?: string | null
+  flags: string[]
+  stays: number
+  nights: number
+  spent: number
+  last_visit?: string | null
+  confirmed: number
+  pending: number
+}
+
+export interface GuestPage {
+  items: GuestSummary[]
+  total: number
+  page: number
+  page_size: number
+  totals: { guests: number; stays: number; revenue: number }
+}
+
+export interface GuestDetail extends GuestSummary {
+  notes?: string | null
+  bookings: Booking[]
+}
+
+export interface GuestPII {
+  national_id?: string | null
+  university_id?: string | null
+}
+
+export interface GuestQuery {
+  q?: string
+  sort: GuestSort
+  order: 'asc' | 'desc'
+  page: number
+  page_size: number
 }

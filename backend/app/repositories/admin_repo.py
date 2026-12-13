@@ -72,7 +72,7 @@ class AdminRepository:
         """
         stmt = (
             select(Booking)
-            .options(selectinload(Booking.user))  # eagerly load user to avoid lazy-load error
+            .options(selectinload(Booking.user), selectinload(Booking.guest))  # async can't lazy-load
             .offset(skip)
             .limit(limit)
         )
@@ -114,7 +114,7 @@ class AdminRepository:
         result = await self.db.execute(
             select(Booking)
             .where(Booking.id == booking_id)
-            .options(selectinload(Booking.user))
+            .options(selectinload(Booking.user), selectinload(Booking.guest))
             .execution_options(populate_existing=True)
         )
         return result.scalar_one_or_none()

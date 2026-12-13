@@ -34,6 +34,10 @@ def room_not_found(room_id: int) -> HTTPException:
     return api_error(status.HTTP_404_NOT_FOUND, "ROOM_NOT_FOUND", f"Room #{room_id} was not found.")
 
 
+def guest_not_found(guest_id: int) -> HTTPException:
+    return api_error(status.HTTP_404_NOT_FOUND, "GUEST_NOT_FOUND", f"Guest #{guest_id} was not found.")
+
+
 def invalid_date(field: str) -> HTTPException:
     return api_error(
         status.HTTP_422_UNPROCESSABLE_ENTITY, "INVALID_DATE", f"{field} must be a date in YYYY-MM-DD format."

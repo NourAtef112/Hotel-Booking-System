@@ -7,14 +7,16 @@ anonymous callers get 401. These routes expose guest PII (phone numbers,
 national IDs), so the guard must never be removed.
 
 Routes (all prefixed with /api/admin by main.py):
-  GET  /admin/bookings          → list all bookings (paginated)
-  POST /admin/rooms             → create a new room
-  POST /admin/bookings/manual   → create a booking on behalf of a guest
+  GET   /rooms, POST /rooms, PATCH/DELETE /rooms/{id}
+  GET   /bookings, POST /bookings/manual, PATCH /bookings/{id}, PATCH /bookings/{id}/status
+  GET   /guests, GET /guests/{id}, POST /guests/{id}/reveal-pii
 """
 
+import logging
 from datetime import date as _date
+from typing import Literal
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,11 +26,18 @@ from app.api.deps import get_db
 from app.api.v1.auth import get_current_admin
 from app.models.user import User
 from app.repositories.admin_repo import AdminRepository
+from app.repositories.guest_repo import GuestRepository, clean
 from app.services.booking_service import can_transition
+from app.services.guest_display import booking_response, guest_summary, parse_legacy_manual
 from app.schemas.admin import (
     BookingResponse,
     BookingStatusUpdate,
     BookingUpdate,
+    GuestDetail,
+    GuestPage,
+    GuestPII,
+    GuestSort,
+    GuestTotals,
     ManualBookingCreate,
     RoomCreate,
     RoomResponse,
@@ -37,25 +46,15 @@ from app.schemas.admin import (
 
 router = APIRouter(dependencies=[Depends(get_current_admin)])
 
-
-def _encode_guest(name: str, email: str | None, phone: str | None) -> str:
-    """Encode guest contact info into the special_requests field."""
-    return f"Manual booking for guest: {name}|{email or ''}|{phone or ''}"
-
-
-def _parse_guest(special_requests: str | None, user=None) -> tuple[str, str, str]:
-    """Return (name, email, phone) from special_requests. Backward-compatible."""
-    prefix = "Manual booking for guest: "
-    if special_requests and special_requests.startswith(prefix):
-        rest = special_requests[len(prefix):]
-        parts = rest.split("|")
-        name  = parts[0] if len(parts) > 0 else ""
-        email = parts[1] if len(parts) > 1 else ""
-        phone = parts[2] if len(parts) > 2 else ""
-        return name, email, phone
-    if user:
-        return user.full_name, "", ""
-    return "", "", ""
+# PII reveals are recorded here until the audit log (roadmap item 6) exists.
+# Uvicorn only configures its own loggers, so give this one a handler or INFO is dropped.
+audit_log = logging.getLogger("app.audit")
+if not audit_log.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(asctime)s AUDIT %(message)s"))
+    audit_log.addHandler(_handler)
+    audit_log.setLevel(logging.INFO)
+    audit_log.propagate = False
 
 
 async def _get_any_admin_id(session: AsyncSession) -> int:
@@ -78,6 +77,35 @@ def _parse_date(value: str, field: str) -> _date:
         return _date.fromisoformat(value)
     except ValueError:
         raise errors.invalid_date(field)
+
+
+async def _update_guest_of(session: AsyncSession, booking, fields: dict) -> None:
+    """Apply edited guest details to the booking's guest profile.
+
+    The profile is shared by all of that guest's bookings. A booking without a
+    profile (created before the guests table) gets one, seeded from what it had.
+    """
+    guests = GuestRepository(session)
+    if booking.guest_id is not None:
+        guest = await guests.get(booking.guest_id)
+        guests.apply(guest, fields)
+        await session.flush()
+        return
+    legacy = parse_legacy_manual(booking.special_requests)
+    user = getattr(booking, "user", None)
+    base_name, base_email, base_phone = legacy if legacy else (
+        getattr(user, "full_name", None), getattr(user, "email", None), booking.phone_number
+    )
+    guest = await guests.find_or_create(
+        full_name=fields.get("full_name") or base_name or "Unknown guest",
+        email=fields.get("email") or base_email,
+        phone=fields.get("phone") or base_phone,
+        university_id=fields.get("university_id") or booking.university_id,
+        national_id=fields.get("national_id") or booking.national_id,
+        user_id=None if legacy else booking.user_id,
+    )
+    booking.guest_id = guest.id
+    await session.flush()
 
 
 # ---------------------------------------------------------------------------
@@ -116,24 +144,7 @@ async def get_all_bookings(
     repo = AdminRepository(session)
     bookings = await repo.get_all_bookings(skip=skip, limit=limit)
 
-    results = []
-    for b in bookings:
-        name, email, phone = _parse_guest(b.special_requests, b.user)
-        if not name:
-            name = f"user_id:{b.user_id}"
-        results.append(
-            BookingResponse(
-                id=b.id,
-                guest_name=name,
-                guest_email=email or None,
-                guest_phone=phone or None,
-                room_id=b.room_id,
-                start_date=str(b.check_in),
-                end_date=str(b.check_out),
-                status=b.status,
-            )
-        )
-    return results
+    return [booking_response(b) for b in bookings]
 
 
 # ---------------------------------------------------------------------------
@@ -243,33 +254,33 @@ async def create_manual_booking(
 
     admin_id = await _get_any_admin_id(session)
 
-    booking_data = {
-        "user_id": admin_id,
-        "room_id": booking.room_id,
-        "check_in": check_in,
-        "check_out": check_out,
-        "total_price": 0.0,
-        "status": "confirmed",
-        "special_requests": _encode_guest(booking.guest_name, booking.guest_email, booking.guest_phone),
-    }
-
     try:
-        new_booking = await repo.create_manual_booking(booking_data)
+        guest = await GuestRepository(session).find_or_create(
+            full_name=booking.guest_name,
+            email=booking.guest_email,
+            phone=booking.guest_phone,
+            university_id=booking.university_id,
+            national_id=booking.national_id,
+        )
+        new_booking = await repo.create_manual_booking({
+            "user_id": admin_id,
+            "guest_id": guest.id,
+            "room_id": booking.room_id,
+            "check_in": check_in,
+            "check_out": check_out,
+            "total_price": 0.0,
+            "status": "confirmed",
+            # Per-booking copies, as the guest site stores them.
+            "phone_number": clean(booking.guest_phone),
+            "university_id": clean(booking.university_id),
+            "national_id": clean(booking.national_id),
+        })
         await session.commit()
     except IntegrityError as exc:
         await session.rollback()
         raise errors.from_integrity_error(exc, room_id=booking.room_id)
 
-    return BookingResponse(
-        id=new_booking.id,
-        guest_name=booking.guest_name,
-        guest_email=booking.guest_email or None,
-        guest_phone=booking.guest_phone or None,
-        room_id=new_booking.room_id,
-        start_date=str(new_booking.check_in),
-        end_date=str(new_booking.check_out),
-        status=new_booking.status,
-    )
+    return booking_response(await repo.get_booking_with_user(new_booking.id))
 
 
 # ---------------------------------------------------------------------------
@@ -310,36 +321,22 @@ async def update_booking(
     if updated is None:
         raise errors.booking_not_found(booking_id)
 
-    # Update guest contact info in special_requests if any field changed
-    if payload.guest_name is not None or payload.guest_email is not None or payload.guest_phone is not None:
-        cur_name, cur_email, cur_phone = _parse_guest(updated.special_requests, getattr(updated, "user", None))
-        new_name  = payload.guest_name  if payload.guest_name  is not None else cur_name
-        new_email = payload.guest_email if payload.guest_email is not None else cur_email
-        new_phone = payload.guest_phone if payload.guest_phone is not None else cur_phone
-        updated.special_requests = _encode_guest(new_name, new_email, new_phone)
-        await session.flush()
+    guest_fields = {
+        "full_name": payload.guest_name,
+        "email": payload.guest_email,
+        "phone": payload.guest_phone,
+        "university_id": payload.university_id,
+        "national_id": payload.national_id,
+    }
+    if any(v is not None for v in guest_fields.values()):
+        await _update_guest_of(session, updated, guest_fields)
 
     try:
         await session.commit()
     except IntegrityError as exc:
         await session.rollback()
         raise errors.from_integrity_error(exc)
-    updated = await repo.get_booking_with_user(booking_id)
-
-    name, email, phone = _parse_guest(updated.special_requests, getattr(updated, "user", None))
-    if not name:
-        name = f"user_id:{updated.user_id}"
-
-    return BookingResponse(
-        id=updated.id,
-        guest_name=name,
-        guest_email=email or None,
-        guest_phone=phone or None,
-        room_id=updated.room_id,
-        start_date=str(updated.check_in),
-        end_date=str(updated.check_out),
-        status=updated.status,
-    )
+    return booking_response(await repo.get_booking_with_user(booking_id))
 
 
 @router.patch("/bookings/{booking_id}/status", response_model=BookingResponse)
@@ -368,17 +365,65 @@ async def update_booking_status(
         await session.rollback()
         raise errors.from_integrity_error(exc)
 
-    name, email, phone = _parse_guest(updated.special_requests, getattr(updated, "user", None))
-    if not name:
-        name = f"user_id:{updated.user_id}"
+    return booking_response(updated)
 
-    return BookingResponse(
-        id=updated.id,
-        guest_name=name,
-        guest_email=email or None,
-        guest_phone=phone or None,
-        room_id=updated.room_id,
-        start_date=str(updated.check_in),
-        end_date=str(updated.check_out),
-        status=updated.status,
+
+# ---------------------------------------------------------------------------
+# GUESTS — directory, profile, PII reveal
+# ---------------------------------------------------------------------------
+
+@router.get("/guests", response_model=GuestPage)
+async def list_guests(
+    q: str | None = Query(default=None, max_length=100, description="Name, e-mail, phone, university ID, or exact national ID"),
+    sort: GuestSort = "last_visit",
+    order: Literal["asc", "desc"] = "desc",
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=25, ge=1, le=100),
+    session: AsyncSession = Depends(get_db),
+) -> GuestPage:
+    repo = GuestRepository(session)
+    rows, total = await repo.search(q=q, sort=sort, descending=order == "desc", page=page, page_size=page_size)
+    totals = await repo.totals()
+    return GuestPage(
+        items=[guest_summary(r) for r in rows],
+        total=total,
+        page=page,
+        page_size=page_size,
+        totals=GuestTotals(guests=totals["guests"], stays=totals["stays"], revenue=float(totals["revenue"])),
     )
+
+
+@router.get("/guests/{guest_id}", response_model=GuestDetail)
+async def get_guest(guest_id: int, session: AsyncSession = Depends(get_db)) -> GuestDetail:
+    repo = GuestRepository(session)
+    stats = await repo.stats_for(guest_id)
+    if stats is None:
+        raise errors.guest_not_found(guest_id)
+    guest = await repo.get_with_bookings(guest_id)
+    for b in guest.bookings:
+        b.guest = guest  # avoid a lazy load per booking
+    bookings = sorted(guest.bookings, key=lambda b: (b.check_in, b.id), reverse=True)
+    return GuestDetail(
+        **guest_summary(stats).model_dump(),
+        notes=guest.notes,
+        bookings=[booking_response(b) for b in bookings],
+    )
+
+
+@router.post("/guests/{guest_id}/reveal-pii", response_model=GuestPII)
+async def reveal_guest_pii(
+    guest_id: int,
+    request: Request,
+    admin=Depends(get_current_admin),
+    session: AsyncSession = Depends(get_db),
+) -> GuestPII:
+    """Unmasked national ID. Admin-only today; roadmap item 5 narrows this to
+    the guests.view_pii permission and item 6 writes it to the audit log."""
+    guest = await GuestRepository(session).get(guest_id)
+    if guest is None:
+        raise errors.guest_not_found(guest_id)
+    audit_log.info(
+        "pii_reveal guest_id=%s by_user_id=%s ip=%s",
+        guest_id, admin.id, request.client.host if request.client else "-",
+    )
+    return GuestPII(national_id=guest.national_id, university_id=guest.university_id)

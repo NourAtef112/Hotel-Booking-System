@@ -1,6 +1,9 @@
 import axios from 'axios'
 import { endSession, getToken } from './auth'
-import type { Booking, BookingStatus, BookingUpdate, ManualBookingCreate, Room, RoomCreate, RoomUpdate } from '../types/admin'
+import type {
+  Booking, BookingStatus, BookingUpdate, GuestDetail, GuestPage, GuestPII, GuestQuery, ManualBookingCreate, Room,
+  RoomCreate, RoomUpdate,
+} from '../types/admin'
 
 const http = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000',
@@ -118,4 +121,13 @@ export const adminApi = {
 
   deleteRoom: (id: number) =>
     http.delete(`/api/admin/rooms/${id}`),
+
+  getGuests: (query: GuestQuery) =>
+    http.get<GuestPage>('/api/admin/guests', { params: { ...query, q: query.q?.trim() || undefined } }),
+
+  getGuest: (id: number) =>
+    http.get<GuestDetail>(`/api/admin/guests/${id}`),
+
+  revealGuestPII: (id: number) =>
+    http.post<GuestPII>(`/api/admin/guests/${id}/reveal-pii`),
 }

@@ -105,7 +105,7 @@ async function download(wb: ExcelJS.Workbook, filename: string) {
 
 export async function exportBookingsExcel(
   bookings: {
-    id: number; guest_name: string; guest_email?: string; guest_phone?: string
+    id: number; guest_name: string; guest_email?: string | null; guest_phone?: string | null
     room_id: number; start_date: string; end_date: string; status: string
   }[],
   roomMap: Map<number, { room_number: string; type: string; price_per_night: number }>,

@@ -46,7 +46,7 @@ function initials(name: string) {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const emptyBookingForm: ManualBookingCreate = { guest_name: '', guest_email: '', guest_phone: '', room_id: 0, start_date: '', end_date: '' }
+const emptyBookingForm: ManualBookingCreate = { guest_name: '', guest_email: '', guest_phone: '', university_id: '', national_id: '', room_id: 0, start_date: '', end_date: '' }
 type BookingFormErrors = Partial<Record<keyof ManualBookingCreate, string>>
 
 // ─── Room Picker ──────────────────────────────────────────────────────────────
@@ -303,7 +303,7 @@ function BookingDetailModal({
   // Re-sync form when the displayed booking changes
   useEffect(() => {
     if (b) {
-      setForm({ guest_name: b.guest_name, guest_email: b.guest_email ?? '', guest_phone: b.guest_phone ?? '', start_date: b.start_date, end_date: b.end_date })
+      setForm({ guest_name: b.guest_name, guest_email: b.guest_email ?? '', guest_phone: b.guest_phone ?? '', university_id: b.university_id ?? '', national_id: '', start_date: b.start_date, end_date: b.end_date })
       setSaveError(null)
     }
   }, [b?.id])
@@ -315,6 +315,8 @@ function BookingDetailModal({
   const guestName  = form.guest_name  ?? b.guest_name
   const guestEmail = form.guest_email ?? (b.guest_email ?? '')
   const guestPhone = form.guest_phone ?? (b.guest_phone ?? '')
+  const universityId = form.university_id ?? (b.university_id ?? '')
+  const nationalId = form.national_id ?? '' // never prefilled: blank keeps the stored number
   const startDate  = form.start_date  ?? b.start_date
   const endDate    = form.end_date    ?? b.end_date
 
@@ -322,6 +324,8 @@ function BookingDetailModal({
     guestName  !== b.guest_name ||
     guestEmail !== (b.guest_email ?? '') ||
     guestPhone !== (b.guest_phone ?? '') ||
+    universityId !== (b.university_id ?? '') ||
+    nationalId.trim() !== '' ||
     startDate  !== b.start_date ||
     endDate    !== b.end_date
 
@@ -341,6 +345,8 @@ function BookingDetailModal({
     if (guestName  !== b.guest_name)          payload.guest_name  = guestName
     if (guestEmail !== (b.guest_email ?? ''))  payload.guest_email = guestEmail
     if (guestPhone !== (b.guest_phone ?? ''))  payload.guest_phone = guestPhone
+    if (universityId !== (b.university_id ?? '')) payload.university_id = universityId
+    if (nationalId.trim() !== '')              payload.national_id = nationalId.trim()
     if (startDate  !== b.start_date)           payload.start_date  = startDate
     if (endDate    !== b.end_date)             payload.end_date    = endDate
     updateBooking.mutate(
@@ -449,6 +455,38 @@ function BookingDetailModal({
                   />
                 </div>
               </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">University ID</p>
+                  <input
+                    type="text"
+                    value={universityId}
+                    maxLength={50}
+                    onChange={(e) => setForm((f) => ({ ...f, university_id: e.target.value }))}
+                    className={inputCls}
+                    placeholder="Optional"
+                    aria-label="University ID"
+                  />
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">National ID</p>
+                  <input
+                    type="text"
+                    value={nationalId}
+                    maxLength={50}
+                    autoComplete="off"
+                    onChange={(e) => setForm((f) => ({ ...f, national_id: e.target.value }))}
+                    className={inputCls}
+                    placeholder={b.national_id_masked ? `${b.national_id_masked} · type to replace` : 'Optional'}
+                    aria-label="National ID"
+                  />
+                </div>
+              </div>
+              {b.guest_id != null && (
+                <p className="text-[11px] text-white/30">
+                  Guest details are shared by all of this guest&apos;s bookings.
+                </p>
+              )}
             </div>
 
             {/* Room info (read-only display) */}
@@ -1162,6 +1200,14 @@ export default function Bookings() {
                   value={form.guest_phone ?? ''}
                   onChange={(val) => setForm({ ...form, guest_phone: val })}
                 />
+              </InputField>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <InputField label="University ID">
+                <input type="text" value={form.university_id ?? ''} maxLength={50} onChange={(e) => setForm({ ...form, university_id: e.target.value })} placeholder="Optional" className={inputClass} />
+              </InputField>
+              <InputField label="National ID">
+                <input type="text" value={form.national_id ?? ''} maxLength={50} autoComplete="off" onChange={(e) => setForm({ ...form, national_id: e.target.value })} placeholder="Optional" className={inputClass} />
               </InputField>
             </div>
             <InputField label="Room" error={formErrors.room_id}>
