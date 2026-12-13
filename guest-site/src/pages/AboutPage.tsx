@@ -16,7 +16,11 @@ export default function AboutPage() {
                 <Framer
                     C={AboutHowItWorks}
                     style={full}
-                    padding="0px 30px 140px 30px"
+                    byBreakpoint={{
+                        Desktop: { padding: '0px 30px 140px 30px' },
+                        Tablet: { padding: '0px 30px 80px 30px' },
+                        Phone: { padding: '0px 30px 100px 30px' },
+                    }}
                     subtitle="How it works"
                     title="Your stay, from request to check-in"
                     text01="Choose your room and dates online and see the total price before you send your request."

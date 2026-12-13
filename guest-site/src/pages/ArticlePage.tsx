@@ -39,8 +39,9 @@ function ArticleView({ article }: { article: ArticleProps }) {
             <Section>
                 <Framer C={ArticleDetails}
                     style={full}
-                    // unframer names this prop "name" in its types but reads "name1"
-                    {...framerProps({ name1: article.author })}
+                    // unframer names this prop "name" in its types but reads "name1";
+                    // articleTitle is read by a fix in framer-fixes.ts
+                    {...framerProps({ name1: article.author, articleTitle: article.title })}
                     authorImage={article.authorImage}
                     date={article.date}
                     readTime={article.readTime}

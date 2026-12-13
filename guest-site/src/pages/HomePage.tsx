@@ -29,7 +29,15 @@ export default function HomePage() {
                 <Framer C={HomeGuides} style={full} />
             </Section>
             <Section>
-                <Framer C={HomeFaqs} style={full} {...framerProps({ aNiw4w8vb: '0px 30px 140px 30px' })} />
+                <Framer
+                    C={HomeFaqs}
+                    style={full}
+                    byBreakpoint={{
+                        Desktop: { aNiw4w8vb: '0px 30px 140px 30px' },
+                        Tablet: { aNiw4w8vb: '0px 30px 80px 30px' },
+                        Phone: { aNiw4w8vb: '0px 20px 60px 20px' },
+                    }}
+                />
             </Section>
         </Page>
     )

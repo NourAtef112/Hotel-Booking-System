@@ -59,16 +59,22 @@ function variantFor(map: VariantMap | undefined, breakpoint: Breakpoint): string
         last = map[key] ?? last
         filled[key] = last
     }
-    // unframer maps Framer's Phone to base, Tablet to md and Desktop to xl
-    return breakpoint === 'Desktop' ? filled.xl : breakpoint === 'Tablet' ? filled.md : filled.base
+    // unframer maps Framer's Desktop to xl and Tablet to md. Phone is sm (it
+    // falls back to base), since phones are 320 px wide and up.
+    return breakpoint === 'Desktop' ? filled.xl : breakpoint === 'Tablet' ? filled.md : filled.sm
 }
 
 // Renders an exported Framer section in the variant Framer would show at the
-// current screen width on this page.
-export function Framer({ C, ...props }: { C: ComponentType<any> } & Record<string, unknown>) {
+// current screen width on this page. `byBreakpoint` holds instance settings
+// the Framer page changes per breakpoint (e.g. a section's padding).
+export function Framer({
+    C,
+    byBreakpoint,
+    ...props
+}: { C: ComponentType<any>; byBreakpoint?: Partial<Record<Breakpoint, Record<string, unknown>>> } & Record<string, unknown>) {
     const breakpoint = usePageBreakpoint()
     const variant = variantFor((C as { breakpointVariants?: VariantMap }).breakpointVariants, breakpoint)
-    return <C {...props} {...(variant ? { variant } : {})} />
+    return <C {...props} {...byBreakpoint?.[breakpoint]} {...(variant ? { variant } : {})} />
 }
 
 // ---------------------------------------------------------------------------

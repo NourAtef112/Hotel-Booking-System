@@ -2,7 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
-import { ARTICLES, ROOMS } from './src/content'
+import { ARTICLES, ROOMS } from './src/content.ts'
+import { FRAMER_FIXES } from './framer-fixes.ts'
 
 // Exposes the Framer CMS collections that unframer exported, as
 // `import collections from 'virtual:framer-collections'`, keyed by the
@@ -89,10 +90,34 @@ function detailPageHeads(): Plugin {
     }
 }
 
+// Applies framer-fixes.ts to the generated files while building. A fix that
+// no longer matches (after a new export) stops the build with its reason.
+function framerFixes(): Plugin {
+    return {
+        name: 'framer-fixes',
+        enforce: 'pre',
+        transform(code, id) {
+            const file = id.split(/[\\/]src[\\/]framer[\\/]/)[1]
+            if (!file) return
+            const fixes = FRAMER_FIXES.filter((f) => f.file === file)
+            if (!fixes.length) return
+            let out = code
+            for (const fix of fixes) {
+                const found = out.split(fix.find).length - 1
+                if (found !== fix.count) {
+                    throw new Error(`framer-fixes.ts: "${fix.why}" expected ${fix.count} match(es) in ${file}, found ${found}. Check it against the new export.`)
+                }
+                out = out.split(fix.find).join(fix.replace)
+            }
+            return { code: out, map: null }
+        },
+    }
+}
+
 // In development the API calls go to /api on this server and are proxied to
 // the backend (default http://localhost:8000, override with API_PROXY_TARGET).
 export default defineConfig({
-    plugins: [react(), framerCollections(), framerBreakpointVariants(), detailPageHeads()],
+    plugins: [framerFixes(), react(), framerCollections(), framerBreakpointVariants(), detailPageHeads()],
     // The Framer runtime (unframer) is one ~930 kB chunk shared by every page.
     build: { chunkSizeWarningLimit: 1000 },
     server: {

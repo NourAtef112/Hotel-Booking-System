@@ -15,6 +15,7 @@ same as the Framer site and runs on the university's own server.
 | `src/cms.tsx` | Reads one Framer CMS item by slug for the room and guide pages, like a Framer detail page. |
 | `src/content.ts` | Saved copy of the room and guide text, shown while the CMS loads or if it can't be reached. |
 | `src/contactForm.ts` | Sends the Framer contact form to `/api/v1/contact` (Framer's form service refuses other hosts). Staff read messages under **Messages** in the dashboard. |
+| `framer-fixes.ts` | Corrections applied to the generated code at build time: leftover template text and photos in the home page's phone/tablet variants, and the guide page heading (which shows each guide's title). The build stops if a fix no longer matches after a new export. |
 | `vite.config.ts` | Exposes the exported CMS collections and each section's breakpoint variants, and writes a copy of `index.html` per room and guide page with its own title and preview image. |
 
 The booking form, sign-in/register form and My Bookings list are Framer code
@@ -39,7 +40,7 @@ Point the proxy elsewhere with `API_PROXY_TARGET=https://... npm run dev`.
    section in the current page order.").
 2. In the React Export plugin, tick the new components and press Export.
 3. `npm run framer` (needs an active React Export subscription).
-4. If a page gained or lost a section, update its file in `src/pages/`.
+4. If a page gained or lost a section, update its file in `src/pages/`. If the build stops on a `framer-fixes.ts` entry, check that entry against the new export.
 5. `npm run build`, then commit.
 
 ## Production
