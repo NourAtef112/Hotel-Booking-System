@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from firebase_admin import auth as _fb_auth
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,7 +30,7 @@ from app.schemas.auth import (
 )
 from app.schemas.common import ErrorResponse
 from app.schemas.user import MePublic, UserPublic
-from app.services import auth_service
+from app.services import audit_service, auth_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -198,16 +198,33 @@ async def register(
 )
 async def login(
     body: LoginRequest,
+    request: Request,
     session: AsyncSession = Depends(get_db),
 ) -> TokenResponse:
     try:
-        return await auth_service.login(session, email=body.email, password=body.password)
+        token = await auth_service.login(session, email=body.email, password=body.password)
     except AuthenticationError as exc:
+        await _audit_login(session, request, body.email, ok=False)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=exc.to_dict(),
             headers={"WWW-Authenticate": "Bearer"},
         )
+    await _audit_login(session, request, body.email, ok=True)
+    return token
+
+
+async def _audit_login(session: AsyncSession, request: Request, email: str, ok: bool) -> None:
+    """Record sign-ins (and failed attempts) on staff accounts. Unknown e-mails
+    and guest accounts are not logged, so the log can't be flooded from outside."""
+    user = await user_repository.get_by_email(session, email)
+    if user is None or not is_staff(user.role):
+        return
+    audit_service.record(
+        session, actor_id=user.id, action="auth.login" if ok else "auth.login_failed",
+        entity="user", entity_id=user.id, request=request,
+    )
+    await session.commit()
 
 
 @router.get(

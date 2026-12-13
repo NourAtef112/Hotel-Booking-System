@@ -14,6 +14,7 @@ import Housekeeping from './pages/admin/Housekeeping'
 import Overview from './pages/admin/Overview'
 import Rooms from './pages/admin/Rooms'
 import Staff from './pages/admin/Staff'
+import Audit from './pages/admin/Audit'
 import type { Perm } from './types/staff'
 
 const BOARD: Perm[] = ['bookings.view', 'rooms.view']
@@ -45,6 +46,7 @@ export default function App() {
             <Route path="/admin/calendar" element={<RequirePerm perms={BOARD}><Calendar /></RequirePerm>} />
             <Route path="/admin/guests" element={<RequirePerm perms={['guests.view', 'rooms.view']}><Guests /></RequirePerm>} />
             <Route path="/admin/housekeeping" element={<RequirePerm perms={BOARD}><Housekeeping /></RequirePerm>} />
+            <Route path="/admin/audit" element={<RequirePerm perms={['audit.view']}><Audit /></RequirePerm>} />
             <Route path="/admin/staff" element={<RequirePerm perms={['staff.manage']}><Staff /></RequirePerm>} />
             <Route path="/admin" element={<Landing />} />
           </Route>

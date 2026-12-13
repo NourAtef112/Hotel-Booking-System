@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -9,6 +9,7 @@ from app.core.database import get_db
 from app.repositories.sql_booking_repository import SQLBookingRepository
 from app.schemas.booking import BookingCreate, BookingPublic
 from app.schemas.common import ErrorResponse
+from app.services import audit_service as audit
 from app.services.booking_service import calculate_cost
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
@@ -30,6 +31,7 @@ def get_booking_repo(db: AsyncSession = Depends(get_db)) -> SQLBookingRepository
 )
 async def create_booking(
     body: BookingCreate,
+    request: Request,
     current_user=Depends(get_current_user),
     repo=Depends(get_booking_repo),
     db: AsyncSession = Depends(get_db),
@@ -52,6 +54,7 @@ async def create_booking(
     try:
         booking = await repo.create_booking({
             "user_id": current_user.id,
+            "created_by": current_user.id,
             "room_id": body.room_id,
             "start_date": body.start_date,
             "end_date": body.end_date,
@@ -63,6 +66,10 @@ async def create_booking(
             "university_id": body.university_id,
             "national_id": body.national_id,
         })
+        audit.record(db, actor_id=current_user.id, action="booking.create", entity="booking", entity_id=booking.id,
+                     after={"room_id": booking.room_id, "check_in": booking.start_date, "check_out": booking.end_date,
+                            "status": booking.status, "source": "website"},
+                     request=request)
         await db.commit()
     except IntegrityError:
         # bookings_no_overlap constraint: another request won the race for these dates

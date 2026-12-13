@@ -26,6 +26,7 @@ def _booking(status="pending", **kw):
         id=kw.get("id", 7), user_id=1, room_id=kw.get("room_id", 1), user=None,
         check_in=kw.get("check_in", D0), check_out=kw.get("check_out", D0 + timedelta(days=2)),
         status=status, special_requests="Manual booking for guest: Ada|ada@example.org|",
+        guest_id=None, phone_number=None, university_id=None, national_id=None,
     )
 
 
@@ -156,9 +157,10 @@ def test_room_type_outside_the_enum_is_rejected(client, admin_headers):
 
 
 def test_update_missing_room_is_404(client, admin_headers, monkeypatch):
-    async def update_room(self, room_id, fields):
+    async def missing(self, *args):
         return None
-    monkeypatch.setattr(AdminRepository, "update_room", update_room)
+    monkeypatch.setattr(AdminRepository, "get_room", missing)
+    monkeypatch.setattr(AdminRepository, "update_room", missing)
 
     resp = client.patch("/api/admin/rooms/42", headers=admin_headers, json={"price_per_night": 10})
     assert resp.status_code == 404

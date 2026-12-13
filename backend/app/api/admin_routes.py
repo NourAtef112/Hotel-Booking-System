@@ -13,12 +13,10 @@ Routes (all prefixed with /api/admin by main.py):
   GET   /guests, GET /guests/{id}, POST /guests/{id}/reveal-pii
 """
 
-import logging
 from datetime import date as _date
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request, status
-from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -29,6 +27,7 @@ from app.core.permissions import Perm
 from app.models.user import User
 from app.repositories.admin_repo import AdminRepository
 from app.repositories.guest_repo import GuestRepository, clean
+from app.services import audit_service as audit
 from app.services.booking_service import can_transition
 from app.services.guest_display import booking_response, guest_summary, parse_legacy_manual
 from app.schemas.admin import (
@@ -48,30 +47,6 @@ from app.schemas.admin import (
 
 router = APIRouter(dependencies=[Depends(get_current_staff)])
 
-# PII reveals are recorded here until the audit log (roadmap item 6) exists.
-# Uvicorn only configures its own loggers, so give this one a handler or INFO is dropped.
-audit_log = logging.getLogger("app.audit")
-if not audit_log.handlers:
-    _handler = logging.StreamHandler()
-    _handler.setFormatter(logging.Formatter("%(asctime)s AUDIT %(message)s"))
-    audit_log.addHandler(_handler)
-    audit_log.setLevel(logging.INFO)
-    audit_log.propagate = False
-
-
-async def _get_any_admin_id(session: AsyncSession) -> int:
-    """Return the id of the first admin user in the DB (used as proxy owner)."""
-    result = await session.execute(
-        select(User.id).where(User.role == "admin").limit(1)
-    )
-    row = result.scalar_one_or_none()
-    if row is None:
-        raise errors.api_error(
-            status.HTTP_500_INTERNAL_SERVER_ERROR,
-            "NO_ADMIN_ACCOUNT",
-            "No admin account exists yet. Run: python -m scripts.create_admin --email <email>",
-        )
-    return row
 
 
 def _parse_date(value: str, field: str) -> _date:
@@ -153,9 +128,11 @@ async def get_all_bookings(
 # POST /admin/rooms
 # ---------------------------------------------------------------------------
 
-@router.post("/rooms", response_model=RoomResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require(Perm.ROOMS_MANAGE))])
+@router.post("/rooms", response_model=RoomResponse, status_code=status.HTTP_201_CREATED)
 async def create_room(
     room: RoomCreate,
+    request: Request,
+    actor: User = Depends(require(Perm.ROOMS_MANAGE)),
     session: AsyncSession = Depends(get_db),
 ) -> RoomResponse:
     repo = AdminRepository(session)
@@ -168,6 +145,8 @@ async def create_room(
 
     try:
         new_room = await repo.create_room(room_data)
+        audit.record(session, actor_id=actor.id, action="room.create", entity="room", entity_id=new_room.id,
+                     after=audit.room_snapshot(new_room), request=request)
         await session.commit()
     except IntegrityError as exc:
         await session.rollback()
@@ -186,10 +165,12 @@ async def create_room(
 # PATCH /admin/rooms/{room_id}  — edit room details
 # ---------------------------------------------------------------------------
 
-@router.patch("/rooms/{room_id}", response_model=RoomResponse, dependencies=[Depends(require(Perm.ROOMS_MANAGE))])
+@router.patch("/rooms/{room_id}", response_model=RoomResponse)
 async def update_room(
     room_id: int,
     payload: RoomUpdate,
+    request: Request,
+    actor: User = Depends(require(Perm.ROOMS_MANAGE)),
     session: AsyncSession = Depends(get_db),
 ) -> RoomResponse:
     repo = AdminRepository(session)
@@ -201,10 +182,16 @@ async def update_room(
     if payload.price_per_night is not None:  # > 0 is enforced by RoomUpdate
         fields["price_per_night"] = payload.price_per_night
 
+    current = await repo.get_room(room_id)
+    if current is None:
+        raise errors.room_not_found(room_id)
+    before = audit.room_snapshot(current)
     try:
         updated = await repo.update_room(room_id, fields)
         if updated is None:
             raise errors.room_not_found(room_id)
+        audit.record(session, actor_id=actor.id, action="room.update", entity="room", entity_id=room_id,
+                     before=before, after=audit.room_snapshot(updated), request=request)
         await session.commit()
     except IntegrityError as exc:
         # e.g. renaming to a room number that is already used
@@ -223,15 +210,21 @@ async def update_room(
 # DELETE /admin/rooms/{room_id}  — soft-delete room
 # ---------------------------------------------------------------------------
 
-@router.delete("/rooms/{room_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require(Perm.ROOMS_MANAGE))])
+@router.delete("/rooms/{room_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_room(
     room_id: int,
+    request: Request,
+    actor: User = Depends(require(Perm.ROOMS_MANAGE)),
     session: AsyncSession = Depends(get_db),
 ) -> None:
     repo = AdminRepository(session)
-    deleted = await repo.soft_delete_room(room_id)
-    if deleted is None:
+    current = await repo.get_room(room_id)
+    if current is None:
         raise errors.room_not_found(room_id)
+    before = audit.room_snapshot(current)
+    deleted = await repo.soft_delete_room(room_id)
+    audit.record(session, actor_id=actor.id, action="room.delete", entity="room", entity_id=room_id,
+                 before=before, after=audit.room_snapshot(deleted), request=request)
     await session.commit()
 
 
@@ -239,9 +232,11 @@ async def delete_room(
 # POST /admin/bookings/manual
 # ---------------------------------------------------------------------------
 
-@router.post("/bookings/manual", response_model=BookingResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require(Perm.BOOKINGS_CREATE))])
+@router.post("/bookings/manual", response_model=BookingResponse, status_code=status.HTTP_201_CREATED)
 async def create_manual_booking(
     booking: ManualBookingCreate,
+    request: Request,
+    actor: User = Depends(require(Perm.BOOKINGS_CREATE)),
     session: AsyncSession = Depends(get_db),
 ) -> BookingResponse:
     check_in = _parse_date(booking.start_date, "start_date")
@@ -254,8 +249,6 @@ async def create_manual_booking(
     if room is None or not room.is_active:
         raise errors.room_not_found(booking.room_id)
 
-    admin_id = await _get_any_admin_id(session)
-
     try:
         guest = await GuestRepository(session).find_or_create(
             full_name=booking.guest_name,
@@ -265,7 +258,9 @@ async def create_manual_booking(
             national_id=booking.national_id,
         )
         new_booking = await repo.create_manual_booking({
-            "user_id": admin_id,
+            # The account behind a manual booking is the staff member who entered it.
+            "user_id": actor.id,
+            "created_by": actor.id,
             "guest_id": guest.id,
             "room_id": booking.room_id,
             "check_in": check_in,
@@ -277,6 +272,9 @@ async def create_manual_booking(
             "university_id": clean(booking.university_id),
             "national_id": clean(booking.national_id),
         })
+        created = await repo.get_booking_with_user(new_booking.id)
+        audit.record(session, actor_id=actor.id, action="booking.create", entity="booking", entity_id=created.id,
+                     after=audit.booking_snapshot(created), request=request)
         await session.commit()
     except IntegrityError as exc:
         await session.rollback()
@@ -286,17 +284,15 @@ async def create_manual_booking(
 
 
 # ---------------------------------------------------------------------------
-# PATCH /admin/bookings/{booking_id}/status
-# ---------------------------------------------------------------------------
-
-# ---------------------------------------------------------------------------
 # PATCH /admin/bookings/{booking_id}  — edit booking details
 # ---------------------------------------------------------------------------
 
-@router.patch("/bookings/{booking_id}", response_model=BookingResponse, dependencies=[Depends(require(Perm.BOOKINGS_EDIT))])
+@router.patch("/bookings/{booking_id}", response_model=BookingResponse)
 async def update_booking(
     booking_id: int,
     payload: BookingUpdate,
+    request: Request,
+    actor: User = Depends(require(Perm.BOOKINGS_EDIT)),
     session: AsyncSession = Depends(get_db),
 ) -> BookingResponse:
     repo = AdminRepository(session)
@@ -307,13 +303,13 @@ async def update_booking(
     if payload.end_date is not None:
         fields["check_out"] = _parse_date(payload.end_date, "end_date")
 
-    if fields:
-        # Validate the resulting range (one side may be unchanged) before writing.
-        current = await repo.get_booking_with_user(booking_id)
-        if current is None:
-            raise errors.booking_not_found(booking_id)
-        if fields.get("check_out", current.check_out) <= fields.get("check_in", current.check_in):
-            raise errors.invalid_date_range()
+    current = await repo.get_booking_with_user(booking_id)
+    if current is None:
+        raise errors.booking_not_found(booking_id)
+    before = audit.booking_snapshot(current)
+    # Validate the resulting range (one side may be unchanged) before writing.
+    if fields and fields.get("check_out", current.check_out) <= fields.get("check_in", current.check_in):
+        raise errors.invalid_date_range()
 
     try:
         updated = await repo.update_booking(booking_id, fields)
@@ -333,6 +329,9 @@ async def update_booking(
     if any(v is not None for v in guest_fields.values()):
         await _update_guest_of(session, updated, guest_fields)
 
+    after = audit.booking_snapshot(await repo.get_booking_with_user(booking_id))
+    audit.record(session, actor_id=actor.id, action="booking.update", entity="booking", entity_id=booking_id,
+                 before=before, after=after, request=request)
     try:
         await session.commit()
     except IntegrityError as exc:
@@ -341,10 +340,12 @@ async def update_booking(
     return booking_response(await repo.get_booking_with_user(booking_id))
 
 
-@router.patch("/bookings/{booking_id}/status", response_model=BookingResponse, dependencies=[Depends(require(Perm.BOOKINGS_STATUS))])
+@router.patch("/bookings/{booking_id}/status", response_model=BookingResponse)
 async def update_booking_status(
     booking_id: int,
     payload: BookingStatusUpdate,
+    request: Request,
+    actor: User = Depends(require(Perm.BOOKINGS_STATUS)),
     session: AsyncSession = Depends(get_db),
 ) -> BookingResponse:
     # payload.status is already one of the known statuses (Literal in the schema).
@@ -359,8 +360,11 @@ async def update_booking_status(
             f"A {current.status} booking cannot be changed to {payload.status}.",
         )
 
+    before = audit.booking_snapshot(current)
     try:
         updated = await repo.update_booking_status(booking_id, payload.status)
+        audit.record(session, actor_id=actor.id, action="booking.status", entity="booking", entity_id=booking_id,
+                     before=before, after=audit.booking_snapshot(updated), request=request)
         await session.commit()
     except IntegrityError as exc:
         # e.g. re-activating a booking whose dates were taken in the meantime
@@ -416,15 +420,15 @@ async def get_guest(guest_id: int, session: AsyncSession = Depends(get_db)) -> G
 async def reveal_guest_pii(
     guest_id: int,
     request: Request,
-    admin=Depends(require(Perm.GUESTS_VIEW_PII)),
+    actor: User = Depends(require(Perm.GUESTS_VIEW_PII)),
     session: AsyncSession = Depends(get_db),
 ) -> GuestPII:
     """Unmasked national ID, for roles with guests.view_pii."""
     guest = await GuestRepository(session).get(guest_id)
     if guest is None:
         raise errors.guest_not_found(guest_id)
-    audit_log.info(
-        "pii_reveal guest_id=%s by_user_id=%s ip=%s",
-        guest_id, admin.id, request.client.host if request.client else "-",
-    )
+    # Records who looked, never the number itself.
+    audit.record(session, actor_id=actor.id, action="guest.reveal_pii", entity="guest", entity_id=guest_id,
+                 request=request)
+    await session.commit()
     return GuestPII(national_id=guest.national_id, university_id=guest.university_id)

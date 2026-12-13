@@ -83,6 +83,7 @@ class SQLBookingRepository:
         booking = Booking(
             user_id=data["user_id"],
             guest_id=guest_id,
+            created_by=data.get("created_by"),
             room_id=data["room_id"],
             check_in=data["start_date"],
             check_out=data["end_date"],

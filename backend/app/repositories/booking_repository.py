@@ -98,6 +98,7 @@ class BookingData:
     phone_number:     Optional[str] = None
     university_id:    Optional[str] = None
     national_id:      Optional[str] = None
+    created_by:       Optional[int] = None
 
 
 # ── Abstract interface (Protocol — no inheritance required) ────────────────────

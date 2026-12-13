@@ -272,14 +272,12 @@ async def test_bookings_list_reads_from_guest_profile(db_client, db_session, adm
     assert row["guest_name"] == "Profile Name" and row["guest_email"] == "p@example.org"
 
 
-async def test_pii_reveal_is_logged(db_client, db_session, admin_headers, admin_user, caplog):
-    import logging
+async def test_pii_reveal_is_audited(db_client, db_session, admin_headers, admin_user):
+    from app.models.models import AuditLog
     guest = await _guest_with_stays(db_session, admin_user, "Logged", None, [], national_id="1234567")
-    logger = logging.getLogger("app.audit")
-    logger.addHandler(caplog.handler)
-    try:
-        await db_client.post(f"/api/admin/guests/{guest.id}/reveal-pii", headers=admin_headers)
-    finally:
-        logger.removeHandler(caplog.handler)
-    assert f"pii_reveal guest_id={guest.id} by_user_id={admin_user.id}" in caplog.text
-    assert "1234567" not in caplog.text  # the log records who looked, not the number
+    await db_client.post(f"/api/admin/guests/{guest.id}/reveal-pii", headers=admin_headers)
+    entry = (await db_session.execute(
+        select(AuditLog).where(AuditLog.action == "guest.reveal_pii", AuditLog.entity_id == guest.id)
+    )).scalar_one()
+    assert entry.user_id == admin_user.id and entry.entity == "guest"
+    assert "1234567" not in str(entry.before) + str(entry.after)  # who looked, not the number

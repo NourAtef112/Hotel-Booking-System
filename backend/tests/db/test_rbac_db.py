@@ -28,6 +28,7 @@ ENDPOINTS = [
     ("get", "/api/admin/staff/roles", Perm.STAFF_MANAGE, None),
     ("post", f"/api/admin/staff/{MISSING}/reset-password", Perm.STAFF_MANAGE, None),
     ("get", "/api/v1/admin/bookings", Perm.BOOKINGS_VIEW, None),
+    ("get", "/api/admin/audit", Perm.AUDIT_VIEW, None),
 ]
 
 

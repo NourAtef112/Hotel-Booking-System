@@ -1,0 +1,79 @@
+import type { AuditEntry } from '../types/audit'
+import { ROLE_LABEL } from './permissions'
+
+export const ACTION_LABEL: Record<string, string> = {
+  'booking.create': 'Created booking',
+  'booking.update': 'Edited booking',
+  'booking.status': 'Changed booking status',
+  'room.create': 'Added room',
+  'room.update': 'Edited room',
+  'room.delete': 'Removed room',
+  'guest.reveal_pii': "Viewed guest's ID number",
+  'staff.create': 'Added staff account',
+  'staff.update': 'Changed staff account',
+  'staff.deactivate': 'Deactivated staff account',
+  'staff.activate': 'Reactivated staff account',
+  'staff.reset_password': 'Reset staff password',
+  'auth.login': 'Signed in',
+  'auth.login_failed': 'Failed sign-in',
+}
+
+export const ACTION_FILTERS: { value: string; label: string }[] = [
+  { value: '', label: 'All actions' },
+  { value: 'booking.', label: 'Bookings' },
+  { value: 'room.', label: 'Rooms' },
+  { value: 'guest.reveal_pii', label: 'ID number views' },
+  { value: 'staff.', label: 'Staff accounts' },
+  { value: 'auth.', label: 'Sign-ins' },
+]
+
+const FIELD_LABEL: Record<string, string> = {
+  check_in: 'Check-in',
+  check_out: 'Check-out',
+  status: 'Status',
+  room_id: 'Room',
+  guest_id: 'Guest profile',
+  guest_name: 'Guest name',
+  guest_email: 'Email',
+  guest_phone: 'Phone',
+  university_id: 'University ID',
+  national_id: 'National ID',
+  room_number: 'Room number',
+  type: 'Type',
+  price_per_night: 'Price / night',
+  is_active: 'Active',
+  email: 'Email',
+  full_name: 'Name',
+  role: 'Role',
+  source: 'Source',
+}
+
+export function actionLabel(action: string): string {
+  return ACTION_LABEL[action] ?? action
+}
+
+export function targetLabel(e: Pick<AuditEntry, 'entity' | 'entity_id'>): string {
+  const name = { booking: 'Booking', room: 'Room', guest: 'Guest', user: 'Account' }[e.entity] ?? e.entity
+  return e.entity_id != null ? `${name} #${e.entity_id}` : name
+}
+
+function show(v: unknown, key?: string): string {
+  if (v === null || v === undefined || v === '') return '—'
+  if (key === 'role' && typeof v === 'string' && v in ROLE_LABEL) return ROLE_LABEL[v as keyof typeof ROLE_LABEL]
+  if (typeof v === 'boolean') return v ? 'yes' : 'no'
+  return String(v)
+}
+
+/** One line per changed field: label, old value, new value. */
+export function changes(e: Pick<AuditEntry, 'before' | 'after'>): { field: string; from: string | null; to: string }[] {
+  const keys = Array.from(new Set([...Object.keys(e.before ?? {}), ...Object.keys(e.after ?? {})]))
+  return keys.map((k) => ({
+    field: FIELD_LABEL[k] ?? k,
+    from: e.before ? show(e.before[k], k) : null,
+    to: show(e.after?.[k], k),
+  }))
+}
+
+export function fmtWhen(iso: string): string {
+  return new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+}

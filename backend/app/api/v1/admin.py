@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.auth import require
@@ -7,6 +7,7 @@ from app.core.database import get_db
 from app.repositories.sql_booking_repository import SQLBookingRepository
 from app.schemas.booking import BookingPublic, BookingStatusUpdate
 from app.schemas.common import ErrorResponse
+from app.services import audit_service as audit
 from app.services.booking_service import _ALLOWED_TRANSITIONS
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -41,7 +42,8 @@ async def list_all_bookings(
 async def update_booking_status(
     booking_id: int,
     body: BookingStatusUpdate,
-    _admin=Depends(require(Perm.BOOKINGS_STATUS)),
+    request: Request,
+    actor=Depends(require(Perm.BOOKINGS_STATUS)),
     repo=Depends(get_booking_repo),
     db: AsyncSession = Depends(get_db),
 ) -> BookingPublic:
@@ -64,5 +66,7 @@ async def update_booking_status(
         )
 
     updated = await repo.update_booking_status(booking_id, new_status)
+    audit.record(db, actor_id=actor.id, action="booking.status", entity="booking", entity_id=booking_id,
+                 before={"status": booking.status}, after={"status": new_status}, request=request)
     await db.commit()
     return BookingPublic.model_validate(updated.__dict__)

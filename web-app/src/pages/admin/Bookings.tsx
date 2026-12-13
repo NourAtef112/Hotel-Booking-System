@@ -14,6 +14,7 @@ import { useUpdateBooking } from '../../hooks/useAdminApi'
 import { getErrorMessage } from '../../lib/apiClient'
 import { useNotifications } from '../../contexts/NotificationContext'
 import { useCan } from '../../contexts/AuthContext'
+import HistoryList from '../../components/HistoryList'
 import {
   BOOKING_STATUS_CONFIG as STATUS_CONFIG,
   BOOKING_STATUS_OPTIONS as STATUS_OPTIONS,
@@ -270,6 +271,7 @@ function BookingDetailModal({
   const updateBooking = useUpdateBooking()
   const canEdit = useCan('bookings.edit')
   const canStatus = useCan('bookings.status')
+  const canAudit = useCan('audit.view')
 
   // Escape closes the dialog
   useEffect(() => {
@@ -567,6 +569,13 @@ function BookingDetailModal({
                 <p className="mt-2 text-xs text-red-400">Check-out must be after check-in</p>
               )}
             </div>
+
+            {canAudit && (
+              <div>
+                <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">History</p>
+                <HistoryList entity="booking" entityId={b.id} />
+              </div>
+            )}
           </fieldset>
 
           {/* ── Footer ── */}

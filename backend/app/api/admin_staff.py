@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import secrets
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,6 +25,7 @@ from app.core import security
 from app.core.database import get_db
 from app.core.permissions import ADMIN_ONLY_ROLES, ROLE_PERMISSIONS, STAFF_ROLES, Perm
 from app.models.models import User
+from app.services import audit_service as audit
 from app.schemas.staff import (
     RoleInfo,
     StaffCreate,
@@ -78,6 +79,7 @@ async def list_staff(session: AsyncSession = Depends(get_db)) -> list[StaffMembe
 @router.post("", response_model=StaffCreated, status_code=status.HTTP_201_CREATED)
 async def create_staff(
     body: StaffCreate,
+    request: Request,
     actor: User = Depends(manage_staff),
     session: AsyncSession = Depends(get_db),
 ) -> StaffCreated:
@@ -98,6 +100,8 @@ async def create_staff(
     session.add(user)
     await session.flush()
     await session.refresh(user)
+    audit.record(session, actor_id=actor.id, action="staff.create", entity="user", entity_id=user.id,
+                 after=audit.staff_snapshot(user), request=request)
     member = StaffMember.model_validate(user)
     await session.commit()
     return StaffCreated(member=member, temporary_password=temporary)
@@ -107,10 +111,12 @@ async def create_staff(
 async def update_staff(
     user_id: int,
     body: StaffUpdate,
+    request: Request,
     actor: User = Depends(manage_staff),
     session: AsyncSession = Depends(get_db),
 ) -> StaffMember:
     target = await _get_staff(session, user_id)
+    before = audit.staff_snapshot(target)
     if body.role is not None and body.role != target.role:
         _check_not_self(actor, target, "change the role of")
         _check_admin_rule(actor, target.role, body.role)
@@ -120,6 +126,8 @@ async def update_staff(
     if body.full_name is not None:
         target.full_name = body.full_name.strip()
     await session.flush()
+    audit.record(session, actor_id=actor.id, action="staff.update", entity="user", entity_id=target.id,
+                 before=before, after=audit.staff_snapshot(target), request=request)
     member = StaffMember.model_validate(target)
     await session.commit()
     return member
@@ -128,6 +136,7 @@ async def update_staff(
 @router.post("/{user_id}/deactivate", response_model=StaffMember)
 async def deactivate_staff(
     user_id: int,
+    request: Request,
     actor: User = Depends(manage_staff),
     session: AsyncSession = Depends(get_db),
 ) -> StaffMember:
@@ -136,6 +145,8 @@ async def deactivate_staff(
     _check_admin_rule(actor, target.role)
     target.is_active = False
     await session.flush()
+    audit.record(session, actor_id=actor.id, action="staff.deactivate", entity="user", entity_id=target.id,
+                 before={"is_active": True}, after={"is_active": False}, request=request)
     member = StaffMember.model_validate(target)
     await session.commit()
     return member
@@ -144,6 +155,7 @@ async def deactivate_staff(
 @router.post("/{user_id}/activate", response_model=StaffMember)
 async def activate_staff(
     user_id: int,
+    request: Request,
     actor: User = Depends(manage_staff),
     session: AsyncSession = Depends(get_db),
 ) -> StaffMember:
@@ -151,6 +163,8 @@ async def activate_staff(
     _check_admin_rule(actor, target.role)
     target.is_active = True
     await session.flush()
+    audit.record(session, actor_id=actor.id, action="staff.activate", entity="user", entity_id=target.id,
+                 before={"is_active": False}, after={"is_active": True}, request=request)
     member = StaffMember.model_validate(target)
     await session.commit()
     return member
@@ -159,6 +173,7 @@ async def activate_staff(
 @router.post("/{user_id}/reset-password", response_model=TemporaryPassword)
 async def reset_staff_password(
     user_id: int,
+    request: Request,
     actor: User = Depends(manage_staff),
     session: AsyncSession = Depends(get_db),
 ) -> TemporaryPassword:
@@ -167,5 +182,7 @@ async def reset_staff_password(
     _check_admin_rule(actor, target.role)
     temporary = _temporary_password()
     target.hashed_password = security.hash_password(temporary)
+    audit.record(session, actor_id=actor.id, action="staff.reset_password", entity="user", entity_id=target.id,
+                 request=request)
     await session.commit()
     return TemporaryPassword(temporary_password=temporary)

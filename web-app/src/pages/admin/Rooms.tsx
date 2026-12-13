@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import CustomSelect from '../../components/CustomSelect'
 import { useCan } from '../../contexts/AuthContext'
+import HistoryList from '../../components/HistoryList'
 import { useAdminBookings, useAdminRooms, useCreateRoom, useDeleteRoom, useUpdateRoom } from '../../hooks/useAdminApi'
 import { BOOKING_STATUS_BADGE as STATUS_BADGE, ROOM_TYPE_LABEL, ROOM_TYPE_OPTIONS, ROOM_TYPES, roomTypeColor } from '../../lib/constants'
 import type { Booking, Room, RoomCreate, RoomType, RoomUpdate } from '../../types/admin'
@@ -58,6 +59,7 @@ function RoomDetailModal({
 }) {
   const [visible, setVisible] = useState(false)
   const canManage = useCan('rooms.manage')
+  const canAudit = useCan('audit.view')
 
   useEffect(() => {
     const raf = requestAnimationFrame(() => setVisible(true))
@@ -241,6 +243,13 @@ function RoomDetailModal({
                     )
                   })}
                 </div>
+              </div>
+            )}
+
+            {canAudit && (
+              <div>
+                <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">History</p>
+                <HistoryList entity="room" entityId={room.id} />
               </div>
             )}
           </div>

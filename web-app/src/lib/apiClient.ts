@@ -5,6 +5,7 @@ import type {
   RoomCreate, RoomUpdate,
 } from '../types/admin'
 import type { Me, RoleInfo, StaffCreate, StaffCreated, StaffMember, StaffUpdate } from '../types/staff'
+import type { AuditPage, AuditQuery } from '../types/audit'
 
 const http = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000',
@@ -133,6 +134,8 @@ export const adminApi = {
     http.post<GuestPII>(`/api/admin/guests/${id}/reveal-pii`),
 
   getMe: () => http.get<Me>('/api/v1/auth/me'),
+
+  getAudit: (query: AuditQuery) => http.get<AuditPage>('/api/admin/audit', { params: query }),
 
   getStaff: () => http.get<StaffMember[]>('/api/admin/staff'),
   getRoles: () => http.get<RoleInfo[]>('/api/admin/staff/roles'),

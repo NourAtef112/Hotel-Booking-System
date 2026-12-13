@@ -1,9 +1,9 @@
 """
-models.py — SQLAlchemy 2.x ORM models for User, Room, Guest, and Booking.
+models.py — SQLAlchemy 2.x ORM models for User, Room, Guest, Booking and AuditLog.
 Single source of truth. All other model files re-export from here.
 """
 
-from sqlalchemy import Boolean, Column, Date, DateTime, Enum, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text
+from sqlalchemy import BigInteger, Boolean, Column, Date, DateTime, Enum, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, relationship
 from sqlalchemy.sql import func
@@ -31,7 +31,9 @@ class User(Base):
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
-    bookings = relationship("Booking", back_populates="user", cascade="all, delete-orphan")
+    bookings = relationship(
+        "Booking", back_populates="user", cascade="all, delete-orphan", foreign_keys="Booking.user_id",
+    )
 
 
 class Room(Base):
@@ -78,9 +80,12 @@ class Booking(Base):
     # The guest staying (migration e6f7a8b9c0d1). Distinct from user_id, which is
     # the account that made the booking (a staff member for manual bookings).
     guest_id = Column(Integer, ForeignKey("guests.id", ondelete="SET NULL"), nullable=True, index=True)
+    # Who entered it (migration a8b9c0d1e2f3): the guest themselves on the website,
+    # or the staff member for a manual booking. NULL for bookings made before.
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
-    user = relationship("User", back_populates="bookings")
+    user = relationship("User", back_populates="bookings", foreign_keys=[user_id])
     room = relationship("Room", back_populates="bookings")
     guest = relationship("Guest", back_populates="bookings")
 
@@ -114,3 +119,28 @@ class Guest(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
     bookings = relationship("Booking", back_populates="guest")
+
+
+class AuditLog(Base):
+    """Who changed what, and when. Written in the same transaction as the change.
+
+    `before`/`after` hold only the fields that changed (national IDs masked).
+    """
+    __tablename__ = "audit_log"
+    __table_args__ = (
+        Index("ix_audit_log_entity", "entity", "entity_id"),
+        Index("ix_audit_log_user_at", "user_id", "at"),
+        Index("ix_audit_log_at", "at"),
+    )
+
+    id = Column(BigInteger, primary_key=True)
+    at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    action = Column(String(50), nullable=False)
+    entity = Column(String(30), nullable=False)
+    entity_id = Column(Integer, nullable=True)
+    before = Column(JSONB, nullable=True)
+    after = Column(JSONB, nullable=True)
+    ip = Column(String(45), nullable=True)
+
+    user = relationship("User")
