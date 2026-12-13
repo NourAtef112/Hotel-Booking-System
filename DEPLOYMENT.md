@@ -11,7 +11,7 @@ Linux server with Docker. Expect about 30 minutes.
 | `backend` | FastAPI booking API; applies database migrations on start | Port `8000` (`API_PORT`) |
 | `admin` | Housing-office dashboard (rooms, bookings, calendar, guests, housekeeping) | Port `8080` (`ADMIN_PORT`) |
 | `backup` | Nightly compressed database dump, kept 14 days | `./backups/` on the server |
-| `guest` | Public booking site, once exported from Framer (optional, see below) | Port `80` (`GUEST_PORT`) |
+| `guest` | Public booking site (the Framer design, exported to React in `./guest-site`) | Port `80` (`GUEST_PORT`) |
 
 Guests pay at the reception desk by default: a booking arrives as **pending**,
 staff confirm it in the dashboard once paid, and mark it **completed** at check-out.
@@ -71,7 +71,7 @@ Configure the university reverse proxy:
 |---|---|
 | `https://housing-admin.ejust.edu.eg` | `http://<server>:8080` |
 | `https://housing-api.ejust.edu.eg` | `http://<server>:8000` |
-| `https://housing.ejust.edu.eg` | Framer (custom domain) or `http://<server>:80` if self-hosted |
+| `https://housing.ejust.edu.eg` | `http://<server>:80` |
 
 WebSocket upgrade must be allowed for `/ws/` (live room availability).
 
@@ -95,14 +95,26 @@ room (exactly one must succeed). **It writes test data** (a room numbered
 
 ## The guest booking site
 
-The public site is designed in Framer. Two supported setups:
+The public site is designed in Framer and exported to React with
+[unframer](https://unframer.co) into `./guest-site`. It is built and served by
+the `guest` service like the dashboard: same origin, `/api` forwarded to the
+backend, no CORS setup needed. See `guest-site/README.md` for how it is put
+together.
 
-1. **Hosted on Framer (works today).** Connect `housing.ejust.edu.eg` as a
-   custom domain on a paid Framer site plan, and set the API address inside the
-   site's code components to `https://housing-api.ejust.edu.eg`. Add the site's
-   address to `ALLOWED_ORIGINS`.
-2. **Self-hosted.** Export the Framer site to React into `./guest-site`, then:
-   `docker compose -f docker-compose.prod.yml --env-file .env.production --profile self-hosted-guest up -d --build`
+Visitors' browsers still load the site's photos, fonts and the room and guide
+lists from Framer's CDN (`framerusercontent.com`), so keep the Framer project.
+
+To publish a design change made in Framer:
+
+1. Publish in Framer, then on a developer machine run `npm run framer` inside
+   `guest-site/` (this download needs an active React Export subscription).
+2. Commit the updated `guest-site/src/framer` files.
+3. On the server: `git pull` then `up -d --build guest`.
+
+The site can instead stay hosted on Framer: connect `housing.ejust.edu.eg` as a
+custom domain on a paid Framer site plan, set the API URL in the site's code
+components to `https://housing-api.ejust.edu.eg`, add the site's address to
+`ALLOWED_ORIGINS`, and stop the `guest` service.
 
 ## Day-to-day operations
 
