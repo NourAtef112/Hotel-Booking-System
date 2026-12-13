@@ -17,13 +17,17 @@ from datetime import date as _date
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request, status
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.api import admin_errors as errors
 from app.api.deps import get_db
 from app.api.v1.auth import get_current_staff, require
+from app.core.clock import local_today
 from app.core.permissions import Perm
+from app.models.models import Booking, Room
 from app.models.user import User
 from app.repositories.admin_repo import AdminRepository
 from app.repositories.guest_repo import GuestRepository, clean
@@ -54,6 +58,36 @@ def _parse_date(value: str, field: str) -> _date:
         return _date.fromisoformat(value)
     except ValueError:
         raise errors.invalid_date(field)
+
+
+# Bookings whose stay is over (or never happened): their dates and room are history.
+LOCKED_STATUSES = frozenset({"checked_out", "completed", "cancelled", "rejected", "no_show"})
+
+
+async def _check_stay_change(session: AsyncSession, booking, fields: dict) -> None:
+    """Which date/room changes a booking allows, given where the guest is."""
+    changed = {
+        k for k, cur in (("check_in", booking.check_in), ("check_out", booking.check_out), ("room_id", booking.room_id))
+        if k in fields and fields[k] != cur
+    }
+    if not changed:
+        return
+    if booking.status in LOCKED_STATUSES:
+        raise errors.api_error(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, "BOOKING_LOCKED",
+            f"A {booking.status.replace('_', '-')} booking's dates and room can't be changed.",
+        )
+    if booking.status == "checked_in":
+        if changed - {"check_out"}:
+            raise errors.api_error(
+                status.HTTP_422_UNPROCESSABLE_ENTITY, "STAY_STARTED",
+                "The guest is already checked in: only the departure date can change.",
+            )
+        if fields["check_out"] < await local_today(session):
+            raise errors.api_error(
+                status.HTTP_422_UNPROCESSABLE_ENTITY, "INVALID_DATE_RANGE",
+                "The departure can't be in the past. To end the stay now, check the guest out.",
+            )
 
 
 async def _update_guest_of(session: AsyncSession, booking, fields: dict) -> None:
@@ -130,6 +164,36 @@ async def get_all_bookings(
 # ---------------------------------------------------------------------------
 # POST /admin/rooms
 # ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# GET /admin/bookings/calendar  — every booking that touches a date window
+# ---------------------------------------------------------------------------
+
+CALENDAR_MAX_DAYS = 92
+# Cancelled, rejected and no-show bookings don't hold the room, so the chart leaves them out.
+CALENDAR_STATUSES = ("pending", "confirmed", "checked_in", "checked_out", "completed")
+
+
+@router.get("/bookings/calendar", response_model=list[BookingResponse],
+            dependencies=[Depends(require(Perm.BOOKINGS_VIEW))])
+async def calendar_bookings(
+    date_from: _date = Query(description="First day shown (YYYY-MM-DD)"),
+    date_to: _date = Query(description="Day after the last day shown (YYYY-MM-DD)"),
+    session: AsyncSession = Depends(get_db),
+) -> list[BookingResponse]:
+    if date_to <= date_from:
+        raise errors.invalid_date_range()
+    if (date_to - date_from).days > CALENDAR_MAX_DAYS:
+        raise errors.api_error(status.HTTP_422_UNPROCESSABLE_ENTITY, "RANGE_TOO_LONG",
+                               f"Show at most {CALENDAR_MAX_DAYS} days at a time.")
+    rows = (await session.execute(
+        select(Booking)
+        .where(Booking.check_in < date_to, Booking.check_out > date_from, Booking.status.in_(CALENDAR_STATUSES))
+        .options(selectinload(Booking.user), selectinload(Booking.guest))
+        .order_by(Booking.room_id, Booking.check_in)
+    )).scalars().all()
+    return [booking_response(b) for b in rows]
+
 
 @router.post("/rooms", response_model=RoomResponse, status_code=status.HTTP_201_CREATED)
 async def create_room(
@@ -315,10 +379,18 @@ async def update_booking(
     current = await repo.get_booking_with_user(booking_id)
     if current is None:
         raise errors.booking_not_found(booking_id)
+    if payload.room_id is not None and payload.room_id != current.room_id:
+        target = (await session.execute(
+            select(Room.id).where(Room.id == payload.room_id, Room.is_active.is_(True))
+        )).scalar_one_or_none()
+        if target is None:
+            raise errors.room_not_found(payload.room_id)
+        fields["room_id"] = payload.room_id
     before = audit.booking_snapshot(current)
     # Validate the resulting range (one side may be unchanged) before writing.
     if fields and fields.get("check_out", current.check_out) <= fields.get("check_in", current.check_in):
         raise errors.invalid_date_range()
+    await _check_stay_change(session, current, fields)
 
     try:
         updated = await repo.update_booking(booking_id, fields)

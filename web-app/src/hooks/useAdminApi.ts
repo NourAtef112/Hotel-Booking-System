@@ -303,3 +303,32 @@ export function useHousekeepingChange() {
     },
   })
 }
+
+// ── Tape chart ────────────────────────────────────────────────────────────────
+
+/** Bookings for a date window (under BOOKINGS_KEY, so every booking change refreshes it). */
+export function useCalendarBookings(dateFrom: string, dateTo: string) {
+  return useQuery({
+    queryKey: [...BOOKINGS_KEY, 'calendar', dateFrom, dateTo],
+    queryFn: () => adminApi.getCalendarBookings(dateFrom, dateTo).then((r) => r.data),
+    placeholderData: keepPreviousData,
+    refetchInterval: 60_000,
+  })
+}
+
+/** Move or stretch a booking. The chart keeps the bar where it was dropped until this settles. */
+export function useMoveBooking() {
+  const qc = useQueryClient()
+  const { showError } = useNotifications()
+  return useMutation({
+    mutationFn: ({ id, ...data }: { id: number; start_date: string; end_date: string; room_id: number }) =>
+      adminApi.updateBooking(id, data).then((r) => r.data),
+    onError: (err, { id }) => showError(`Booking #${id} not moved`, getErrorMessage(err)),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: BOOKINGS_KEY })
+      qc.invalidateQueries({ queryKey: GUESTS_KEY })
+      qc.invalidateQueries({ queryKey: FRONT_DESK_KEY })
+      qc.invalidateQueries({ queryKey: ['admin', 'audit'] })
+    },
+  })
+}

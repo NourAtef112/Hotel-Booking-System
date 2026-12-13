@@ -69,6 +69,8 @@ export interface BookingUpdate {
   national_id?: string
   start_date?: string
   end_date?: string
+  /** Move to another room (tape chart). */
+  room_id?: number
 }
 
 export type GuestSort = 'last_visit' | 'stays' | 'nights' | 'spent' | 'name'

@@ -107,6 +107,10 @@ export const adminApi = {
   getBookings: (skip = 0, limit = 100) =>
     http.get<Booking[]>('/api/admin/bookings', { params: { skip, limit } }),
 
+  /** Bookings that hold a room on any day in [dateFrom, dateTo). */
+  getCalendarBookings: (dateFrom: string, dateTo: string) =>
+    http.get<Booking[]>('/api/admin/bookings/calendar', { params: { date_from: dateFrom, date_to: dateTo } }),
+
   createRoom: (data: RoomCreate) =>
     http.post<Room>('/api/admin/rooms', data),
 

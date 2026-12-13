@@ -21,6 +21,11 @@
 }
 
 @layer utilities {
+  /* Tape chart: a room that is out of order or out of service. */
+  .tc-ooo {
+    background: repeating-linear-gradient(135deg, rgba(239, 68, 68, 0.16) 0 6px, rgba(239, 68, 68, 0.05) 6px 12px);
+  }
+
   .glass {
     background: rgba(255, 255, 255, 0.04);
     backdrop-filter: blur(16px);

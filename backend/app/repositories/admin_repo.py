@@ -144,6 +144,8 @@ class AdminRepository:
             booking.check_in = fields["check_in"]
         if "check_out" in fields:
             booking.check_out = fields["check_out"]
+        if "room_id" in fields:
+            booking.room_id = fields["room_id"]
         if "special_requests" in fields:
             booking.special_requests = fields["special_requests"]
         await self.db.flush()

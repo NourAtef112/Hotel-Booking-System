@@ -119,6 +119,7 @@ class BookingUpdate(BaseModel):
     national_id: str | None = Field(default=None, max_length=50)
     start_date: str | None = None   # YYYY-MM-DD
     end_date: str | None = None     # YYYY-MM-DD
+    room_id: int | None = None      # move to another room (tape chart)
 
 
 class RoomUpdate(BaseModel):
