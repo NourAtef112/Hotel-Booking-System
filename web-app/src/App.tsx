@@ -8,6 +8,7 @@ import Bookings from './pages/admin/Bookings'
 import Calendar from './pages/admin/Calendar'
 import Guests from './pages/admin/Guests'
 import Housekeeping from './pages/admin/Housekeeping'
+import Messages from './pages/admin/Messages'
 import Overview from './pages/admin/Overview'
 import Rooms from './pages/admin/Rooms'
 
@@ -25,6 +26,7 @@ export default function App() {
               <Route path="/admin/calendar" element={<Calendar />} />
               <Route path="/admin/guests" element={<Guests />} />
               <Route path="/admin/housekeeping" element={<Housekeeping />} />
+              <Route path="/admin/messages" element={<Messages />} />
               <Route path="/admin" element={<Navigate to="/admin/overview" replace />} />
             </Route>
           </Route>

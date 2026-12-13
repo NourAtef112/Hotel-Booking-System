@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNotifications } from '../contexts/NotificationContext'
 import { adminApi } from '../lib/apiClient'
-import type { Booking, BookingStatus, BookingUpdate, ManualBookingCreate, Room, RoomCreate, RoomUpdate } from '../types/admin'
+import type { Booking, BookingStatus, BookingUpdate, ContactMessage, ManualBookingCreate, Room, RoomCreate, RoomUpdate } from '../types/admin'
 
 const ROOMS_KEY = ['admin', 'rooms'] as const
 const BOOKINGS_KEY = ['admin', 'bookings'] as const
+const MESSAGES_KEY = ['admin', 'messages'] as const
 
 export function useAdminRooms() {
   return useQuery({
@@ -188,6 +189,28 @@ export function useUpdateBookingStatus() {
 
     onSettled: () => {
       qc.invalidateQueries({ queryKey: BOOKINGS_KEY })
+    },
+  })
+}
+
+// Contact-form messages from the guest site, refreshed every minute
+export function useAdminMessages() {
+  return useQuery({
+    queryKey: MESSAGES_KEY,
+    queryFn: () => adminApi.getMessages().then((r) => r.data),
+    refetchInterval: 60_000,
+  })
+}
+
+export function useSetMessageRead() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, isRead }: { id: number; isRead: boolean }) =>
+      adminApi.setMessageRead(id, isRead).then((r) => r.data),
+    onSuccess: (updated) => {
+      qc.setQueryData<ContactMessage[]>(MESSAGES_KEY, (old = []) =>
+        old.map((m) => (m.id === updated.id ? updated : m)),
+      )
     },
   })
 }

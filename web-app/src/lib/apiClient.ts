@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { clearToken, getToken } from './auth'
-import type { Booking, BookingStatus, BookingUpdate, ManualBookingCreate, Room, RoomCreate, RoomUpdate } from '../types/admin'
+import type { Booking, BookingStatus, BookingUpdate, ContactMessage, ManualBookingCreate, Room, RoomCreate, RoomUpdate } from '../types/admin'
 
 const http = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000',
@@ -50,4 +50,10 @@ export const adminApi = {
 
   deleteRoom: (id: number) =>
     http.delete(`/api/admin/rooms/${id}`),
+
+  getMessages: (skip = 0, limit = 200) =>
+    http.get<ContactMessage[]>('/api/admin/messages', { params: { skip, limit } }),
+
+  setMessageRead: (id: number, isRead: boolean) =>
+    http.patch<ContactMessage>(`/api/admin/messages/${id}`, { is_read: isRead }),
 }
