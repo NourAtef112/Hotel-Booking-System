@@ -1,0 +1,28 @@
+{
+  "name": "ejust-guest-site",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit -p . && vite build",
+    "preview": "vite preview",
+    "framer": "unframer 5060a877a951c496 --outDir src/framer"
+  },
+  "dependencies": {
+    "@motionone/dom": "^10.18.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router-dom": "7.18.7",
+    "unframer": "4.3.1",
+    "use-effect-event": "^2.0.4"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.2"
+  }
+}
