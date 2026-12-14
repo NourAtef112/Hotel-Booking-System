@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import NotificationBell from '../components/NotificationBell'
+import { useNotifications } from '../contexts/NotificationContext'
 import ScrollArea from '../components/ScrollArea'
 import SessionExpiryBanner from '../components/SessionExpiryBanner'
 import ToastContainer from '../components/ToastContainer'
@@ -185,6 +186,7 @@ export default function AdminLayout() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { me, can } = useAuth()
+  const { live } = useNotifications()
 
   function handleLogout() {
     clearToken()
@@ -305,10 +307,13 @@ export default function AdminLayout() {
 
           <div className="flex-1" />
 
-          {/* Status badge */}
-          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full glass border-white/[0.08] text-xs text-white/50">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            Live
+          {/* Live connection */}
+          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full glass border-white/[0.08] text-xs text-white/50"
+            data-testid="live-status" data-status={live}
+            title={live === 'live' ? 'Changes by other staff appear here at once'
+              : live === 'connecting' ? 'Connecting for live updates…' : 'Live updates are off; refreshing every minute'}>
+            <span className={`w-1.5 h-1.5 rounded-full ${live === 'live' ? 'bg-emerald-400 animate-pulse' : live === 'connecting' ? 'bg-amber-400' : 'bg-white/30'}`} />
+            {live === 'live' ? 'Live' : live === 'connecting' ? 'Connecting…' : 'Offline'}
           </div>
 
           <NotificationBell />

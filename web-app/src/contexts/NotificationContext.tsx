@@ -1,22 +1,55 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { adminApi, apiEvents, type ForbiddenEvent } from '../lib/apiClient'
-import type { Booking, BookingStatus, Room } from '../types/admin'
-import type { AppNotification, NotificationType } from '../types/notifications'
+import { connectLive, type LiveStatus } from '../lib/liveEvents'
+import { ME_KEY } from './AuthContext'
+import type { Booking, Room } from '../types/admin'
+import type { AppNotification, NotificationFeed, NotificationType } from '../types/notifications'
+
+/**
+ * Notifications and live updates.
+ *
+ * - The bell lists this user's feed from the server (GET /api/admin/notifications):
+ *   what other staff did that matters to this role. Read / cleared / dismissed
+ *   state is kept on the server, so it follows the user between devices.
+ * - The live connection (/api/admin/events) tells us the moment anything is
+ *   saved; we refetch the affected data and the feed. New feed entries pop up as toasts.
+ * - The user's own actions only get a short confirmation toast.
+ */
 
 interface NotificationContextValue {
   notifications: AppNotification[]
   toasts: AppNotification[]
   unreadCount: number
+  live: LiveStatus
   markAllRead: () => void
+  clearAll: () => void
   dismiss: (id: string) => void
   dismissToast: (id: string) => void
   /** Transient error toast; not kept in the notification list. */
   showError: (title: string, message: string) => void
-  // Instant triggers called directly from mutations
+  // Confirmation toasts for the user's own actions
   notifyNewBooking: (booking: Booking) => void
   notifyStatusChange: (booking: Booking) => void
   notifyNewRoom: (room: Room) => void
 }
+
+const NOTES_KEY = ['admin', 'notifications'] as const
+const KNOWN_KINDS: NotificationType[] = [
+  'new_booking', 'booking_confirmed', 'booking_completed', 'booking_cancelled', 'new_room', 'needs_cleaning', 'room_out', 'task',
+]
+
+/** Which cached data each kind of change can affect. */
+const AFFECTS: Record<string, QueryKey[]> = {
+  booking: [['admin', 'bookings'], ['admin', 'guests'], ['admin', 'front-desk'], ['admin', 'housekeeping']],
+  room: [['admin', 'rooms'], ['admin', 'housekeeping'], ['admin', 'front-desk']],
+  hk_task: [['admin', 'housekeeping']],
+  housekeeping: [['admin', 'housekeeping'], ['admin', 'rooms']],
+  room_block: [['admin', 'room-blocks'], ['admin', 'housekeeping']],
+  guest: [['admin', 'guests'], ['admin', 'bookings']],
+  user: [['admin', 'staff'], ME_KEY],
+}
+const ALWAYS: QueryKey[] = [['admin', 'audit'], NOTES_KEY]
 
 /** The notification for a booking that just reached `b.status`, if that status is worth one. */
 function statusNotice(b: Booking): [NotificationType, string, string] | null {
@@ -32,11 +65,26 @@ function statusNotice(b: Booking): [NotificationType, string, string] | null {
   }
 }
 
+function fromFeed(i: NotificationFeed['items'][number]): AppNotification {
+  return {
+    id: String(i.id),
+    serverId: i.id,
+    type: (KNOWN_KINDS as string[]).includes(i.kind) ? (i.kind as NotificationType) : 'new_booking',
+    title: i.title,
+    message: i.body,
+    timestamp: new Date(i.at),
+    read: i.read,
+    link: i.link,
+  }
+}
+
 const NotificationContext = createContext<NotificationContextValue>({
   notifications: [],
   toasts: [],
   unreadCount: 0,
+  live: 'connecting',
   markAllRead: () => {},
+  clearAll: () => {},
   dismiss: () => {},
   dismissToast: () => {},
   showError: () => {},
@@ -46,38 +94,18 @@ const NotificationContext = createContext<NotificationContextValue>({
 })
 
 export function NotificationProvider({ children }: { children: React.ReactNode }) {
-  const [notifications, setNotifications] = useState<AppNotification[]>([])
+  const qc = useQueryClient()
   const [toasts, setToasts] = useState<AppNotification[]>([])
+  const [live, setLive] = useState<LiveStatus>('connecting')
 
-  // Lifted to component scope so both the poller and instant triggers share the same state
-  const knownBookings = useRef<Map<number, BookingStatus>>(new Map())
-  const knownRooms = useRef<Set<number>>(new Set())
-  const initialized = useRef(false)
-
-  const push = useCallback((type: NotificationType, title: string, message: string) => {
-    const item: AppNotification = {
-      id: crypto.randomUUID(),
-      type,
-      title,
-      message,
-      timestamp: new Date(),
-      read: false,
-    }
-    setNotifications((prev) => [item, ...prev].slice(0, 50))
-    setToasts((prev) => [item, ...prev].slice(0, 5))
+  const toast = useCallback((item: Omit<AppNotification, 'id' | 'timestamp'> & { id?: string }) => {
+    const full: AppNotification = { timestamp: new Date(), ...item, id: item.id ?? crypto.randomUUID() }
+    setToasts((prev) => [full, ...prev.filter((t) => t.id !== full.id)].slice(0, 5))
   }, [])
 
   const showError = useCallback((title: string, message: string) => {
-    const item: AppNotification = {
-      id: crypto.randomUUID(),
-      type: 'error',
-      title,
-      message,
-      timestamp: new Date(),
-      read: true,
-    }
-    setToasts((prev) => [item, ...prev].slice(0, 5))
-  }, [])
+    toast({ type: 'error', title, message, read: true })
+  }, [toast])
 
   // 403 on a specific action (the session is still fine): tell the user why.
   useEffect(() => {
@@ -86,102 +114,107 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     return () => apiEvents.removeEventListener('forbidden', onForbidden)
   }, [showError])
 
-  // ── Instant triggers (called from mutation onSuccess) ──────────────────────
+  // ── The feed ──
+  const { data: feed } = useQuery({
+    queryKey: NOTES_KEY,
+    queryFn: () => adminApi.getNotifications().then((r) => r.data),
+    // The live connection triggers refetches; poll only while it is down.
+    refetchInterval: live === 'live' ? false : 60_000,
+  })
+  const notifications = useMemo(() => (feed?.items ?? []).map(fromFeed), [feed])
 
-  const notifyNewBooking = useCallback(
-    (booking: Booking) => {
-      knownBookings.current.set(booking.id, booking.status)
-      push('new_booking', 'New Booking', `Booking #${booking.id} created for ${booking.guest_name}`)
-    },
-    [push],
-  )
-
-  const notifyStatusChange = useCallback(
-    (booking: Booking) => {
-      knownBookings.current.set(booking.id, booking.status)
-      const notice = statusNotice(booking)
-      if (notice) push(...notice)
-    },
-    [push],
-  )
-
-  const notifyNewRoom = useCallback(
-    (room: Room) => {
-      knownRooms.current.add(room.id)
-      push('new_room', 'New Room Added', `Room ${room.room_number} (${room.type}) added to the system`)
-    },
-    [push],
-  )
-
-  // ── Background poller (catches changes from other clients) ─────────────────
-
+  // New entries since the last fetch pop up (not on first load).
+  const newestShown = useRef<number | null>(null)
   useEffect(() => {
-    async function poll() {
-      try {
-        const [bookingsRes, roomsRes] = await Promise.all([
-          adminApi.getBookings(),
-          adminApi.getRooms(),
-        ])
+    if (!feed) return
+    const top = feed.items[0]?.id ?? 0
+    if (newestShown.current === null) { newestShown.current = top; return }
+    const fresh = feed.items.filter((i) => i.id > (newestShown.current ?? 0) && !i.read)
+    fresh.slice(0, 3).reverse().forEach((i) => toast(fromFeed(i)))
+    newestShown.current = Math.max(newestShown.current, top)
+  }, [feed, toast])
 
-        const bookings = bookingsRes.data
-        const rooms = roomsRes.data
-
-        if (!initialized.current) {
-          for (const b of bookings) knownBookings.current.set(b.id, b.status)
-          for (const r of rooms) knownRooms.current.add(r.id)
-          initialized.current = true
-          return
-        }
-
-        for (const b of bookings) {
-          const prev = knownBookings.current.get(b.id)
-          if (prev === undefined) {
-            push('new_booking', 'New Booking', `Booking #${b.id} received from ${b.guest_name}`)
-            knownBookings.current.set(b.id, b.status)
-          } else if (prev !== b.status) {
-            const notice = statusNotice(b)
-            if (notice) push(...notice)
-            knownBookings.current.set(b.id, b.status)
-          }
-        }
-
-        for (const r of rooms) {
-          if (!knownRooms.current.has(r.id)) {
-            push('new_room', 'New Room Added', `Room ${r.room_number} (${r.type}) added to the system`)
-            knownRooms.current.add(r.id)
-          }
-        }
-      } catch {
-        // Silently ignore network errors
-      }
+  // ── Live connection ──
+  const pending = useRef(new Map<string, QueryKey>())
+  const flushTimer = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    const queue = (keys: QueryKey[]) => {
+      for (const k of keys) pending.current.set(JSON.stringify(k), k)
+      window.clearTimeout(flushTimer.current)
+      // Batch bursts (a check-out writes several rows) into one refetch per query.
+      flushTimer.current = window.setTimeout(() => {
+        for (const k of pending.current.values()) qc.invalidateQueries({ queryKey: k })
+        pending.current.clear()
+      }, 300)
     }
+    const stop = connectLive({
+      onChange: (c) => queue([...(AFFECTS[c.entity] ?? []), ...ALWAYS]),
+      onResync: () => queue([['admin'], ME_KEY]),
+      onStatus: setLive,
+    })
+    return () => {
+      stop()
+      window.clearTimeout(flushTimer.current)
+    }
+  }, [qc])
 
-    poll()
-    const id = setInterval(poll, 30_000)
-    return () => clearInterval(id)
-  }, [push])
-
-  const unreadCount = notifications.filter((n) => !n.read).length
+  // ── Feed actions (optimistic; the server is the source of truth) ──
+  const patchFeed = (fn: (f: NotificationFeed) => NotificationFeed) =>
+    qc.setQueryData<NotificationFeed>(NOTES_KEY, (old) => (old ? fn(old) : old))
+  const settle = () => qc.invalidateQueries({ queryKey: NOTES_KEY })
 
   const markAllRead = useCallback(() => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
-  }, [])
+    const upTo = feed?.latest_id ?? 0
+    if (!upTo) return
+    patchFeed((f) => ({ ...f, unread: 0, items: f.items.map((i) => ({ ...i, read: true })) }))
+    adminApi.readNotifications(upTo).catch(() => {}).finally(settle)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [feed])
+
+  const clearAll = useCallback(() => {
+    const upTo = feed?.latest_id ?? 0
+    if (!upTo) return
+    patchFeed((f) => ({ ...f, unread: 0, items: [] }))
+    adminApi.clearNotifications(upTo).catch(() => {}).finally(settle)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [feed])
 
   const dismiss = useCallback((id: string) => {
-    setNotifications((prev) => prev.filter((n) => n.id !== id))
+    const n = Number(id)
+    if (!Number.isFinite(n)) return
+    patchFeed((f) => {
+      const gone = f.items.find((i) => i.id === n)
+      return { ...f, unread: f.unread - (gone && !gone.read ? 1 : 0), items: f.items.filter((i) => i.id !== n) }
+    })
+    adminApi.dismissNotification(n).catch(() => {}).finally(settle)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id))
   }, [])
 
+  // ── Confirmations for the user's own actions ──
+  const notifyNewBooking = useCallback((b: Booking) => {
+    toast({ type: 'new_booking', title: 'Booking created', message: `Booking #${b.id} for ${b.guest_name}`, read: true })
+  }, [toast])
+  const notifyStatusChange = useCallback((b: Booking) => {
+    const notice = statusNotice(b)
+    if (notice) toast({ type: notice[0], title: notice[1], message: notice[2], read: true })
+  }, [toast])
+  const notifyNewRoom = useCallback((r: Room) => {
+    toast({ type: 'new_room', title: 'Room added', message: `Room ${r.room_number} (${r.type})`, read: true })
+  }, [toast])
+
   return (
     <NotificationContext.Provider
       value={{
         notifications,
         toasts,
-        unreadCount,
+        unreadCount: feed?.unread ?? 0,
+        live,
         markAllRead,
+        clearAll,
         dismiss,
         dismissToast,
         showError,

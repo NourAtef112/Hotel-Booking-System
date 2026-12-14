@@ -196,6 +196,16 @@ async def calendar_bookings(
     return [booking_response(b) for b in rows]
 
 
+# After /bookings/calendar, so "calendar" is never read as an id.
+@router.get("/bookings/{booking_id}", response_model=BookingResponse,
+            dependencies=[Depends(require(Perm.BOOKINGS_VIEW))])
+async def get_booking(booking_id: int, session: AsyncSession = Depends(get_db)) -> BookingResponse:
+    booking = await AdminRepository(session).get_booking_with_user(booking_id)
+    if booking is None:
+        raise errors.booking_not_found(booking_id)
+    return booking_response(booking)
+
+
 @router.post("/rooms", response_model=RoomResponse, status_code=status.HTTP_201_CREATED)
 async def create_room(
     room: RoomCreate,

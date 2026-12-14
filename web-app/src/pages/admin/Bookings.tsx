@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import CustomSelect from '../../components/CustomSelect'
 import DatePicker from '../../components/DatePicker'
 import ExportButton from '../../components/ExportButton'
@@ -11,7 +12,7 @@ import {
   useUpdateBookingStatus,
 } from '../../hooks/useAdminApi'
 import { useFrontDeskAction, useUpdateBooking } from '../../hooks/useAdminApi'
-import { getErrorCode, getErrorMessage } from '../../lib/apiClient'
+import { adminApi, getErrorCode, getErrorMessage } from '../../lib/apiClient'
 import { useNotifications } from '../../contexts/NotificationContext'
 import { useCan } from '../../contexts/AuthContext'
 import HistoryList from '../../components/HistoryList'
@@ -734,6 +735,25 @@ export default function Bookings() {
   const roomMap = useMemo(() => new Map(rooms.map((r) => [r.id, r])), [rooms])
 
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null)
+
+  // /admin/bookings?open=12 (from a notification or search) opens that booking.
+  const [params, setParams] = useSearchParams()
+  const openId = Number(params.get('open'))
+  useEffect(() => {
+    if (!openId || isLoading) return
+    let cancelled = false
+    const done = (b: Booking | null) => {
+      if (cancelled) return
+      if (b) setSelectedBooking(b)
+      else showError('Booking not found', `Booking #${openId} could not be opened.`)
+      setParams((p) => { p.delete('open'); return p }, { replace: true })
+    }
+    const listed = bookings?.find((b) => b.id === openId)
+    if (listed) done(listed)
+    else adminApi.getBooking(openId).then((r) => done(r.data), () => done(null))
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId, isLoading])
   const [modalOpen, setModalOpen] = useState(false)
   const [form, setForm] = useState<ManualBookingCreate>(emptyBookingForm)
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())

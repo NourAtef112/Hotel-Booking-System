@@ -14,6 +14,8 @@ from app.api.admin_staff import router as staff_router
 from app.api.admin_front_desk import router as front_desk_router
 from app.api.admin_housekeeping import router as housekeeping_router
 from app.api.admin_room_blocks import router as room_blocks_router
+from app.api.admin_live import router as live_router
+from app.services import live_events
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal, create_all_tables
 from app.mocks.seed_rooms import run_seed
@@ -49,6 +51,7 @@ app.include_router(audit_router, prefix="/api/admin")
 app.include_router(front_desk_router, prefix="/api/admin")
 app.include_router(housekeeping_router, prefix="/api/admin")
 app.include_router(room_blocks_router, prefix="/api/admin")
+app.include_router(live_router, prefix="/api/admin")
 if settings.PAYMENTS_ENABLED:
     app.include_router(payment_router)
 
@@ -59,6 +62,11 @@ async def on_startup() -> None:
     if settings.SEED_DEMO_DATA:
         async with AsyncSessionLocal() as session:
             await run_seed(session)
+
+
+@app.on_event("shutdown")
+async def on_shutdown() -> None:
+    await live_events.hub.stop()
 
 
 @app.get("/health", tags=["health"])

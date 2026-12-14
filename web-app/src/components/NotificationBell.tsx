@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useNotifications } from '../contexts/NotificationContext'
 import type { AppNotification, NotificationType } from '../types/notifications'
 
@@ -65,6 +66,36 @@ const TYPE_CONFIG: Record<
       </svg>
     ),
   },
+  needs_cleaning: {
+    label: 'Needs cleaning',
+    accent: 'text-amber-600 dark:text-amber-300 bg-amber-500/10',
+    icon: (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M3 21h18M6 21V10l6-6 6 6v11" />
+        <path d="M10 21v-5h4v5" />
+      </svg>
+    ),
+  },
+  room_out: {
+    label: 'Room unavailable',
+    accent: 'text-red-500 dark:text-red-300 bg-red-500/10',
+    icon: (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <circle cx="12" cy="12" r="9" />
+        <line x1="5.6" y1="5.6" x2="18.4" y2="18.4" />
+      </svg>
+    ),
+  },
+  task: {
+    label: 'Task',
+    accent: 'text-sky-600 dark:text-sky-300 bg-sky-500/10',
+    icon: (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M9 11l3 3 8-8" />
+        <path d="M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h9" />
+      </svg>
+    ),
+  },
   // Error toasts aren't stored in the bell list; listed so the map stays exhaustive.
   error: {
     label: 'Error',
@@ -82,9 +113,11 @@ const TYPE_CONFIG: Record<
 function NotificationItem({
   notification,
   onDismiss,
+  onOpen,
 }: {
   notification: AppNotification
   onDismiss: (id: string) => void
+  onOpen: (link: string) => void
 }) {
   const cfg = TYPE_CONFIG[notification.type]
   return (
@@ -104,7 +137,10 @@ function NotificationItem({
       </div>
 
       {/* Content */}
-      <div className="flex-1 min-w-0">
+      <div className={`flex-1 min-w-0 ${notification.link ? 'cursor-pointer' : ''}`} data-testid="notification-item"
+        role={notification.link ? 'link' : undefined} tabIndex={notification.link ? 0 : undefined}
+        onClick={() => notification.link && onOpen(notification.link)}
+        onKeyDown={(e) => e.key === 'Enter' && notification.link && onOpen(notification.link)}>
         <p className="text-xs font-semibold text-gray-800 dark:text-white/80 leading-none mb-1">
           {notification.title}
         </p>
@@ -132,8 +168,18 @@ function NotificationItem({
 }
 
 export default function NotificationBell() {
-  const { notifications, unreadCount, markAllRead, dismiss } = useNotifications()
+  const { notifications, unreadCount, markAllRead, clearAll, dismiss } = useNotifications()
   const [open, setOpen] = useState(false)
+  const navigate = useNavigate()
+  const openLink = (link: string) => { setOpen(false); navigate(link) }
+  // The panel's contents exist only while it is open (and during the closing animation),
+  // so hidden notifications are never read out or matched on the page.
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => {
+    if (open) { setMounted(true); return }
+    const t = window.setTimeout(() => setMounted(false), 220)
+    return () => window.clearTimeout(t)
+  }, [open])
   const containerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -165,15 +211,17 @@ export default function NotificationBell() {
         )}
       </button>
 
-      {/* Dropdown — always rendered, animated with CSS */}
+      {/* Dropdown — animated with CSS; contents mounted only while open or closing */}
       <div
+        aria-hidden={!open}
         className={`absolute right-0 top-full mt-2 w-80 dropdown-panel rounded-2xl z-50 overflow-hidden
           transition-all duration-200 ease-out origin-top-right
           ${open
             ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto'
-            : 'opacity-0 scale-95 -translate-y-1 pointer-events-none'
+            : 'opacity-0 scale-95 -translate-y-1 pointer-events-none invisible'
           }`}
       >
+        {mounted && (<>
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-black/[0.06] dark:border-white/[0.06]">
           <div className="flex items-center gap-2">
@@ -211,7 +259,7 @@ export default function NotificationBell() {
             </div>
           ) : (
             notifications.map((n) => (
-              <NotificationItem key={n.id} notification={n} onDismiss={dismiss} />
+              <NotificationItem key={n.id} notification={n} onDismiss={dismiss} onOpen={openLink} />
             ))
           )}
         </div>
@@ -220,13 +268,14 @@ export default function NotificationBell() {
         {notifications.length > 0 && (
           <div className="px-4 py-2.5 border-t border-black/[0.05] dark:border-white/[0.05]">
             <button
-              onClick={() => notifications.forEach((n) => dismiss(n.id))}
+              onClick={clearAll}
               className="text-[11px] text-gray-400 dark:text-white/25 hover:text-gray-600 dark:hover:text-white/50 transition-colors"
             >
               Clear all notifications
             </button>
           </div>
         )}
+        </>)}
       </div>
     </div>
   )

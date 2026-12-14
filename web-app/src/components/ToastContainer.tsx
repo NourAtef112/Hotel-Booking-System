@@ -48,6 +48,36 @@ const TYPE_CONFIG: Record<
       </svg>
     ),
   },
+  needs_cleaning: {
+    accentClass: 'text-amber-300 bg-amber-500/10 border-amber-500/20',
+    barColor: '#fcd34d',
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M3 21h18M6 21V10l6-6 6 6v11" />
+        <path d="M10 21v-5h4v5" />
+      </svg>
+    ),
+  },
+  room_out: {
+    accentClass: 'text-red-300 bg-red-500/10 border-red-500/20',
+    barColor: '#f87171',
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <circle cx="12" cy="12" r="9" />
+        <line x1="5.6" y1="5.6" x2="18.4" y2="18.4" />
+      </svg>
+    ),
+  },
+  task: {
+    accentClass: 'text-sky-300 bg-sky-500/10 border-sky-500/20',
+    barColor: '#7dd3fc',
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M9 11l3 3 8-8" />
+        <path d="M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h9" />
+      </svg>
+    ),
+  },
   error: {
     accentClass: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
     barColor: '#fbbf24',

@@ -221,3 +221,20 @@ class AuditLog(Base):
     ip = Column(String(45), nullable=True)
 
     user = relationship("User")
+
+class NotificationState(Base):
+    """How far each staff member has read / cleared the notification feed (audit_log ids)."""
+    __tablename__ = "notification_state"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    seen_id = Column(BigInteger, server_default="0", nullable=False)
+    cleared_id = Column(BigInteger, server_default="0", nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class NotificationDismissal(Base):
+    """One feed entry a staff member closed."""
+    __tablename__ = "notification_dismissals"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    audit_id = Column(BigInteger, ForeignKey("audit_log.id", ondelete="CASCADE"), primary_key=True)
