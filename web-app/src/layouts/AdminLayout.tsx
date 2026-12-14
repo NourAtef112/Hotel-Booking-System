@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import CommandPalette, { isMac } from '../components/CommandPalette'
 import NotificationBell from '../components/NotificationBell'
 import { useNotifications } from '../contexts/NotificationContext'
 import ScrollArea from '../components/ScrollArea'
@@ -187,6 +188,20 @@ export default function AdminLayout() {
   const queryClient = useQueryClient()
   const { me, can } = useAuth()
   const { live } = useNotifications()
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const pages = useMemo(() => navItems.filter(({ perms }) => perms.every(can)).map(({ to, label }) => ({ to, label })), [can])
+
+  // Ctrl/Cmd+K opens search from anywhere (toggles when already open).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setPaletteOpen((o) => !o)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   function handleLogout() {
     clearToken()
@@ -197,6 +212,7 @@ export default function AdminLayout() {
   return (
     <div className="flex h-screen overflow-hidden bg-[#080808]">
       <ToastContainer />
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} pages={pages} />
       {/* Background glows */}
       <div className="pointer-events-none fixed inset-0 z-0">
         <div className="absolute top-0 right-0 w-[700px] h-[500px] bg-radial-red" />
@@ -303,6 +319,14 @@ export default function AdminLayout() {
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M3 12h18M3 6h18M3 18h18" />
             </svg>
+          </button>
+
+          {/* Search */}
+          <button onClick={() => setPaletteOpen(true)} data-testid="open-search"
+            className="flex items-center gap-2 px-3 py-1.5 rounded-xl glass border-white/[0.08] text-xs text-white/40 hover:text-white/70 w-full max-w-xs">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg>
+            <span className="flex-1 text-left">Search…</span>
+            <kbd className="hidden sm:inline text-[10px] border border-white/[0.12] rounded px-1.5 py-px">{isMac ? '⌘' : 'Ctrl'} K</kbd>
           </button>
 
           <div className="flex-1" />

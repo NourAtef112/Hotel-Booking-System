@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import CustomSelect from '../../components/CustomSelect'
 import { useCan } from '../../contexts/AuthContext'
 import HistoryList from '../../components/HistoryList'
@@ -455,8 +456,19 @@ export default function Rooms() {
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
 
-  const { data: rooms = [] } = useAdminRooms()
+  const { data: rooms = [], isLoading: roomsLoading } = useAdminRooms()
   const { data: bookings = [] } = useAdminBookings()
+
+  // /admin/rooms?open=5 (from search) opens that room's details.
+  const [params, setParams] = useSearchParams()
+  const openId = Number(params.get('open'))
+  useEffect(() => {
+    if (!openId || roomsLoading) return
+    const room = rooms.find((r) => r.id === openId)
+    if (room) setSelectedRoom(room)
+    setParams((p) => { p.delete('open'); return p }, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId, roomsLoading])
   const createRoom  = useCreateRoom()
   const updateRoom  = useUpdateRoom()
   const deleteRoom  = useDeleteRoom()

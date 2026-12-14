@@ -7,6 +7,7 @@ import type {
 import type { Me, RoleInfo, StaffCreate, StaffCreated, StaffMember, StaffUpdate } from '../types/staff'
 import type { AuditPage, AuditQuery } from '../types/audit'
 import type { NotificationFeed } from '../types/notifications'
+import type { SearchResults } from '../types/search'
 import type {
   BoardRoom, HKTask, HKTaskCreate, HKTaskUpdate, HousekeepingBoard, RoomBlock, RoomBlockCreate, RoomBlockUpdate,
 } from '../types/housekeeping'
@@ -111,6 +112,8 @@ export const adminApi = {
     http.get<Booking[]>('/api/admin/bookings', { params: { skip, limit } }),
 
   /** Bookings that hold a room on any day in [dateFrom, dateTo). */
+  search: (q: string, signal?: AbortSignal) => http.get<SearchResults>('/api/admin/search', { params: { q }, signal }),
+
   getBooking: (id: number) => http.get<Booking>(`/api/admin/bookings/${id}`),
 
   getNotifications: () => http.get<NotificationFeed>('/api/admin/notifications'),

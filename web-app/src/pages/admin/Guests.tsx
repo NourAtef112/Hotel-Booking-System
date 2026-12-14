@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useCan } from '../../contexts/AuthContext'
 import { useAdminRooms, useGuestDetail, useGuestsPage } from '../../hooks/useAdminApi'
 import { adminApi, getErrorMessage } from '../../lib/apiClient'
@@ -281,11 +282,20 @@ const SORT_BUTTONS: { key: GuestSort; label: string }[] = [
 export default function Guests() {
   const { data: rooms = [] } = useAdminRooms()
 
-  const [search, setSearch] = useState('')
+  // /admin/guests?q=mona@example.org&open=7 (from search): filter to the guest and open their row.
+  const [params, setParams] = useSearchParams()
+  const [search, setSearch] = useState(() => params.get('q') ?? '')
   const [sortKey, setSortKey] = useState<GuestSort>('last_visit')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
   const [page, setPage] = useState(1)
-  const [expandedId, setExpandedId] = useState<number | null>(null)
+  const [expandedId, setExpandedId] = useState<number | null>(() => Number(params.get('open')) || null)
+  useEffect(() => {
+    const q = params.get('q'), open = Number(params.get('open'))
+    if (q === null && !open) return
+    if (q !== null) setSearch(q)
+    if (open) setExpandedId(open)
+    setParams((p) => { p.delete('q'); p.delete('open'); return p }, { replace: true })
+  }, [params, setParams])
 
   const q = useDebounced(search.trim(), 300)
   useEffect(() => { setPage(1) }, [q, sortKey, sortDir])

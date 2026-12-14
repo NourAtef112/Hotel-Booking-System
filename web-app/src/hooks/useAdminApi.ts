@@ -5,6 +5,7 @@ import type {
   Booking, BookingStatus, BookingUpdate, FrontDeskAction, GuestQuery, HKStatus, RoomAvailability, ManualBookingCreate, Room, RoomCreate, RoomUpdate,
 } from '../types/admin'
 import type { HKTaskCreate, HKTaskUpdate, RoomBlockCreate, RoomBlockUpdate } from '../types/housekeeping'
+import type { SearchResults } from '../types/search'
 
 const ROOMS_KEY = ['admin', 'rooms'] as const
 const BOOKINGS_KEY = ['admin', 'bookings'] as const
@@ -302,6 +303,21 @@ export function useHousekeepingChange() {
       qc.invalidateQueries({ queryKey: ROOMS_KEY })
       qc.invalidateQueries({ queryKey: ['admin', 'audit'] })
     },
+  })
+}
+
+// ── Search ────────────────────────────────────────────────────────────────────
+
+/** Server search for the command palette; `q` should already be debounced. */
+export function useSearch(q: string) {
+  const term = q.trim()
+  const id = term.replace(/^#/, '')
+  return useQuery<SearchResults>({
+    queryKey: ['admin', 'search', term],
+    queryFn: ({ signal }) => adminApi.search(term, signal).then((r) => r.data),
+    enabled: term.length >= 2 || /^\d+$/.test(id),
+    placeholderData: keepPreviousData,
+    staleTime: 15_000,
   })
 }
 
