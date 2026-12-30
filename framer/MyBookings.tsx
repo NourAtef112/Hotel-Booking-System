@@ -22,6 +22,21 @@ const SAMPLE: Booking[] = [
     { id: 9, room_id: 2, start_date: "2026-10-01", end_date: "2026-10-03", status: "completed", total_cost: 1500, created_at: "" },
 ]
 
+// A self-hosted copy of the site (the exported guest-site app) sets
+// window.EJUST_API_BASE before the page loads to point every component at its
+// own API; "" means the same origin. On Framer the API URL control is used.
+function resolveApiBase(apiUrl: string): string {
+    const override = typeof window !== "undefined" ? (window as any).EJUST_API_BASE : undefined
+    const raw = typeof override === "string" ? override : apiUrl || ""
+    return raw.trim().replace(/\/+$/, "")
+}
+
+// Link controls arrive as page paths on Framer, but the exported React copy
+// can pass them as page references instead, so fall back to the known path.
+function linkTo(value: unknown, fallback: string): string {
+    return typeof value === "string" && value ? value : fallback
+}
+
 function readKey(key: string): string | null {
     if (typeof window === "undefined") return null
     try {
@@ -71,9 +86,11 @@ interface MyBookingsProps {
  * @framerSupportedLayoutHeight auto
  */
 export default function MyBookings(props: MyBookingsProps) {
-    const { apiUrl, loginPage, bookingPage, accent, background, textColor, borderColor, titleFont, bodyFont } = props
+    const { apiUrl, accent, background, textColor, borderColor, titleFont, bodyFont } = props
+    const loginPage = linkTo(props.loginPage, "/login")
+    const bookingPage = linkTo(props.bookingPage, "/booking")
     const isCanvas = RenderTarget.current() === RenderTarget.canvas
-    const base = (apiUrl || "").trim().replace(/\/+$/, "")
+    const base = resolveApiBase(apiUrl)
 
     const [state, setState] = useState<"loading" | "signedOut" | "error" | "ready">(isCanvas ? "ready" : "loading")
     const [bookings, setBookings] = useState<Booking[]>(isCanvas ? SAMPLE : [])

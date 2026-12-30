@@ -47,6 +47,7 @@ const AFFECTS: Record<string, QueryKey[]> = {
   housekeeping: [['admin', 'housekeeping'], ['admin', 'rooms']],
   room_block: [['admin', 'room-blocks'], ['admin', 'housekeeping']],
   guest: [['admin', 'guests'], ['admin', 'bookings']],
+  message: [['admin', 'messages']],
   user: [['admin', 'staff'], ME_KEY],
 }
 const ALWAYS: QueryKey[] = [['admin', 'audit'], NOTES_KEY]

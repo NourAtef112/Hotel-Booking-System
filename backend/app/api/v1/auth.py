@@ -107,6 +107,8 @@ _PERM_LABEL = {
     Perm.ROOMS_MANAGE: "manage rooms",
     Perm.GUESTS_VIEW: "view guests",
     Perm.GUESTS_VIEW_PII: "view guests' ID numbers",
+    Perm.MESSAGES_VIEW: "view messages",
+    Perm.MESSAGES_MANAGE: "update messages",
     Perm.STAFF_MANAGE: "manage staff accounts",
     Perm.AUDIT_VIEW: "view the audit log",
 }

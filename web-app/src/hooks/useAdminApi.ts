@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useNotifications } from '../contexts/NotificationContext'
 import { adminApi, getErrorCode, getErrorMessage } from '../lib/apiClient'
 import type {
-  Booking, BookingStatus, BookingUpdate, FrontDeskAction, GuestQuery, HKStatus, RoomAvailability, ManualBookingCreate, Room, RoomCreate, RoomUpdate,
+  Booking, BookingStatus, BookingUpdate, ContactMessage, FrontDeskAction, GuestQuery, HKStatus, RoomAvailability, ManualBookingCreate, Room, RoomCreate, RoomUpdate,
 } from '../types/admin'
 import type { HKTaskCreate, HKTaskUpdate, RoomBlockCreate, RoomBlockUpdate } from '../types/housekeeping'
 import type { SearchResults } from '../types/search'
@@ -12,6 +12,7 @@ const BOOKINGS_KEY = ['admin', 'bookings'] as const
 const GUESTS_KEY = ['admin', 'guests'] as const
 const FRONT_DESK_KEY = ['admin', 'front-desk'] as const
 const HK_KEY = ['admin', 'housekeeping'] as const
+const MESSAGES_KEY = ['admin', 'messages'] as const
 const BLOCKS_KEY = ['admin', 'room-blocks'] as const
 
 /** What a booking form may put in the cached list before the server answers: never the raw national ID. */
@@ -379,6 +380,28 @@ export function useMoveBooking() {
       qc.invalidateQueries({ queryKey: GUESTS_KEY })
       qc.invalidateQueries({ queryKey: FRONT_DESK_KEY })
       qc.invalidateQueries({ queryKey: ['admin', 'audit'] })
+    },
+  })
+}
+
+// Contact-form messages from the guest site, refreshed every minute
+export function useAdminMessages() {
+  return useQuery({
+    queryKey: MESSAGES_KEY,
+    queryFn: () => adminApi.getMessages().then((r) => r.data),
+    refetchInterval: 60_000,
+  })
+}
+
+export function useSetMessageRead() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, isRead }: { id: number; isRead: boolean }) =>
+      adminApi.setMessageRead(id, isRead).then((r) => r.data),
+    onSuccess: (updated) => {
+      qc.setQueryData<ContactMessage[]>(MESSAGES_KEY, (old = []) =>
+        old.map((m) => (m.id === updated.id ? updated : m)),
+      )
     },
   })
 }

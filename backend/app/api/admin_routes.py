@@ -11,6 +11,7 @@ Routes (all prefixed with /api/admin by main.py):
   GET   /rooms, POST /rooms, PATCH/DELETE /rooms/{id}
   GET   /bookings, POST /bookings/manual, PATCH /bookings/{id}, PATCH /bookings/{id}/status
   GET   /guests, GET /guests/{id}, POST /guests/{id}/reveal-pii
+  GET   /messages, PATCH /messages/{id}
 """
 
 from datetime import date as _date
@@ -27,7 +28,7 @@ from app.api.deps import get_db
 from app.api.v1.auth import get_current_staff, require
 from app.core.clock import local_today
 from app.core.permissions import Perm
-from app.models.models import Booking, Room
+from app.models.models import Booking, ContactMessage, Room
 from app.models.user import User
 from app.repositories.admin_repo import AdminRepository
 from app.repositories.guest_repo import GuestRepository, clean
@@ -35,6 +36,7 @@ from app.services import audit_service as audit
 from app.services import room_blocks as rb
 from app.services.booking_service import FRONT_DESK_STATUSES, can_transition
 from app.services.guest_display import booking_response, guest_summary, parse_legacy_manual
+from app.schemas.contact import ContactMessageResponse, ContactMessageUpdate
 from app.schemas.admin import (
     BookingResponse,
     BookingStatusUpdate,
@@ -539,3 +541,43 @@ async def reveal_guest_pii(
                  request=request)
     await session.commit()
     return GuestPII(national_id=guest.national_id, university_id=guest.university_id)
+
+
+# ---------------------------------------------------------------------------
+# Contact-form messages
+# ---------------------------------------------------------------------------
+
+@router.get("/messages", response_model=list[ContactMessageResponse], dependencies=[Depends(require(Perm.MESSAGES_VIEW))])
+async def list_messages(
+    skip: int = 0,
+    limit: int = 100,
+    session: AsyncSession = Depends(get_db),
+) -> list[ContactMessageResponse]:
+    limit = max(1, min(limit, 500))
+    result = await session.execute(
+        select(ContactMessage)
+        .order_by(ContactMessage.created_at.desc(), ContactMessage.id.desc())
+        .offset(max(skip, 0))
+        .limit(limit)
+    )
+    return [ContactMessageResponse.model_validate(m) for m in result.scalars().all()]
+
+
+@router.patch("/messages/{message_id}", response_model=ContactMessageResponse)
+async def update_message(
+    message_id: int,
+    body: ContactMessageUpdate,
+    request: Request,
+    actor: User = Depends(require(Perm.MESSAGES_MANAGE)),
+    session: AsyncSession = Depends(get_db),
+) -> ContactMessageResponse:
+    message = await session.get(ContactMessage, message_id)
+    if message is None:
+        raise errors.message_not_found(message_id)
+    if message.is_read != body.is_read:
+        audit.record(session, actor_id=actor.id, action="message.update", entity="message", entity_id=message_id,
+                     before={"is_read": message.is_read}, after={"is_read": body.is_read}, request=request)
+        message.is_read = body.is_read
+        await session.commit()
+        await session.refresh(message)
+    return ContactMessageResponse.model_validate(message)

@@ -36,8 +36,19 @@ function errorMessage(body: any, status: number): string {
     return `Something went wrong (error ${status}). Please try again.`
 }
 
-function cleanBase(url: string) {
-    return (url || "").trim().replace(/\/+$/, "")
+// A self-hosted copy of the site (the exported guest-site app) sets
+// window.EJUST_API_BASE before the page loads to point every component at its
+// own API; "" means the same origin. On Framer the API URL control is used.
+function resolveApiBase(apiUrl: string): string {
+    const override = typeof window !== "undefined" ? (window as any).EJUST_API_BASE : undefined
+    const raw = typeof override === "string" ? override : apiUrl || ""
+    return raw.trim().replace(/\/+$/, "")
+}
+
+// Link controls arrive as page paths on Framer, but the exported React copy
+// can pass them as page references instead, so fall back to the known path.
+function linkTo(value: unknown, fallback: string): string {
+    return typeof value === "string" && value ? value : fallback
 }
 
 interface GuestAuthFormProps {
@@ -66,8 +77,6 @@ export default function GuestAuthForm(props: GuestAuthFormProps) {
     const {
         mode,
         apiUrl,
-        redirectTo,
-        switchLink,
         accent,
         background,
         textColor,
@@ -77,6 +86,8 @@ export default function GuestAuthForm(props: GuestAuthFormProps) {
         bodyFont,
     } = props
     const isRegister = mode === "register"
+    const redirectTo = linkTo(props.redirectTo, "/my-bookings")
+    const switchLink = linkTo(props.switchLink, isRegister ? "/login" : "/register")
     const isCanvas = RenderTarget.current() === RenderTarget.canvas
 
     const [name, setName] = useState("")
@@ -109,7 +120,7 @@ export default function GuestAuthForm(props: GuestAuthFormProps) {
                 setBusy(true)
                 setError("")
             })
-            const base = cleanBase(apiUrl)
+            const base = resolveApiBase(apiUrl)
             const path = isRegister ? "/api/v1/auth/register" : "/api/v1/auth/login"
             const payload = isRegister
                 ? { name: name.trim(), email: email.trim(), password }

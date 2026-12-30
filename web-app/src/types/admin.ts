@@ -133,3 +133,13 @@ export interface FrontDeskToday {
   /** Confirmed, arrival date passed, never checked in. */
   not_arrived: Booking[]
 }
+
+export interface ContactMessage {
+  id: number
+  name: string
+  email: string
+  phone: string | null
+  message: string
+  is_read: boolean
+  created_at: string
+}

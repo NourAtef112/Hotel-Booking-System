@@ -25,6 +25,8 @@ class Perm(str, Enum):
     HOUSEKEEPING_UPDATE = "housekeeping.update"  # cleaning status and housekeeping tasks
     GUESTS_VIEW = "guests.view"
     GUESTS_VIEW_PII = "guests.view_pii"
+    MESSAGES_VIEW = "messages.view"      # contact-form messages from the guest site
+    MESSAGES_MANAGE = "messages.manage"  # mark them read / unread
     STAFF_MANAGE = "staff.manage"
     AUDIT_VIEW = "audit.view"
 
@@ -36,14 +38,16 @@ ROLE_PERMISSIONS: dict[str, frozenset[Perm]] = {
     "manager": frozenset(Perm),
     "front_desk": frozenset({
         Perm.BOOKINGS_VIEW, Perm.BOOKINGS_CREATE, Perm.BOOKINGS_EDIT, Perm.BOOKINGS_STATUS,
-        Perm.ROOMS_VIEW, Perm.GUESTS_VIEW,
+        Perm.ROOMS_VIEW, Perm.GUESTS_VIEW, Perm.MESSAGES_VIEW, Perm.MESSAGES_MANAGE,
     }),
     # Housekeeping and maintenance plan their work around who is in which room,
     # so both read bookings (the dashboard's room views need them).
     "housekeeping": frozenset({Perm.BOOKINGS_VIEW, Perm.ROOMS_VIEW, Perm.HOUSEKEEPING_UPDATE}),
     "maintenance": frozenset({Perm.BOOKINGS_VIEW, Perm.ROOMS_VIEW, Perm.ROOMS_AVAILABILITY}),
     # Read-only oversight (reports, audits).
-    "viewer": frozenset({Perm.BOOKINGS_VIEW, Perm.ROOMS_VIEW, Perm.GUESTS_VIEW, Perm.AUDIT_VIEW}),
+    "viewer": frozenset({
+        Perm.BOOKINGS_VIEW, Perm.ROOMS_VIEW, Perm.GUESTS_VIEW, Perm.MESSAGES_VIEW, Perm.AUDIT_VIEW,
+    }),
 }
 
 STAFF_ROLES: tuple[str, ...] = tuple(ROLE_PERMISSIONS)

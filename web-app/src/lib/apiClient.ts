@@ -1,7 +1,7 @@
 import axios from 'axios'
 import { endSession, getToken } from './auth'
 import type {
-  Booking, BookingStatus, BookingUpdate, FrontDeskAction, FrontDeskToday, GuestDetail, HKStatus, RoomAvailability, GuestPage, GuestPII, GuestQuery, ManualBookingCreate, Room,
+  Booking, BookingStatus, BookingUpdate, ContactMessage, FrontDeskAction, FrontDeskToday, GuestDetail, HKStatus, RoomAvailability, GuestPage, GuestPII, GuestQuery, ManualBookingCreate, Room,
   RoomCreate, RoomUpdate,
 } from '../types/admin'
 import type { Me, RoleInfo, StaffCreate, StaffCreated, StaffMember, StaffUpdate } from '../types/staff'
@@ -187,4 +187,10 @@ export const adminApi = {
     http.post<StaffMember>(`/api/admin/staff/${id}/${active ? 'activate' : 'deactivate'}`),
   resetStaffPassword: (id: number) =>
     http.post<{ temporary_password: string }>(`/api/admin/staff/${id}/reset-password`),
+
+  getMessages: (skip = 0, limit = 200) =>
+    http.get<ContactMessage[]>('/api/admin/messages', { params: { skip, limit } }),
+
+  setMessageRead: (id: number, isRead: boolean) =>
+    http.patch<ContactMessage>(`/api/admin/messages/${id}`, { is_read: isRead }),
 }

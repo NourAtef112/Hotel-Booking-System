@@ -21,6 +21,7 @@ export const ACTION_LABEL: Record<string, string> = {
   'hk_task.update': 'Updated housekeeping task',
   'housekeeping.daily_run': 'Daily stay-over cleans',
   'guest.reveal_pii': "Viewed guest's ID number",
+  'message.update': 'Updated message',
   'staff.create': 'Added staff account',
   'staff.update': 'Changed staff account',
   'staff.deactivate': 'Deactivated staff account',
@@ -40,6 +41,7 @@ export const ACTION_FILTERS: { value: string; label: string }[] = [
   { value: 'room_block.', label: 'Room blocks' },
   { value: 'hk_task.', label: 'Housekeeping tasks' },
   { value: 'guest.reveal_pii', label: 'ID number views' },
+  { value: 'message.', label: 'Messages' },
   { value: 'staff.', label: 'Staff accounts' },
   { value: 'auth.', label: 'Sign-ins' },
 ]
@@ -75,6 +77,7 @@ const FIELD_LABEL: Record<string, string> = {
   due_date: 'Due',
   date: 'Date',
   rooms: 'Rooms (ids)',
+  is_read: 'Read',
 }
 
 export function actionLabel(action: string): string {
@@ -82,7 +85,7 @@ export function actionLabel(action: string): string {
 }
 
 export function targetLabel(e: Pick<AuditEntry, 'entity' | 'entity_id'>): string {
-  const name = { booking: 'Booking', room: 'Room', guest: 'Guest', user: 'Account', hk_task: 'Task', housekeeping: 'Housekeeping', room_block: 'Room block' }[e.entity] ?? e.entity
+  const name = { booking: 'Booking', room: 'Room', guest: 'Guest', user: 'Account', hk_task: 'Task', housekeeping: 'Housekeeping', room_block: 'Room block', message: 'Message' }[e.entity] ?? e.entity
   return e.entity_id != null ? `${name} #${e.entity_id}` : name
 }
 

@@ -24,6 +24,8 @@ ENDPOINTS = [
     ("get", "/api/admin/guests", Perm.GUESTS_VIEW, None),
     ("get", f"/api/admin/guests/{MISSING}", Perm.GUESTS_VIEW, None),
     ("post", f"/api/admin/guests/{MISSING}/reveal-pii", Perm.GUESTS_VIEW_PII, None),
+    ("get", "/api/admin/messages", Perm.MESSAGES_VIEW, None),
+    ("patch", f"/api/admin/messages/{MISSING}", Perm.MESSAGES_MANAGE, {"is_read": True}),
     ("get", "/api/admin/staff", Perm.STAFF_MANAGE, None),
     ("get", "/api/admin/staff/roles", Perm.STAFF_MANAGE, None),
     ("post", f"/api/admin/staff/{MISSING}/reset-password", Perm.STAFF_MANAGE, None),
