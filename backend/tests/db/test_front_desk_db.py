@@ -96,7 +96,7 @@ async def test_cannot_check_in_while_previous_guest_is_still_in(db_client, db_se
     assert f"#{staying.id}" in resp.json()["detail"]["message"]
 
     # Once the previous guest leaves, the room is dirty: the desk has to confirm.
-    out = await db_client.post(f"/api/admin/bookings/{staying.id}/check-out", headers=auth_headers_for(desk))
+    out = await db_client.post(f"/api/admin/bookings/{staying.id}/check-out", json={"allow_unpaid": True}, headers=auth_headers_for(desk))
     assert out.status_code == 200
     resp = await db_client.post(f"/api/admin/bookings/{arriving.id}/check-in", headers=auth_headers_for(desk))
     assert resp.status_code == 409 and _code(resp) == "ROOM_NOT_READY"
@@ -111,7 +111,7 @@ async def test_cannot_check_in_while_previous_guest_is_still_in(db_client, db_se
 async def test_check_out_on_time_keeps_the_dates(db_client, db_session, desk, guest, room, today):
     b = await make_booking(db_session, user=guest, room=room, check_in=today - timedelta(days=2),
                            check_out=today, status="checked_in")
-    resp = await db_client.post(f"/api/admin/bookings/{b.id}/check-out", headers=auth_headers_for(desk))
+    resp = await db_client.post(f"/api/admin/bookings/{b.id}/check-out", json={"allow_unpaid": True}, headers=auth_headers_for(desk))
     assert resp.status_code == 200
     assert resp.json()["status"] == "checked_out"
     assert (await _reload(db_session, b.id)).check_out == today
@@ -120,7 +120,7 @@ async def test_check_out_on_time_keeps_the_dates(db_client, db_session, desk, gu
 async def test_overdue_check_out_keeps_the_booked_dates(db_client, db_session, desk, guest, room, today):
     b = await make_booking(db_session, user=guest, room=room, check_in=today - timedelta(days=3),
                            check_out=today - timedelta(days=1), status="checked_in")
-    resp = await db_client.post(f"/api/admin/bookings/{b.id}/check-out", headers=auth_headers_for(desk))
+    resp = await db_client.post(f"/api/admin/bookings/{b.id}/check-out", json={"allow_unpaid": True}, headers=auth_headers_for(desk))
     assert resp.status_code == 200
     assert (await _reload(db_session, b.id)).check_out == today - timedelta(days=1)
 
@@ -128,7 +128,7 @@ async def test_overdue_check_out_keeps_the_booked_dates(db_client, db_session, d
 async def test_early_departure_frees_the_remaining_nights(db_client, db_session, desk, guest, room, today):
     b = await make_booking(db_session, user=guest, room=room, check_in=today - timedelta(days=1),
                            check_out=today + timedelta(days=3), status="checked_in")
-    resp = await db_client.post(f"/api/admin/bookings/{b.id}/check-out", headers=auth_headers_for(desk))
+    resp = await db_client.post(f"/api/admin/bookings/{b.id}/check-out", json={"allow_unpaid": True}, headers=auth_headers_for(desk))
     assert resp.status_code == 200
     assert (await _reload(db_session, b.id)).check_out == today
 
@@ -146,7 +146,7 @@ async def test_early_departure_frees_the_remaining_nights(db_client, db_session,
 
 async def test_leaving_on_arrival_day_counts_one_night(db_client, db_session, desk, guest, room, today):
     b = await make_booking(db_session, user=guest, room=room, check_in=today, nights=4, status="checked_in")
-    resp = await db_client.post(f"/api/admin/bookings/{b.id}/check-out", headers=auth_headers_for(desk))
+    resp = await db_client.post(f"/api/admin/bookings/{b.id}/check-out", json={"allow_unpaid": True}, headers=auth_headers_for(desk))
     assert resp.status_code == 200
     assert (await _reload(db_session, b.id)).check_out == today + timedelta(days=1)
 
@@ -154,7 +154,7 @@ async def test_leaving_on_arrival_day_counts_one_night(db_client, db_session, de
 @pytest.mark.parametrize("status", ["confirmed", "pending", "checked_out", "no_show"])
 async def test_only_checked_in_guests_can_check_out(db_client, db_session, desk, guest, room, today, status):
     b = await make_booking(db_session, user=guest, room=room, check_in=today - timedelta(days=1), nights=2, status=status)
-    resp = await db_client.post(f"/api/admin/bookings/{b.id}/check-out", headers=auth_headers_for(desk))
+    resp = await db_client.post(f"/api/admin/bookings/{b.id}/check-out", json={"allow_unpaid": True}, headers=auth_headers_for(desk))
     assert resp.status_code == 422 and _code(resp) == "NOT_CHECKED_IN"
 
 

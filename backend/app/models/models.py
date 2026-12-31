@@ -3,7 +3,7 @@ models.py — SQLAlchemy 2.x ORM models for User, Room, Guest, Booking and Audit
 Single source of truth. All other model files re-export from here.
 """
 
-from sqlalchemy import BigInteger, Boolean, Column, Date, DateTime, Enum, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Column, Date, DateTime, Enum, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, relationship
 from sqlalchemy.sql import func
@@ -196,6 +196,57 @@ class HousekeepingTask(Base):
     room = relationship("Room")
     assignee = relationship("User", foreign_keys=[assigned_to])
     completer = relationship("User", foreign_keys=[completed_by])
+
+
+class FolioCharge(Base):
+    """Something charged on top of the room. Never deleted: a wrong one is voided."""
+    __tablename__ = "folio_charges"
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="ck_folio_charges_amount"),
+        Index("ix_folio_charges_booking", "booking_id"),
+        Index("uq_folio_charges_request", "request_id", unique=True),
+    )
+
+    id = Column(Integer, primary_key=True)
+    booking_id = Column(Integer, ForeignKey("bookings.id", ondelete="RESTRICT"), nullable=False)
+    description = Column(String(200), nullable=False)
+    amount = Column(Numeric(10, 2), nullable=False)
+    request_id = Column(String(36), nullable=True)   # the form that made it, so a repeat counts once
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    voided_at = Column(DateTime(timezone=True), nullable=True)
+    voided_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    void_reason = Column(String(300), nullable=True)
+
+
+class Payment(Base):
+    """Money that moved: a payment, or a refund of one (amounts are always positive).
+
+    created_by is NULL for payments a guest made online.
+    """
+    __tablename__ = "payments"
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="ck_payments_amount"),
+        CheckConstraint("(kind = 'refund') = (refund_of IS NOT NULL)", name="ck_payments_refund_of"),
+        Index("ix_payments_booking", "booking_id"),
+        Index("ix_payments_created_at", "created_at"),
+        Index("uq_payments_request", "request_id", unique=True),
+        Index("uq_payments_paymob_reference", "reference", unique=True,
+              postgresql_where=text("method = 'paymob' AND kind = 'payment'")),
+    )
+
+    id = Column(Integer, primary_key=True)
+    booking_id = Column(Integer, ForeignKey("bookings.id", ondelete="RESTRICT"), nullable=False)
+    kind = Column(Enum("payment", "refund", name="payment_kind"),
+                  server_default="payment", default="payment", nullable=False)
+    method = Column(Enum("cash", "bank_transfer", "paymob", name="payment_method"), nullable=False)
+    amount = Column(Numeric(10, 2), nullable=False)
+    reference = Column(String(100), nullable=True)   # bank or Paymob transaction id
+    note = Column(String(300), nullable=True)
+    refund_of = Column(Integer, ForeignKey("payments.id", ondelete="RESTRICT"), nullable=True)
+    request_id = Column(String(36), nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
 class AuditLog(Base):

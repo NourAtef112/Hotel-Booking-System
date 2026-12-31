@@ -68,7 +68,7 @@ async def test_check_out_makes_the_room_dirty_with_a_departure_clean(db_client, 
     room = await make_room(db_session)
     b = await make_booking(db_session, user=guest, room=room, check_in=today - timedelta(days=2), check_out=today,
                            status="checked_in")
-    resp = await db_client.post(f"/api/admin/bookings/{b.id}/check-out", headers=auth_headers_for(desk))
+    resp = await db_client.post(f"/api/admin/bookings/{b.id}/check-out", json={"allow_unpaid": True}, headers=auth_headers_for(desk))
     assert resp.status_code == 200
     r = await _room(db_session, room.id)
     assert r.hk_status == "dirty" and r.hk_updated_by == desk.id
@@ -81,7 +81,7 @@ async def test_check_out_replaces_todays_stayover_clean(db_client, db_session, d
     b = await make_booking(db_session, user=guest, room=room, check_in=today - timedelta(days=1), nights=3,
                            status="checked_in")
     assert await hk.daily_run(db_session, today) == [room.id]
-    await db_client.post(f"/api/admin/bookings/{b.id}/check-out", headers=auth_headers_for(desk))
+    await db_client.post(f"/api/admin/bookings/{b.id}/check-out", json={"allow_unpaid": True}, headers=auth_headers_for(desk))
     kinds = {(t.kind, t.status) for t in await _tasks(db_session, room.id)}
     assert kinds == {("stayover", "cancelled"), ("departure", "open")}
 

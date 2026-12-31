@@ -37,6 +37,12 @@ ENDPOINTS = [
     ("get", "/api/admin/audit", Perm.AUDIT_VIEW, None),
     ("get", "/api/admin/reports/summary", Perm.REPORTS_VIEW, None),
     ("get", "/api/admin/reports/daily", Perm.REPORTS_VIEW, None),
+    ("get", f"/api/admin/bookings/{MISSING}/folio", Perm.PAYMENTS_VIEW, None),
+    ("post", f"/api/admin/bookings/{MISSING}/charges", Perm.PAYMENTS_TAKE, {"description": "Laundry", "amount": 5}),
+    ("post", f"/api/admin/bookings/{MISSING}/payments", Perm.PAYMENTS_TAKE, {"amount": 5, "method": "cash"}),
+    ("post", f"/api/admin/bookings/{MISSING}/charges/1/void", Perm.PAYMENTS_REFUND, {"reason": "mistake"}),
+    ("post", f"/api/admin/bookings/{MISSING}/payments/1/refund", Perm.PAYMENTS_REFUND,
+     {"amount": 5, "method": "cash", "reason": "mistake"}),
 ]
 
 

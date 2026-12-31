@@ -14,9 +14,10 @@ import {
 import { useFrontDeskAction, useUnavailableRooms, useUpdateBooking } from '../../hooks/useAdminApi'
 import { useDebounced } from '../../hooks/useDebounced'
 import { isoDay } from '../../lib/dates'
-import { adminApi, getErrorCode, getErrorMessage } from '../../lib/apiClient'
+import { adminApi, asksFirst, getErrorMessage } from '../../lib/apiClient'
 import { useNotifications } from '../../contexts/NotificationContext'
 import { useCan } from '../../contexts/AuthContext'
+import FolioPanel from '../../components/FolioPanel'
 import HistoryList from '../../components/HistoryList'
 import {
   BOOKING_STATUS_CONFIG as STATUS_CONFIG,
@@ -28,7 +29,7 @@ import {
   roomTypeText,
   roomTypeLabel,
 } from '../../lib/constants'
-import type { Booking, BookingQuery, BookingSort, BookingStatus, BookingUpdate, ManualBookingCreate, Room } from '../../types/admin'
+import type { Booking, BookingQuery, BookingSort, BookingStatus, BookingUpdate, FrontDeskAction, ManualBookingCreate, Room } from '../../types/admin'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -282,6 +283,7 @@ function BookingDetailModal({
   const canEdit = useCan('bookings.edit')
   const canStatus = useCan('bookings.status')
   const canAudit = useCan('audit.view')
+  const canFolio = useCan('payments.view')
 
   // Escape closes the dialog
   useEffect(() => {
@@ -293,7 +295,8 @@ function BookingDetailModal({
 
   const [form, setForm] = useState<BookingUpdate>({})
   const [saveError, setSaveError] = useState<string | null>(null)
-  const [notReady, setNotReady] = useState<string | null>(null)
+  // The server asked "anyway?": a room that isn't clean, or a guest who still owes money.
+  const [question, setQuestion] = useState<{ action: FrontDeskAction; text: string } | null>(null)
   // `visible` lags one rAF behind `isOpen` so the CSS transition always plays from the hidden state
   const [visible, setVisible] = useState(false)
   // keep last non-null booking alive so content doesn't vanish during the close animation
@@ -321,7 +324,7 @@ function BookingDetailModal({
     if (b) {
       setForm({ guest_name: b.guest_name, guest_email: b.guest_email ?? '', guest_phone: b.guest_phone ?? '', university_id: b.university_id ?? '', national_id: '', start_date: b.start_date, end_date: b.end_date })
       setSaveError(null)
-      setNotReady(null)
+      setQuestion(null)
     }
   }, [b?.id])
 
@@ -358,6 +361,13 @@ function BookingDetailModal({
   const transitions = canStatus ? bookingActions(b.status) : []
   const deskActions = canStatus ? frontDeskActions(b.status) : []
   const st = STATUS_CONFIG[b.status]
+
+  /** Checking out early moves the departure, so the dates in the form follow. */
+  function deskDone(updated: Booking) {
+    setQuestion(null)
+    setForm((f) => ({ ...f, start_date: updated.start_date, end_date: updated.end_date }))
+    onSaved(updated)
+  }
 
   function handleSave() {
     if (!b) return
@@ -588,13 +598,22 @@ function BookingDetailModal({
               )}
             </div>
 
+          </fieldset>
+          <div className="px-6 pb-5 space-y-5">
+            {canFolio && (
+              <div>
+                <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">Folio</p>
+                <FolioPanel key={b.id} bookingId={b.id} />
+              </div>
+            )}
+
             {canAudit && (
               <div>
                 <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">History</p>
                 <HistoryList entity="booking" entityId={b.id} />
               </div>
             )}
-          </fieldset>
+          </div>
           </div>
 
           {/* ── Footer ── */}
@@ -608,11 +627,11 @@ function BookingDetailModal({
                     disabled={frontDesk.isPending || isStatusUpdating}
                     onClick={() => {
                       setSaveError(null)
-                      setNotReady(null)
+                      setQuestion(null)
                       frontDesk.mutate({ id: b.id, action }, {
-                        onSuccess: (updated) => onSaved(updated),
-                        onError: (err) => getErrorCode(err) === 'ROOM_NOT_READY'
-                          ? setNotReady(getErrorMessage(err))
+                        onSuccess: deskDone,
+                        onError: (err) => asksFirst(err)
+                          ? setQuestion({ action, text: getErrorMessage(err) })
                           : setSaveError(getErrorMessage(err)),
                       })
                     }}
@@ -624,20 +643,20 @@ function BookingDetailModal({
               </div>
             )}
 
-            {notReady && (
+            {question && (
               <div className="flex flex-wrap items-center gap-2 px-3 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300" role="alert">
-                <span className="flex-1">{notReady}</span>
+                <span className="flex-1">{question.text}</span>
                 <button
                   disabled={frontDesk.isPending}
                   className="px-3 py-1.5 rounded-lg font-semibold text-sky-300 bg-sky-500/10 border border-sky-500/25 hover:bg-sky-500/20"
-                  onClick={() => frontDesk.mutate({ id: b.id, action: 'check-in', allowNotReady: true }, {
-                    onSuccess: (updated) => { setNotReady(null); onSaved(updated) },
-                    onError: (err) => { setNotReady(null); setSaveError(getErrorMessage(err)) },
+                  onClick={() => frontDesk.mutate({ id: b.id, action: question.action, anyway: true }, {
+                    onSuccess: deskDone,
+                    onError: (err) => { setQuestion(null); setSaveError(getErrorMessage(err)) },
                   })}
                 >
-                  Check in anyway
+                  {question.action === 'check-out' ? 'Check out anyway' : 'Check in anyway'}
                 </button>
-                <button className="px-2 py-1.5 text-white/50" onClick={() => setNotReady(null)}>Not now</button>
+                <button className="px-2 py-1.5 text-white/50" onClick={() => setQuestion(null)}>Not now</button>
               </div>
             )}
 

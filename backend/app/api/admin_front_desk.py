@@ -13,12 +13,14 @@ Rules:
   check-out  checked-in booking. Leaving early shortens the stay (frees the
              remaining nights and drops them from the price); leaving on the arrival day counts one night.
              The room becomes dirty with a departure clean for today.
+             A guest who still owes money needs {"allow_unpaid": true}
+             (the desk confirms "check out anyway").
   no-show    confirmed booking, on or after its arrival date.
 """
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date
 
 from fastapi import APIRouter, Depends, Request, status
 from pydantic import BaseModel
@@ -36,16 +38,21 @@ from app.models.models import Booking, Room, User
 from app.repositories.admin_repo import AdminRepository
 from app.schemas.admin import BookingResponse
 from app.services import audit_service as audit
+from app.services import folio
 from app.services import housekeeping_service as hk
 from app.services import room_blocks as rb
 from app.services.guest_display import booking_response
-from app.services.pricing import price_for_dates
+from app.services.pricing import if_leaving
 
 router = APIRouter(tags=["admin-front-desk"])
 
 
 class CheckInOptions(BaseModel):
     allow_not_ready: bool = False
+
+
+class CheckOutOptions(BaseModel):
+    allow_unpaid: bool = False
 
 
 HK_LABEL = {"dirty": "dirty", "pickup": "waiting for a pickup clean"}
@@ -170,6 +177,7 @@ async def check_in(
 async def check_out(
     booking_id: int,
     request: Request,
+    options: CheckOutOptions | None = None,
     actor: User = Depends(require(Perm.BOOKINGS_STATUS)),
     session: AsyncSession = Depends(get_db),
 ) -> BookingResponse:
@@ -177,12 +185,19 @@ async def check_out(
     if booking.status != "checked_in":
         raise _rule("NOT_CHECKED_IN", f"Only checked-in guests can be checked out (this booking is {booking.status}).")
     today = await local_today(session)
+    # Early departure: the remaining nights go back on sale and aren't charged.
+    leaving, price = if_leaving(booking, today)
+    owed = await folio.balance(session, booking, room=price)
+    if owed > 0 and not (options and options.allow_unpaid):
+        nights = (leaving - booking.check_in).days
+        stay = f"the {nights} night{'s' if nights != 1 else ''} stayed" if leaving < booking.check_out else "this stay"
+        raise errors.api_error(
+            status.HTTP_409_CONFLICT, "BALANCE_DUE",
+            f"{booking_response(booking).guest_name} still owes {owed:,.2f} EGP for {stay}. Check out anyway?",
+        )
+
     before = audit.booking_snapshot(booking)
-    if today < booking.check_out:
-        # Early departure: the remaining nights go back on sale and aren't charged.
-        leaving = max(today, booking.check_in + timedelta(days=1))
-        booking.total_price = price_for_dates(booking, booking.check_in, leaving)
-        booking.check_out = leaving
+    booking.total_price, booking.check_out = price, leaving
     booking.status = "checked_out"
     room = (await session.execute(select(Room).where(Room.id == booking.room_id))).scalar_one()
     await hk.on_check_out(session, room, booking.id, today, actor.id)

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useCan } from '../../contexts/AuthContext'
 import { useAdminRooms, useFrontDeskAction, useFrontDeskToday } from '../../hooks/useAdminApi'
-import { getErrorCode, getErrorMessage } from '../../lib/apiClient'
+import { asksFirst, getErrorMessage } from '../../lib/apiClient'
 import {
   AVAILABILITY_LABEL, BOOKING_STATUS_BADGE, BOOKING_STATUS_LABEL, HK_STATUS_BADGE, HK_STATUS_LABEL, roomTypeText,
   roomTypeLabel,
@@ -101,12 +102,15 @@ function BookingRow({ booking, room, actions, note }: {
           ))}
         </div>
       )}
-      {run.isError && getErrorCode(run.error) === 'ROOM_NOT_READY' ? (
+      {run.isError && asksFirst(run.error) && run.variables ? (
         <div className="basis-full flex flex-wrap items-center gap-2 text-[11px] text-amber-300" role="alert">
           {getErrorMessage(run.error)}
-          <button disabled={busy} className={`${BTN} ${ACTION_STYLE['check-in']}`}
-            onClick={() => run.mutate({ id: booking.id, action: 'check-in', allowNotReady: true })}>
-            Check in anyway
+          {run.variables.action === 'check-out' && (
+            <Link to={`/admin/bookings?open=${booking.id}`} className={`${BTN} ${ACTION_STYLE['check-in']}`}>Take payment</Link>
+          )}
+          <button disabled={busy} className={`${BTN} ${ACTION_STYLE[run.variables.action]}`}
+            onClick={() => run.mutate({ id: booking.id, action: run.variables!.action, anyway: true })}>
+            {run.variables.action === 'check-out' ? 'Check out anyway' : 'Check in anyway'}
           </button>
           <button className={`${BTN} text-white/50 border-transparent`} onClick={() => run.reset()}>Not now</button>
         </div>

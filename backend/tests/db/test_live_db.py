@@ -202,7 +202,7 @@ async def test_check_out_tells_housekeeping(db_client, db_session, team):
     room = await make_room(db_session)
     b = await make_booking(db_session, user=await db_session.get(User, team["student"].id), room=room, check_in=today - timedelta(days=1),
                            check_out=today + timedelta(days=1), status="checked_in")
-    resp = await db_client.post(f"/api/admin/bookings/{b.id}/check-out", headers=team["desk"].h)
+    resp = await db_client.post(f"/api/admin/bookings/{b.id}/check-out", json={"allow_unpaid": True}, headers=team["desk"].h)
     assert resp.status_code == 200, resp.text
     top = (await _feed(db_client, team["maid"].h))["items"][0]
     assert top["title"] == "Guest checked out" and "needs cleaning" in top["body"]

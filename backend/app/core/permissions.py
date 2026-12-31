@@ -30,6 +30,9 @@ class Perm(str, Enum):
     STAFF_MANAGE = "staff.manage"
     AUDIT_VIEW = "audit.view"
     REPORTS_VIEW = "reports.view"        # occupancy and revenue reports
+    PAYMENTS_VIEW = "payments.view"      # a booking's charges, payments and balance
+    PAYMENTS_TAKE = "payments.take"      # record payments and extra charges
+    PAYMENTS_REFUND = "payments.refund"  # refund payments and remove charges
 
 
 GUEST_ROLE = "guest"
@@ -40,6 +43,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[Perm]] = {
     "front_desk": frozenset({
         Perm.BOOKINGS_VIEW, Perm.BOOKINGS_CREATE, Perm.BOOKINGS_EDIT, Perm.BOOKINGS_STATUS,
         Perm.ROOMS_VIEW, Perm.GUESTS_VIEW, Perm.MESSAGES_VIEW, Perm.MESSAGES_MANAGE,
+        Perm.PAYMENTS_VIEW, Perm.PAYMENTS_TAKE,
     }),
     # Housekeeping and maintenance plan their work around who is in which room,
     # so both read bookings (the dashboard's room views need them).
@@ -48,7 +52,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[Perm]] = {
     # Read-only oversight (reports, audits).
     "viewer": frozenset({
         Perm.BOOKINGS_VIEW, Perm.ROOMS_VIEW, Perm.GUESTS_VIEW, Perm.MESSAGES_VIEW, Perm.AUDIT_VIEW,
-        Perm.REPORTS_VIEW,
+        Perm.REPORTS_VIEW, Perm.PAYMENTS_VIEW,
     }),
 }
 

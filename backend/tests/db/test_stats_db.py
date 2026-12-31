@@ -212,7 +212,7 @@ async def test_leaving_early_drops_the_unused_nights(db_client, db_session):
     today = await local_today(db_session)
     booking = await make_booking(db_session, user=desk, room=await make_room(db_session, price_per_night=500),
                                  check_in=today - timedelta(days=2), nights=5, status="checked_in")
-    resp = await db_client.post(f"/api/admin/bookings/{booking.id}/check-out", headers=headers)
+    resp = await db_client.post(f"/api/admin/bookings/{booking.id}/check-out", json={"allow_unpaid": True}, headers=headers)
     assert resp.status_code == 200 and resp.json()["total_price"] == 1000
 
 

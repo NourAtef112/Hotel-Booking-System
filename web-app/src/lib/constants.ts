@@ -12,6 +12,7 @@
  * Every map is a Record over the union type, so adding a status or room type
  * without updating this file is a compile error.
  */
+import type { PaymentMethod } from '../types/folio'
 import type { BookingStatus, FrontDeskAction, HKStatus, RoomAvailability, RoomType } from '../types/admin'
 import type { TaskKind, TaskStatus } from '../types/housekeeping'
 
@@ -183,6 +184,12 @@ export const AVAILABILITY_LABEL: Record<RoomAvailability, string> = {
   in_service: 'In service',
   out_of_order: 'Out of order',
   out_of_service: 'Out of service',
+}
+
+export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
+  cash: 'Cash',
+  bank_transfer: 'Bank transfer',
+  paymob: 'Paymob (card)',
 }
 
 export const TASK_KIND_LABEL: Record<TaskKind, string> = {

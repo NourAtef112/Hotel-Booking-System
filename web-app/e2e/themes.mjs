@@ -122,7 +122,7 @@ async function run() {
       const body = d.querySelector('[data-testid=booking-body]'), foot = body.nextElementSibling
       const b = body.getBoundingClientRect(), f = foot.getBoundingClientRect(), box = d.getBoundingClientRect()
       body.scrollTop = body.scrollHeight
-      const last = body.firstElementChild.getBoundingClientRect()
+      const last = body.lastElementChild.getBoundingClientRect()
       return { ok: b.bottom <= f.top + 1 && f.bottom <= box.bottom + 1 && b.height > 60 && last.bottom <= f.top + 1, body: b.height }
     })
     check(`${theme}: booking dialog scrolls above its buttons at ${height}px`, fits.ok, JSON.stringify(fits))
@@ -134,6 +134,12 @@ async function run() {
   await date.scrollIntoViewIfNeeded()
   await menu('booking-date', date, page.getByRole('dialog', { name: 'Check-in' }))
   check(`${theme}: Escape in the date picker keeps the booking open`, await dialog.count() === 1)
+
+  await dialog.getByRole('button', { name: 'Record payment' }).click()
+  const pay = dialog.getByRole('form', { name: 'Record a payment' })
+  await pay.scrollIntoViewIfNeeded()
+  await readable('folio-payment')
+  await menu('folio-method', pay.getByRole('button', { name: /^Method/ }))
 
   // ── Calendar: a booking's popup, and the new booking dialog ──
   await go('calendar')

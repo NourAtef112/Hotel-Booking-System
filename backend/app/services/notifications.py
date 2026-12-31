@@ -33,6 +33,7 @@ AUDIENCE: dict[str, frozenset[Perm]] = {
     "booking.check_in": frozenset({Perm.BOOKINGS_STATUS}),
     "booking.check_out": frozenset({Perm.BOOKINGS_STATUS, Perm.HOUSEKEEPING_UPDATE}),
     "booking.no_show": frozenset({Perm.BOOKINGS_STATUS}),
+    "payment.create": frozenset({Perm.PAYMENTS_TAKE}),   # online payments only
     "room.create": frozenset({Perm.BOOKINGS_STATUS, Perm.ROOMS_MANAGE}),
     "room.availability": frozenset({Perm.BOOKINGS_STATUS, Perm.HOUSEKEEPING_UPDATE}),
     "room_block.create": frozenset({Perm.BOOKINGS_STATUS, Perm.HOUSEKEEPING_UPDATE}),
@@ -64,6 +65,8 @@ def _wanted(e: AuditLog, user: User) -> bool:
         return bool(e.after) and e.after.get("assigned_to") == user.id
     if e.action == "booking.status":
         return bool(e.after) and e.after.get("status") in STATUS_WORTH_TELLING
+    if e.action == "payment.create":
+        return e.user_id is None
     return True
 
 
@@ -146,6 +149,9 @@ async def _describe(session: AsyncSession, entries: list[AuditLog], seen_id: int
             elif e.action == "booking.check_out":
                 kind, title = "needs_cleaning", "Guest checked out"
                 body = who + " · room needs cleaning" + by
+            elif e.action == "payment.create":
+                kind, title = "booking_completed", "Online payment received"
+                body = f"{after.get('amount', 0):,.0f} EGP · {who}"
             elif e.action == "booking.no_show":
                 kind, title, body = "booking_cancelled", "No-show", who + by
 

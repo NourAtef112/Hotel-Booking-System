@@ -8,7 +8,7 @@ existing stays; moving to another room takes that room's rate.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 CENT = Decimal("0.01")
@@ -16,6 +16,14 @@ CENT = Decimal("0.01")
 
 def stay_price(rate: Decimal | float, check_in: date, check_out: date) -> Decimal:
     return (Decimal(str(rate)) * (check_out - check_in).days).quantize(CENT, ROUND_HALF_UP)
+
+
+def if_leaving(booking, day: date) -> tuple[date, Decimal]:
+    """(departure, price) if the guest checks out on `day`: only nights stayed are charged, at least one."""
+    if day >= booking.check_out:
+        return booking.check_out, Decimal(booking.total_price)
+    leaving = max(day, booking.check_in + timedelta(days=1))
+    return leaving, price_for_dates(booking, booking.check_in, leaving)
 
 
 def price_for_dates(booking, check_in: date, check_out: date) -> Decimal:

@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { endSession, getToken } from './auth'
+import type { Folio, FolioChange } from '../types/folio'
 import type { DailyReport, SummaryReport } from '../types/reports'
 import type {
   Booking, BookingPage, BookingQuery, BookingStatus, BookingUpdate, ContactMessage, OverviewStats, RevenueSeries, RoomActivity, FrontDeskAction, FrontDeskToday, GuestDetail, HKStatus, RoomAvailability, GuestPage, GuestPII, GuestQuery, ManualBookingCreate, Room,
@@ -67,6 +68,11 @@ export function getErrorMessage(err: unknown, fallback = 'Something went wrong. 
   if (typeof data.message === 'string' && data.message) return data.message
   if (res.status && res.status >= 500) return 'The server had a problem. Please try again in a moment.'
   return fallback
+}
+
+/** Not a failure but a question for the desk: go ahead anyway? */
+export function asksFirst(err: unknown): boolean {
+  return ['ROOM_NOT_READY', 'BALANCE_DUE'].includes(getErrorCode(err) ?? '')
 }
 
 /** Machine-readable code from an API error, if any (e.g. 'BOOKING_OVERLAP'). */
@@ -147,9 +153,21 @@ export const adminApi = {
   updateBookingStatus: (id: number, status: BookingStatus) =>
     http.patch<Booking>(`/api/admin/bookings/${id}/status`, { status }),
 
-  /** allowNotReady: the desk confirmed checking in to a room that isn't clean yet. */
-  frontDeskAction: (id: number, action: FrontDeskAction, allowNotReady = false) =>
-    http.post<Booking>(`/api/admin/bookings/${id}/${action}`, allowNotReady ? { allow_not_ready: true } : undefined),
+  /** anyway: the desk confirmed checking in to a room that isn't clean, or out a guest who still owes money. */
+  frontDeskAction: (id: number, action: FrontDeskAction, anyway = false) =>
+    http.post<Booking>(`/api/admin/bookings/${id}/${action}`,
+      anyway ? (action === 'check-out' ? { allow_unpaid: true } : { allow_not_ready: true }) : undefined),
+
+  getFolio: (id: number) => http.get<Folio>(`/api/admin/bookings/${id}/folio`),
+  changeFolio: (id: number, change: FolioChange) => {
+    const base = `/api/admin/bookings/${id}`
+    switch (change.do) {
+      case 'charge': { const { do: _, ...body } = change; return http.post<Folio>(`${base}/charges`, body) }
+      case 'payment': { const { do: _, ...body } = change; return http.post<Folio>(`${base}/payments`, body) }
+      case 'void': return http.post<Folio>(`${base}/charges/${change.chargeId}/void`, { reason: change.reason })
+      case 'refund': { const { do: _, paymentId, ...body } = change; return http.post<Folio>(`${base}/payments/${paymentId}/refund`, body) }
+    }
+  },
 
   getRoomBlocks: (dateFrom: string, dateTo: string) =>
     http.get<RoomBlock[]>('/api/admin/room-blocks', { params: { date_from: dateFrom, date_to: dateTo } }),

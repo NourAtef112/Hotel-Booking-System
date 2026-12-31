@@ -21,6 +21,7 @@ BLOCK_OVERLAP = "room_blocks_no_overlap"   # d1e2f3a4b5c6 exclusion constraint
 BLOCK_DATES_VALID = "ck_room_blocks_dates"
 DATES_VALID = "bookings_dates_valid"       # d5e6f7a8b9c0 CHECK (check_out > check_in)
 ROOM_FK = "bookings_room_id_fkey"          # a1b2c3d4e5f6 bookings.room_id → rooms.id
+PAYMOB_REFERENCE = "uq_payments_paymob_reference"  # b5c6d7e8f9a0
 ROOM_NUMBER_UNIQUE = "ix_rooms_room_number"  # a1b2c3d4e5f6 unique index
 
 
@@ -112,6 +113,8 @@ def from_integrity_error(exc: IntegrityError, *, room_id: int | None = None, roo
         return room_not_found(room_id) if room_id is not None else api_error(
             status.HTTP_404_NOT_FOUND, "ROOM_NOT_FOUND", "That room was not found."
         )
+    if name == PAYMOB_REFERENCE:
+        return api_error(status.HTTP_409_CONFLICT, "REFERENCE_USED", "That Paymob transaction is already recorded.")
     if name == ROOM_NUMBER_UNIQUE:
         return room_number_taken(room_number)
     return api_error(

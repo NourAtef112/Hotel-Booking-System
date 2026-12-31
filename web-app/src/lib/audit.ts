@@ -1,5 +1,5 @@
 import type { AuditEntry } from '../types/audit'
-import { AVAILABILITY_LABEL, BOOKING_STATUS_LABEL, HK_STATUS_LABEL, TASK_KIND_LABEL, TASK_STATUS_LABEL } from './constants'
+import { AVAILABILITY_LABEL, BOOKING_STATUS_LABEL, HK_STATUS_LABEL, PAYMENT_METHOD_LABEL, TASK_KIND_LABEL, TASK_STATUS_LABEL } from './constants'
 import { ROLE_LABEL } from './permissions'
 
 export const ACTION_LABEL: Record<string, string> = {
@@ -9,6 +9,10 @@ export const ACTION_LABEL: Record<string, string> = {
   'booking.check_in': 'Checked guest in',
   'booking.check_out': 'Checked guest out',
   'booking.no_show': 'Marked no-show',
+  'payment.create': 'Recorded payment',
+  'payment.refund': 'Recorded refund',
+  'folio.charge': 'Added charge',
+  'folio.void_charge': 'Removed charge',
   'room.create': 'Added room',
   'room.update': 'Edited room',
   'room.delete': 'Removed room',
@@ -37,6 +41,9 @@ export const ACTION_FILTERS: { value: string; label: string }[] = [
   { value: 'booking.check_in', label: 'Check-ins' },
   { value: 'booking.check_out', label: 'Check-outs' },
   { value: 'booking.no_show', label: 'No-shows' },
+  { value: 'payment.', label: 'Payments and refunds' },
+  { value: 'payment.refund', label: 'Refunds' },
+  { value: 'folio.', label: 'Extra charges' },
   { value: 'room.', label: 'Rooms' },
   { value: 'room_block.', label: 'Room blocks' },
   { value: 'hk_task.', label: 'Housekeeping tasks' },
@@ -73,6 +80,11 @@ const FIELD_LABEL: Record<string, string> = {
   start_date: 'From',
   end_date: 'Back on',
   reason: 'Reason',
+  description: 'For',
+  amount: 'Amount (EGP)',
+  method: 'Method',
+  reference: 'Reference',
+  refund_of: 'Refund of payment #',
   assigned_to: 'Assigned to (staff #)',
   notes: 'Notes',
   due_date: 'Due',
@@ -98,6 +110,7 @@ function show(v: unknown, key?: string): string {
       status: { ...TASK_STATUS_LABEL, ...BOOKING_STATUS_LABEL },
       hk_status: HK_STATUS_LABEL,
       availability: AVAILABILITY_LABEL,
+      method: PAYMENT_METHOD_LABEL,
       kind: { ...TASK_KIND_LABEL, ...AVAILABILITY_LABEL },
     }
     const label = key ? labels[key]?.[v] : undefined

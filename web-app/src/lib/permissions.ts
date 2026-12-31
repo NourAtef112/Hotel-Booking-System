@@ -15,10 +15,10 @@ export const ROLE_LABEL: Record<StaffRole | 'guest', string> = {
 export const ROLE_DESCRIPTION: Record<StaffRole, string> = {
   admin: 'Everything, including admin accounts.',
   manager: 'Everything except admin accounts.',
-  front_desk: 'Bookings (create, edit, status), rooms, guests and contact messages. No ID numbers.',
+  front_desk: 'Bookings (create, edit, status), payments and charges, rooms, guests and contact messages. No refunds or ID numbers.',
   housekeeping: 'Room cleaning status and housekeeping tasks; read-only bookings. Lands on Housekeeping.',
   maintenance: 'Takes rooms out of order and back; read-only bookings. Lands on Housekeeping.',
-  viewer: 'Read-only bookings, rooms, guests, messages, reports and the audit log.',
+  viewer: 'Read-only bookings, payments, rooms, guests, messages, reports and the audit log.',
 }
 
 export function hasPerm(me: Pick<Me, 'permissions'> | null | undefined, perm: Perm): boolean {

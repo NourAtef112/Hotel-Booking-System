@@ -1,9 +1,10 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useNotifications } from '../contexts/NotificationContext'
-import { adminApi, getErrorCode, getErrorMessage } from '../lib/apiClient'
+import { adminApi, asksFirst, getErrorMessage } from '../lib/apiClient'
 import type {
   Booking, BookingPage, BookingQuery, BookingStatus, BookingUpdate, ContactMessage, FrontDeskAction, GuestQuery, HKStatus, RoomAvailability, ManualBookingCreate, Room, RoomCreate, RoomUpdate,
 } from '../types/admin'
+import type { FolioChange } from '../types/folio'
 import type { HKTaskCreate, HKTaskUpdate, RoomBlockCreate, RoomBlockUpdate } from '../types/housekeeping'
 import type { SearchResults } from '../types/search'
 
@@ -81,6 +82,29 @@ export function useDailyReport(date: string | null) {
     queryKey: [...BOOKINGS_KEY, 'reports', 'daily', date],
     queryFn: () => adminApi.getDailyReport(date).then((r) => r.data),
     placeholderData: keepPreviousData,
+  })
+}
+
+/** A booking's charges, payments and balance. */
+export function useFolio(bookingId: number) {
+  return useQuery({
+    queryKey: [...BOOKINGS_KEY, 'folio', bookingId],
+    queryFn: () => adminApi.getFolio(bookingId).then((r) => r.data),
+  })
+}
+
+/** The caller shows errors next to its form. */
+export function useFolioChange(bookingId: number) {
+  const qc = useQueryClient()
+  const key = [...BOOKINGS_KEY, 'folio', bookingId]
+  return useMutation({
+    mutationFn: (change: FolioChange) => adminApi.changeFolio(bookingId, change).then((r) => r.data),
+    onSuccess: (folio) => {
+      qc.setQueryData(key, folio)
+      qc.invalidateQueries({ queryKey: ['admin', 'audit'] })
+    },
+    // E.g. someone else just took the payment: show what is true now.
+    onError: () => qc.invalidateQueries({ queryKey: key }),
   })
 }
 
@@ -249,14 +273,14 @@ export function useFrontDeskAction() {
   const { notifyStatusChange, showError } = useNotifications()
 
   return useMutation({
-    mutationFn: ({ id, action, allowNotReady = false }: { id: number; action: FrontDeskAction; allowNotReady?: boolean }) =>
-      adminApi.frontDeskAction(id, action, allowNotReady).then((r) => r.data),
+    mutationFn: ({ id, action, anyway = false }: { id: number; action: FrontDeskAction; anyway?: boolean }) =>
+      adminApi.frontDeskAction(id, action, anyway).then((r) => r.data),
 
     onSuccess: (booking) => notifyStatusChange(booking),
 
     onError: (err, { id }) => {
-      // A room that isn't clean is a question for the desk, not a failure: the caller asks.
-      if (getErrorCode(err) !== 'ROOM_NOT_READY') showError(`Booking #${id} not updated`, getErrorMessage(err))
+      // The caller asks those itself.
+      if (!asksFirst(err)) showError(`Booking #${id} not updated`, getErrorMessage(err))
     },
 
     onSettled: () => {
