@@ -10,6 +10,8 @@ export type Perm =
   | 'housekeeping.update'
   | 'guests.view'
   | 'guests.view_pii'
+  | 'guests.edit'
+  | 'guests.manage'
   | 'messages.view'
   | 'messages.manage'
   | 'staff.manage'

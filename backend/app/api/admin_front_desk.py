@@ -39,6 +39,7 @@ from app.repositories.admin_repo import AdminRepository
 from app.schemas.admin import BookingResponse
 from app.services import audit_service as audit
 from app.services import folio
+from app.services import guest_profiles as profiles
 from app.services import housekeeping_service as hk
 from app.services import room_blocks as rb
 from app.services.guest_display import booking_response
@@ -137,6 +138,8 @@ async def check_in(
         raise _rule("TOO_EARLY", f"Check-in opens on the arrival date, {booking.check_in.isoformat()}.")
     if today >= booking.check_out:
         raise _rule("STAY_OVER", "This stay has already ended. Mark it as a no-show or edit the dates.")
+
+    profiles.refuse_if_flagged(booking.guest)
 
     occupant = (await session.execute(
         select(Booking.id).where(

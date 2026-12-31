@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import CustomSelect from '../../components/CustomSelect'
 import DatePicker from '../../components/DatePicker'
 import ExportButton from '../../components/ExportButton'
@@ -18,6 +18,7 @@ import { adminApi, asksFirst, getErrorMessage } from '../../lib/apiClient'
 import { useNotifications } from '../../contexts/NotificationContext'
 import { useCan } from '../../contexts/AuthContext'
 import FolioPanel from '../../components/FolioPanel'
+import GuestFlags from '../../components/GuestFlags'
 import HistoryList from '../../components/HistoryList'
 import {
   BOOKING_STATUS_CONFIG as STATUS_CONFIG,
@@ -25,6 +26,7 @@ import {
   bookingActions,
   canTransition,
   frontDeskActions,
+  guestLink,
   roomTypeColor,
   roomTypeText,
   roomTypeLabel,
@@ -284,6 +286,7 @@ function BookingDetailModal({
   const canStatus = useCan('bookings.status')
   const canAudit = useCan('audit.view')
   const canFolio = useCan('payments.view')
+  const canGuests = useCan('guests.view')
 
   // Escape closes the dialog
   useEffect(() => {
@@ -434,7 +437,13 @@ function BookingDetailModal({
                     {st.label}
                   </span>
                 </div>
-                <p className="text-xs text-white/35 mt-0.5">{b.guest_name}</p>
+                <p className="flex flex-wrap items-center gap-1.5 text-xs text-white/35 mt-0.5">
+                  {canGuests && b.guest_id ? (
+                    <Link to={guestLink(b.guest_id, b.guest_email, b.guest_phone, b.guest_name)} title="Open the guest's profile"
+                      className="underline underline-offset-2 decoration-white/20 hover:text-white">{b.guest_name}</Link>
+                  ) : b.guest_name}
+                  <GuestFlags flags={b.guest_flags} />
+                </p>
               </div>
             </div>
             <button
@@ -455,6 +464,11 @@ function BookingDetailModal({
           {/* ── Scrollable body ── */}
           {/* The div scrolls, not the fieldset: a fieldset doesn't shrink, so it ran under the footer. */}
           <div className="flex-1 min-h-0 overflow-y-auto scroll-area-viewport" data-testid="booking-body">
+          {b.guest_flags?.includes('do_not_rent') && (
+            <p className="mx-6 mt-5 px-3.5 py-2.5 rounded-xl text-xs text-red-300 bg-red-500/10 border border-red-500/25" role="note">
+              This guest is marked “do not rent”. A manager must remove that before this booking can be confirmed or checked in.
+            </p>
+          )}
           <fieldset disabled={!canEdit} className="px-6 py-5 space-y-5 min-w-0">
 
             {/* Guest details */}
@@ -1126,7 +1140,7 @@ export default function Bookings() {
                             {booking.guest_name.split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase()}
                           </div>
                           <div>
-                            <p className="text-sm font-medium text-white leading-tight">{booking.guest_name}</p>
+                            <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-white leading-tight">{booking.guest_name}<GuestFlags flags={booking.guest_flags} /></p>
                             {booking.guest_email && (
                               <p className="text-[11px] text-white/30 leading-tight">{booking.guest_email}</p>
                             )}

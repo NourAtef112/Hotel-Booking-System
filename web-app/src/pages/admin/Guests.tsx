@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useDebounced } from '../../hooks/useDebounced'
 import { useSearchParams } from 'react-router-dom'
-import { useCan } from '../../contexts/AuthContext'
-import { useAdminRooms, useGuestDetail, useGuestsPage } from '../../hooks/useAdminApi'
-import { adminApi, getErrorMessage } from '../../lib/apiClient'
-import { BOOKING_STATUS_CONFIG as STATUS_CONFIG, roomTypeLabel } from '../../lib/constants'
-import type { GuestPII, GuestSort, GuestSummary, Room } from '../../types/admin'
+import CustomSelect from '../../components/CustomSelect'
+import GuestFlags from '../../components/GuestFlags'
+import GuestProfile from '../../components/GuestProfile'
+import { useAdminRooms, useGuestsPage } from '../../hooks/useAdminApi'
+import { getErrorMessage } from '../../lib/apiClient'
+import { GUEST_FLAGS, GUEST_FLAG_LABEL } from '../../lib/constants'
+import type { GuestDetail, GuestShow, GuestSort, GuestSummary, Room } from '../../types/admin'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -19,148 +21,7 @@ function fmtEGP(n: number) {
   return `${Math.round(n).toLocaleString('en-EG')} EGP`
 }
 
-function nights(start: string, end: string) {
-  return Math.max(0, Math.round(
-    (new Date(end + 'T00:00').getTime() - new Date(start + 'T00:00').getTime()) / 86_400_000,
-  ))
-}
-
 const PAGE_SIZE = 25
-
-// ─── Identity block (masked IDs + reveal) ─────────────────────────────────────
-
-function GuestIdentity({ guest }: { guest: GuestSummary }) {
-  const [pii, setPii] = useState<GuestPII | null>(null)
-  const [revealing, setRevealing] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const canReveal = useCan('guests.view_pii')
-
-  async function reveal() {
-    setRevealing(true)
-    setError(null)
-    try {
-      setPii((await adminApi.revealGuestPII(guest.id)).data)
-    } catch (err) {
-      setError(getErrorMessage(err, 'Could not reveal the ID.'))
-    } finally {
-      setRevealing(false)
-    }
-  }
-
-  const nationalId = pii ? (pii.national_id || '—') : (guest.national_id_masked || '—')
-
-  return (
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-      <div className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.05]">
-        <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-1">University ID</p>
-        <p className="text-xs text-white/70 font-mono">{guest.university_id || '—'}</p>
-      </div>
-      <div className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.05]">
-        <div className="flex items-center justify-between gap-2 mb-1">
-          <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium">National ID</p>
-          {canReveal && guest.national_id_masked && (
-            pii ? (
-              <button type="button" onClick={() => setPii(null)}
-                className="text-[10px] text-white/40 hover:text-white/70 transition-colors">
-                Hide
-              </button>
-            ) : (
-              <button type="button" onClick={reveal} disabled={revealing}
-                className="text-[10px] text-primary/80 hover:text-primary disabled:opacity-50 transition-colors">
-                {revealing ? 'Revealing…' : 'Reveal'}
-              </button>
-            )
-          )}
-        </div>
-        <p className="text-xs text-white/70 font-mono" data-testid="national-id">{nationalId}</p>
-        {pii && <p className="text-[10px] text-amber-400/70 mt-1">Viewing is recorded.</p>}
-        {error && <p className="text-[10px] text-red-400 mt-1" role="alert">{error}</p>}
-      </div>
-      <div className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.05]">
-        <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-1">Nationality</p>
-        <p className="text-xs text-white/70">{guest.nationality || '—'}</p>
-      </div>
-    </div>
-  )
-}
-
-// ─── Expanded profile ─────────────────────────────────────────────────────────
-
-function GuestProfile({ guest, roomMap }: { guest: GuestSummary; roomMap: Map<number, Room> }) {
-  const { data, isLoading, isError, error } = useGuestDetail(guest.id)
-
-  return (
-    <div className="border-t border-white/[0.06] px-5 py-4 space-y-4">
-      <GuestIdentity guest={guest} />
-
-      {data?.notes && (
-        <div>
-          <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-1.5">Notes</p>
-          <p className="text-xs text-white/60 whitespace-pre-wrap">{data.notes}</p>
-        </div>
-      )}
-
-      <div>
-        <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-3">Booking History</p>
-        {isLoading ? (
-          <div className="space-y-2">
-            {Array.from({ length: 2 }).map((_, i) => (
-              <div key={i} className="h-14 rounded-xl bg-white/[0.03] animate-pulse" />
-            ))}
-          </div>
-        ) : isError ? (
-          <p className="text-xs text-red-400" role="alert">{getErrorMessage(error, 'Could not load this guest.')}</p>
-        ) : !data || data.bookings.length === 0 ? (
-          <p className="text-xs text-white/25">No bookings yet.</p>
-        ) : (
-          <div className="space-y-2">
-            {data.bookings.map((b) => {
-              const room = roomMap.get(b.room_id)
-              const n = nights(b.start_date, b.end_date)
-              const cost = b.total_price ?? null
-              const st = STATUS_CONFIG[b.status]
-
-              return (
-                <div key={b.id}
-                  className="flex items-center gap-4 p-3 rounded-xl bg-white/[0.03] border border-white/[0.05]">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-mono text-white/25">#{b.id}</span>
-                      {room ? (
-                        <span className="text-xs text-white/70 font-medium">Room {room.room_number}
-                          <span className="text-white/30 ml-1">· {roomTypeLabel(room.type)}</span>
-                        </span>
-                      ) : (
-                        <span className="text-xs text-white/40">Room #{b.room_id}</span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 mt-1 text-[11px] text-white/35">
-                      <span className="font-mono">{b.start_date}</span>
-                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-white/20">
-                        <path d="M5 12h14M12 5l7 7-7 7"/>
-                      </svg>
-                      <span className="font-mono">{b.end_date}</span>
-                      <span className="text-white/20">· {n} night{n !== 1 ? 's' : ''}</span>
-                    </div>
-                  </div>
-
-                  <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${st.className} shrink-0`}>
-                    <span className="w-1 h-1 rounded-full bg-current" />
-                    {st.label}
-                  </span>
-
-                  {cost !== null && (
-                    <span className="text-xs font-semibold text-white/60 shrink-0">{fmtEGP(cost)}</span>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
 
 // ─── Guest Card ───────────────────────────────────────────────────────────────
 
@@ -169,11 +30,13 @@ function GuestCard({
   expanded,
   onToggle,
   roomMap,
+  onSaved,
 }: {
   guest: GuestSummary
   expanded: boolean
   onToggle: () => void
   roomMap: Map<number, Room>
+  onSaved: (g: GuestDetail) => void
 }) {
   // Hue from name for avatar color
   const hue = guest.full_name.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0) % 360
@@ -200,7 +63,7 @@ function GuestCard({
 
         {/* Name + contact */}
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-white truncate">{guest.full_name}</p>
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-white"><span className="truncate">{guest.full_name}</span><GuestFlags flags={guest.flags} /></p>
           <div className="flex items-center gap-3 mt-0.5">
             {guest.email && (
               <span className="text-[11px] text-white/35 truncate">{guest.email}</span>
@@ -256,7 +119,7 @@ function GuestCard({
         </div>
       </button>
 
-      {expanded && <GuestProfile guest={guest} roomMap={roomMap} />}
+      {expanded && <GuestProfile guest={guest} roomMap={roomMap} onSaved={onSaved} />}
     </div>
   )
 }
@@ -271,12 +134,19 @@ const SORT_BUTTONS: { key: GuestSort; label: string }[] = [
   { key: 'name',       label: 'Name' },
 ]
 
+const SHOW_OPTIONS: { value: '' | GuestShow; label: string }[] = [
+  { value: '', label: 'All guests' },
+  ...GUEST_FLAGS.map((f) => ({ value: f, label: GUEST_FLAG_LABEL[f] })),
+  { value: 'duplicates', label: 'Possible duplicates' },
+]
+
 export default function Guests() {
   const { data: rooms = [] } = useAdminRooms()
 
   // /admin/guests?q=mona@example.org&open=7 (from search): filter to the guest and open their row.
   const [params, setParams] = useSearchParams()
   const [search, setSearch] = useState(() => params.get('q') ?? '')
+  const [show, setShow] = useState<'' | GuestShow>('')
   const [sortKey, setSortKey] = useState<GuestSort>('last_visit')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
   const [page, setPage] = useState(1)
@@ -284,16 +154,16 @@ export default function Guests() {
   useEffect(() => {
     const q = params.get('q'), open = Number(params.get('open'))
     if (q === null && !open) return
-    if (q !== null) setSearch(q)
+    if (q !== null) { setSearch(q); setShow('') }
     if (open) setExpandedId(open)
     setParams((p) => { p.delete('q'); p.delete('open'); return p }, { replace: true })
   }, [params, setParams])
 
   const q = useDebounced(search.trim(), 300)
-  useEffect(() => { setPage(1) }, [q, sortKey, sortDir])
+  useEffect(() => { setPage(1) }, [q, show, sortKey, sortDir])
 
   const { data, isLoading, isError, error, isPlaceholderData } = useGuestsPage({
-    q: q || undefined, sort: sortKey, order: sortDir, page, page_size: PAGE_SIZE,
+    q: q || undefined, show: show || undefined, sort: sortKey, order: sortDir, page, page_size: PAGE_SIZE,
   })
 
   const roomMap = useMemo(() => new Map(rooms.map(r => [r.id, r])), [rooms])
@@ -301,6 +171,13 @@ export default function Guests() {
   function toggleSort(key: GuestSort) {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
     else { setSortKey(key); setSortDir(key === 'name' ? 'asc' : 'desc') }
+  }
+
+  /** Keep the guest on screen when what they were searched by has just changed. */
+  function followSaved(g: GuestDetail) {
+    const needle = search.trim().toLowerCase()
+    const seen = [g.full_name, g.email, g.phone, g.university_id].some((v) => v?.toLowerCase().includes(needle))
+    if (needle && !seen) setSearch(g.email || g.phone || g.full_name)
   }
 
   const items = data?.items ?? []
@@ -357,6 +234,8 @@ export default function Guests() {
           />
         </div>
 
+        <CustomSelect className="w-52" ariaLabel="Show" value={show} options={SHOW_OPTIONS} onChange={(v) => setShow(v as '' | GuestShow)} />
+
         {/* Sort buttons */}
         <div className="flex items-center gap-1 glass px-2 py-1.5 rounded-xl">
           <span className="text-[10px] text-white/25 px-1 mr-1 uppercase tracking-wider">Sort</span>
@@ -407,11 +286,11 @@ export default function Guests() {
             <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/>
           </svg>
           <p className="text-sm text-white/25">
-            {q ? 'No guests match your search' : 'No guest data yet — bookings will appear here'}
+            {q || show ? 'No guests match your search or filter' : 'No guest data yet — bookings will appear here'}
           </p>
-          {search && (
-            <button onClick={() => setSearch('')} className="text-xs text-primary/70 hover:text-primary transition-colors">
-              Clear search
+          {(search || show) && (
+            <button onClick={() => { setSearch(''); setShow('') }} className="text-xs text-primary/70 hover:text-primary transition-colors">
+              Show all guests
             </button>
           )}
         </div>
@@ -424,6 +303,7 @@ export default function Guests() {
               expanded={expandedId === guest.id}
               onToggle={() => setExpandedId(expandedId === guest.id ? null : guest.id)}
               roomMap={roomMap}
+              onSaved={followSaved}
             />
           ))}
           <div className="flex items-center justify-center gap-3 pt-2">

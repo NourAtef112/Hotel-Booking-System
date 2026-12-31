@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDebounced } from '../hooks/useDebounced'
 import { useNavigate } from 'react-router-dom'
 import { useSearch } from '../hooks/useAdminApi'
-import { AVAILABILITY_LABEL, BOOKING_STATUS_LABEL, HK_STATUS_LABEL, roomTypeLabel } from '../lib/constants'
+import { AVAILABILITY_LABEL, BOOKING_STATUS_LABEL, guestLink, HK_STATUS_LABEL, roomTypeLabel } from '../lib/constants'
 import { ROLE_LABEL } from '../lib/permissions'
 
 /**
@@ -55,7 +55,7 @@ export default function CommandPalette({ open, onClose, pages }: { open: boolean
     for (const g of data.guests) {
       out.push({
         key: `guest:${g.id}`, group: 'Guests', label: g.full_name, sub: [g.email, g.phone].filter(Boolean).join(' · ') || undefined,
-        to: `/admin/guests?q=${encodeURIComponent(g.email || g.full_name)}&open=${g.id}`,
+        to: guestLink(g.id, g.email, g.phone, g.full_name),
       })
     }
     for (const r of data.rooms) {

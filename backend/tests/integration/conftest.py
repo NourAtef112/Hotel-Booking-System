@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import pytest
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from datetime import date, datetime
 from fastapi.testclient import TestClient
 
@@ -34,6 +35,8 @@ class FakeAsyncSession:
     async def refresh(self, obj): pass
     def add(self, obj): pass
     async def flush(self): pass
+    async def execute(self, *_, **__):  # no rows; what queries find is tested in tests/db
+        return SimpleNamespace(scalar_one_or_none=lambda: None)
 
 
 async def fake_get_db():

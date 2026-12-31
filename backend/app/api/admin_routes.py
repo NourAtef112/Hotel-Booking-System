@@ -28,11 +28,12 @@ from app.api.deps import get_db
 from app.api.v1.auth import get_current_staff, require
 from app.core.clock import local_today
 from app.core.permissions import Perm
-from app.models.models import Booking, ContactMessage, Room
+from app.models.models import Booking, ContactMessage, Guest, Room
 from app.models.user import User
 from app.repositories.admin_repo import AdminRepository
 from app.repositories.guest_repo import GuestRepository, clean
 from app.services import audit_service as audit
+from app.services import guest_profiles as profiles
 from app.services import room_blocks as rb
 from app.services.booking_service import FRONT_DESK_STATUSES, can_transition
 from app.services.pricing import price_for_dates, stay_price
@@ -47,6 +48,7 @@ from app.schemas.admin import (
     BookingStatusUpdate,
     BookingUpdate,
     GuestDetail,
+    GuestFlag,
     GuestPage,
     GuestPII,
     GuestSort,
@@ -352,6 +354,8 @@ async def create_manual_booking(
         await rb.ensure_not_blocked(session, room.id, check_in, check_out)
     except rb.RoomBlockedError as exc:
         raise errors.room_blocked(exc.block, room.room_number)
+    await profiles.ensure_person_allowed(
+        session, email=booking.guest_email, phone=booking.guest_phone, national_id=booking.national_id)
 
     try:
         guest = await GuestRepository(session).find_or_create(
@@ -488,6 +492,9 @@ async def update_booking_status(
             f"A {current.status} booking cannot be changed to {payload.status}.",
         )
 
+    if payload.status == "confirmed" and current.status != "confirmed":
+        profiles.refuse_if_flagged(getattr(current, "guest", None))
+
     before = audit.booking_snapshot(current)
     try:
         updated = await repo.update_booking_status(booking_id, payload.status)
@@ -509,6 +516,8 @@ async def update_booking_status(
 @router.get("/guests", response_model=GuestPage, dependencies=[Depends(require(Perm.GUESTS_VIEW))])
 async def list_guests(
     q: str | None = Query(default=None, max_length=100, description="Name, e-mail, phone, university ID, or exact national ID"),
+    show: GuestFlag | Literal["duplicates"] | None = Query(
+        default=None, description="Only guests with this flag, or sharing an e-mail, phone or ID with another profile"),
     sort: GuestSort = "last_visit",
     order: Literal["asc", "desc"] = "desc",
     page: int = Query(default=1, ge=1),
@@ -516,7 +525,8 @@ async def list_guests(
     session: AsyncSession = Depends(get_db),
 ) -> GuestPage:
     repo = GuestRepository(session)
-    rows, total = await repo.search(q=q, sort=sort, descending=order == "desc", page=page, page_size=page_size)
+    only = None if show is None else profiles.shares_details() if show == "duplicates" else Guest.flags.contains([show])
+    rows, total = await repo.search(q=q, sort=sort, descending=order == "desc", page=page, page_size=page_size, only=only)
     totals = await repo.totals()
     return GuestPage(
         items=[guest_summary(r) for r in rows],

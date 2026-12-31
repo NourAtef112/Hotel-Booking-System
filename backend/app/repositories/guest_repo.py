@@ -59,6 +59,8 @@ class GuestStats:
     last_visit: Optional[date]
     confirmed: int
     pending: int
+    cancelled: int
+    no_shows: int
 
 
 class GuestRepository:
@@ -151,6 +153,8 @@ class GuestRepository:
             "last_visit": func.max(Booking.check_in).filter(Booking.status.notin_(("cancelled", "rejected", "no_show"))),
             "confirmed": func.count(Booking.id).filter(Booking.status == "confirmed"),
             "pending": func.count(Booking.id).filter(Booking.status == "pending"),
+            "cancelled": func.count(Booking.id).filter(Booking.status == "cancelled"),
+            "no_shows": func.count(Booking.id).filter(Booking.status == "no_show"),
         }
 
     def _search_filter(self, q: str | None):
@@ -179,6 +183,7 @@ class GuestRepository:
         descending: bool = True,
         page: int = 1,
         page_size: int = 25,
+        only=None,
     ) -> tuple[list[GuestStats], int]:
         cols = self._stats_columns()
         stmt = (
@@ -187,8 +192,9 @@ class GuestRepository:
             .group_by(Guest.id)
         )
         count_stmt = select(func.count(Guest.id))
-        cond = self._search_filter(q)
-        if cond is not None:
+        for cond in (self._search_filter(q), only):
+            if cond is None:
+                continue
             stmt = stmt.where(cond)
             count_stmt = count_stmt.where(cond)
 
@@ -208,6 +214,7 @@ class GuestRepository:
             GuestStats(
                 guest=r[0], stays=r.stays, nights=int(r.nights or 0), spent=Decimal(r.spent or 0),
                 last_visit=r.last_visit, confirmed=r.confirmed, pending=r.pending,
+                cancelled=r.cancelled, no_shows=r.no_shows,
             )
             for r in rows
         ]
@@ -227,6 +234,7 @@ class GuestRepository:
         return GuestStats(
             guest=r[0], stays=r.stays, nights=int(r.nights or 0), spent=Decimal(r.spent or 0),
             last_visit=r.last_visit, confirmed=r.confirmed, pending=r.pending,
+            cancelled=r.cancelled, no_shows=r.no_shows,
         )
 
     async def totals(self) -> dict:

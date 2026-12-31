@@ -57,6 +57,11 @@ async def seed(url: str) -> None:
                               room_id=room.id, guest_id=guest.id, check_in=day,
                               check_out=out, status=status, total_price=room.price_per_night * nights))
                 day = out + timedelta(days=rng.randint(0, 6))
+        # One person entered twice (the ID numbers disagree), for the guests check.
+        s.add_all([
+            Guest(full_name="Mona Adel", email="mona@example.org", phone="+20 1001234567", national_id="29001011234567", flags=["faculty"]),
+            Guest(full_name="Mona A. Adel", email="mona.adel@example.org", phone="01001234567", national_id="29001011234576", notes="Prefers a quiet room"),
+        ])
         for name, text in (("Amira Hassan", "Is parking available?"), ("Youssef Adel", "Can I extend my stay?")):
             s.add(ContactMessage(name=name, email="visitor@example.org", message=text))
         await s.commit()

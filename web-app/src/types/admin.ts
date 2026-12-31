@@ -38,6 +38,7 @@ export interface Booking {
   id: number
   guest_id?: number | null
   guest_name: string
+  guest_flags?: string[]
   guest_email?: string | null
   guest_phone?: string | null
   university_id?: string | null
@@ -137,6 +138,8 @@ export interface BookingUpdate {
 
 export type GuestSort = 'last_visit' | 'stays' | 'nights' | 'spent' | 'name'
 
+export type GuestFlag = 'vip' | 'faculty' | 'do_not_rent'
+
 export interface GuestSummary {
   id: number
   full_name: string
@@ -146,12 +149,15 @@ export interface GuestSummary {
   national_id_masked?: string | null
   nationality?: string | null
   flags: string[]
+  do_not_rent_reason?: string | null
   stays: number
   nights: number
   spent: number
   last_visit?: string | null
   confirmed: number
   pending: number
+  cancelled: number
+  no_shows: number
 }
 
 export interface GuestPage {
@@ -167,6 +173,27 @@ export interface GuestDetail extends GuestSummary {
   bookings: Booking[]
 }
 
+/** Another profile that may be the same person, and what the two share. */
+export interface GuestDuplicate extends GuestSummary {
+  same: ('email' | 'phone' | 'national_id' | 'university_id' | 'name')[]
+}
+
+/** Only the fields sent change; an empty one is cleared. */
+export interface GuestUpdate {
+  full_name?: string
+  email?: string
+  phone?: string
+  university_id?: string
+  national_id?: string
+  nationality?: string
+  notes?: string
+  flags?: GuestFlag[]
+  /** Needed with the do_not_rent flag. */
+  do_not_rent_reason?: string
+}
+
+export type GuestShow = GuestFlag | 'duplicates'
+
 export interface GuestPII {
   national_id?: string | null
   university_id?: string | null
@@ -174,6 +201,7 @@ export interface GuestPII {
 
 export interface GuestQuery {
   q?: string
+  show?: GuestShow
   sort: GuestSort
   order: 'asc' | 'desc'
   page: number

@@ -19,6 +19,7 @@ from app.api.admin_search import router as search_router
 from app.api.admin_stats import router as stats_router
 from app.api.admin_reports import router as reports_router
 from app.api.admin_folio import router as folio_router
+from app.api.admin_guests import router as guests_router
 from app.services import live_events
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal, create_all_tables
@@ -60,6 +61,7 @@ app.include_router(search_router, prefix="/api/admin")
 app.include_router(stats_router, prefix="/api/admin")
 app.include_router(reports_router, prefix="/api/admin")
 app.include_router(folio_router, prefix="/api/admin")
+app.include_router(guests_router, prefix="/api/admin")
 if settings.PAYMENTS_ENABLED:
     app.include_router(payment_router)
 

@@ -58,6 +58,13 @@ def guest_not_found(guest_id: int) -> HTTPException:
     return api_error(status.HTTP_404_NOT_FOUND, "GUEST_NOT_FOUND", f"Guest #{guest_id} was not found.")
 
 
+def do_not_rent(name: str, reason: str | None) -> HTTPException:
+    return api_error(
+        status.HTTP_409_CONFLICT, "DO_NOT_RENT",
+        f"{name} is marked “do not rent” ({reason or 'no reason given'}). A manager can clear this on the guest's profile.",
+    )
+
+
 def message_not_found(message_id: int) -> HTTPException:
     return api_error(status.HTTP_404_NOT_FOUND, "MESSAGE_NOT_FOUND", f"Message #{message_id} was not found.")
 

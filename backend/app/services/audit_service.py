@@ -98,6 +98,20 @@ def booking_snapshot(b) -> dict:
     return snap
 
 
+def guest_snapshot(g) -> dict:
+    return {
+        "full_name": g.full_name,
+        "email": g.email,
+        "phone": g.phone,
+        "university_id": g.university_id,
+        "national_id": mask_id(g.national_id),
+        "nationality": g.nationality,
+        "notes": g.notes,
+        "flags": list(g.flags or []),
+        "do_not_rent_reason": g.do_not_rent_reason,
+    }
+
+
 def room_snapshot(r) -> dict:
     return {
         "room_number": r.room_number,

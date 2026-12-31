@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import GuestFlags from '../../components/GuestFlags'
 import { useCan } from '../../contexts/AuthContext'
 import { useAdminRooms, useFrontDeskAction, useFrontDeskToday } from '../../hooks/useAdminApi'
 import { asksFirst, getErrorMessage } from '../../lib/apiClient'
@@ -82,7 +83,7 @@ function BookingRow({ booking, room, actions, note }: {
         )}
       </div>
       <div className="flex-1 min-w-[10rem]">
-        <p className="text-sm font-medium text-white/90">{booking.guest_name}</p>
+        <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-white/90">{booking.guest_name}<GuestFlags flags={booking.guest_flags} /></p>
         <p className="text-[11px] text-white/35">
           #{booking.id} · {fmtDay(booking.start_date)} → {fmtDay(booking.end_date)} · {n} night{n === 1 ? '' : 's'}
           {booking.guest_phone ? ` · ${booking.guest_phone}` : ''}

@@ -169,6 +169,21 @@ async function run() {
     await page.keyboard.press('Escape')
   }
 
+  // ── A guest's profile: duplicates, the edit form, the do-not-rent reason, merging ──
+  await go('guests?q=mona@example.org')
+  await page.getByRole('button', { name: /^MA\s*Mona Adel/ }).click()
+  const profile = page.getByTestId(/^guest-profile-/)
+  await profile.getByRole('list', { name: 'Possible duplicates' }).waitFor()
+  await profile.getByRole('button', { name: 'Do not rent' }).click()
+  await readable('guest-profile')
+  await profile.getByRole('button', { name: 'Cancel' }).click()
+  await profile.getByRole('button', { name: 'Edit profile' }).click()
+  await readable('guest-edit')
+  await profile.getByRole('button', { name: 'Cancel' }).click()
+  await profile.getByRole('button', { name: /^Merge Mona A/ }).click()
+  await readable('guest-merge')
+  await menu('guests-show', page.getByRole('button', { name: /^Show/ }))
+
   // ── Housekeeping, Staff, Audit ──
   await go('housekeeping')
   const card = page.locator('[data-testid^=hk-room-]').nth(1)

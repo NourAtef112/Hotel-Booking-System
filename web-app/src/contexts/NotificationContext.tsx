@@ -47,7 +47,7 @@ const AFFECTS: Record<string, QueryKey[]> = {
   hk_task: [['admin', 'housekeeping']],
   housekeeping: [['admin', 'housekeeping'], ['admin', 'rooms']],
   room_block: [['admin', 'room-blocks'], ['admin', 'bookings', 'unavailable'], ['admin', 'housekeeping']],
-  guest: [['admin', 'guests'], ['admin', 'bookings']],
+  guest: [['admin', 'guests'], ['admin', 'bookings'], ['admin', 'front-desk']],
   message: [['admin', 'messages']],
   user: [['admin', 'staff'], ME_KEY],
 }

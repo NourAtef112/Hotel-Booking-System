@@ -3,7 +3,7 @@ import { endSession, getToken } from './auth'
 import type { Folio, FolioChange } from '../types/folio'
 import type { DailyReport, SummaryReport } from '../types/reports'
 import type {
-  Booking, BookingPage, BookingQuery, BookingStatus, BookingUpdate, ContactMessage, OverviewStats, RevenueSeries, RoomActivity, FrontDeskAction, FrontDeskToday, GuestDetail, HKStatus, RoomAvailability, GuestPage, GuestPII, GuestQuery, ManualBookingCreate, Room,
+  Booking, BookingPage, BookingQuery, BookingStatus, BookingUpdate, ContactMessage, OverviewStats, RevenueSeries, RoomActivity, FrontDeskAction, FrontDeskToday, GuestDetail, GuestDuplicate, GuestUpdate, HKStatus, RoomAvailability, GuestPage, GuestPII, GuestQuery, ManualBookingCreate, Room,
   RoomCreate, RoomUpdate,
 } from '../types/admin'
 import type { Me, RoleInfo, StaffCreate, StaffCreated, StaffMember, StaffUpdate } from '../types/staff'
@@ -203,6 +203,16 @@ export const adminApi = {
 
   getGuest: (id: number) =>
     http.get<GuestDetail>(`/api/admin/guests/${id}`),
+
+  updateGuest: (id: number, data: GuestUpdate) =>
+    http.patch<GuestDetail>(`/api/admin/guests/${id}`, data),
+
+  getGuestDuplicates: (id: number) =>
+    http.get<GuestDuplicate[]>(`/api/admin/guests/${id}/duplicates`),
+
+  /** Moves everything of `fromId` to `id` and deletes `fromId`. */
+  mergeGuest: (id: number, fromId: number, allowDifferentIds: boolean) =>
+    http.post<GuestDetail>(`/api/admin/guests/${id}/merge`, { from_id: fromId, allow_different_ids: allowDifferentIds }),
 
   revealGuestPII: (id: number) =>
     http.post<GuestPII>(`/api/admin/guests/${id}/reveal-pii`),

@@ -89,6 +89,7 @@ class BookingResponse(BaseModel):
     id: int
     guest_id: int | None = None
     guest_name: str
+    guest_flags: list[str] = []
     guest_email: str | None = None
     guest_phone: str | None = None
     university_id: str | None = None
@@ -147,6 +148,7 @@ class RoomUpdate(BaseModel):
 # ---------------------------------------------------------------------------
 
 GuestSort = Literal["last_visit", "stays", "nights", "spent", "name"]
+GuestFlag = Literal["vip", "faculty", "do_not_rent"]
 
 
 class GuestSummary(BaseModel):
@@ -159,12 +161,15 @@ class GuestSummary(BaseModel):
     national_id_masked: str | None = None
     nationality: str | None = None
     flags: list[str] = []
+    do_not_rent_reason: str | None = None
     stays: int            # confirmed + completed bookings
     nights: int           # nights across those stays
     spent: float          # EGP across those stays
     last_visit: str | None = None   # latest check-in (YYYY-MM-DD), ignoring cancelled/rejected
     confirmed: int
     pending: int
+    cancelled: int
+    no_shows: int
 
 
 class GuestTotals(BaseModel):
@@ -185,6 +190,30 @@ class GuestDetail(GuestSummary):
     """GET /api/admin/guests/{id}: profile plus booking history (newest first)."""
     notes: str | None = None
     bookings: list[BookingResponse]
+
+
+class GuestDuplicate(GuestSummary):
+    """GET /api/admin/guests/{id}/duplicates: a profile that may be the same person."""
+    same: list[Literal["email", "phone", "national_id", "university_id", "name"]]
+
+
+class GuestUpdate(BaseModel):
+    """PATCH /api/admin/guests/{id}. Only the fields sent change; an empty one is cleared."""
+    full_name: str | None = Field(default=None, max_length=255)
+    email: str | None = Field(default=None, max_length=255, pattern=r"^\s*([^@\s]+@[^@\s]+\.[^@\s]+)?\s*$")
+    phone: str | None = Field(default=None, max_length=30)
+    university_id: str | None = Field(default=None, max_length=50)
+    national_id: str | None = Field(default=None, max_length=50)
+    nationality: str | None = Field(default=None, max_length=100)
+    notes: str | None = Field(default=None, max_length=5000)
+    flags: list[GuestFlag] | None = None
+    do_not_rent_reason: str | None = Field(default=None, max_length=300)
+
+
+class GuestMerge(BaseModel):
+    """POST /api/admin/guests/{id}/merge: the profile that is folded into {id} and deleted."""
+    from_id: int
+    allow_different_ids: bool = False
 
 
 class GuestPII(BaseModel):

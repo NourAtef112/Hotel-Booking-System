@@ -13,7 +13,7 @@
  * without updating this file is a compile error.
  */
 import type { PaymentMethod } from '../types/folio'
-import type { BookingStatus, FrontDeskAction, HKStatus, RoomAvailability, RoomType } from '../types/admin'
+import type { BookingStatus, FrontDeskAction, GuestFlag, HKStatus, RoomAvailability, RoomType } from '../types/admin'
 import type { TaskKind, TaskStatus } from '../types/housekeeping'
 
 // ── Booking statuses ──────────────────────────────────────────────────────────
@@ -148,6 +148,27 @@ export function bookingActions(status: BookingStatus): { status: BookingStatus; 
   return BOOKING_TRANSITIONS[status]
     .filter((to) => !FRONT_DESK_STATUSES.includes(to))
     .map((to) => ({ status: to, ...BOOKING_STATUS_ACTION[to] }))
+}
+
+// ── Guest flags ───────────────────────────────────────────────────────────────
+
+export const GUEST_FLAGS: readonly GuestFlag[] = ['vip', 'faculty', 'do_not_rent']
+
+export const GUEST_FLAG_LABEL: Record<GuestFlag, string> = {
+  vip: 'VIP',
+  faculty: 'Faculty',
+  do_not_rent: 'Do not rent',
+}
+
+export const GUEST_FLAG_BADGE: Record<GuestFlag, string> = {
+  vip: 'bg-amber-500/10 text-amber-300 border-amber-500/25',
+  faculty: 'bg-sky-500/10 text-sky-300 border-sky-500/25',
+  do_not_rent: 'bg-red-500/10 text-red-300 border-red-500/25',
+}
+
+/** The Guests page, searched for this guest with their profile open. */
+export function guestLink(id: number, ...contact: (string | null | undefined)[]): string {
+  return `/admin/guests?q=${encodeURIComponent(contact.find(Boolean) ?? '')}&open=${id}`
 }
 
 // ── Housekeeping ──────────────────────────────────────────────────────────────

@@ -8,6 +8,7 @@ from app.repositories.sql_booking_repository import SQLBookingRepository
 from app.schemas.booking import BookingPublic, BookingStatusUpdate
 from app.schemas.common import ErrorResponse
 from app.services import audit_service as audit
+from app.services import guest_profiles as profiles
 from app.api import admin_errors
 from app.services.booking_service import _ALLOWED_TRANSITIONS, FRONT_DESK_STATUSES
 
@@ -67,6 +68,9 @@ async def update_booking_status(
                 "message": f"Cannot transition from '{booking.status}' to '{new_status}'",
             },
         )
+
+    if new_status == "confirmed":
+        await profiles.ensure_booking_allowed(db, booking_id)
 
     updated = await repo.update_booking_status(booking_id, new_status)
     audit.record(db, actor_id=actor.id, action="booking.status", entity="booking", entity_id=booking_id,

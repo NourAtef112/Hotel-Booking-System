@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClie
 import { useNotifications } from '../contexts/NotificationContext'
 import { adminApi, asksFirst, getErrorMessage } from '../lib/apiClient'
 import type {
-  Booking, BookingPage, BookingQuery, BookingStatus, BookingUpdate, ContactMessage, FrontDeskAction, GuestQuery, HKStatus, RoomAvailability, ManualBookingCreate, Room, RoomCreate, RoomUpdate,
+  Booking, BookingPage, BookingQuery, BookingStatus, BookingUpdate, ContactMessage, FrontDeskAction, GuestQuery, GuestUpdate, HKStatus, RoomAvailability, ManualBookingCreate, Room, RoomCreate, RoomUpdate,
 } from '../types/admin'
 import type { FolioChange } from '../types/folio'
 import type { HKTaskCreate, HKTaskUpdate, RoomBlockCreate, RoomBlockUpdate } from '../types/housekeeping'
@@ -36,6 +36,32 @@ export function useGuestDetail(id: number | null) {
     queryKey: [...GUESTS_KEY, 'detail', id],
     queryFn: () => adminApi.getGuest(id as number).then((r) => r.data),
     enabled: id != null,
+  })
+}
+
+/** Other profiles that may be the same person. */
+export function useGuestDuplicates(id: number) {
+  return useQuery({
+    queryKey: [...GUESTS_KEY, 'duplicates', id],
+    queryFn: () => adminApi.getGuestDuplicates(id).then((r) => r.data),
+  })
+}
+
+type GuestChange = { do: 'update'; data: GuestUpdate } | { do: 'merge'; fromId: number; allowDifferentIds: boolean }
+
+/** Edit a profile, or merge another one into it. The caller shows errors next to its form. */
+export function useGuestChange(id: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (c: GuestChange) =>
+      (c.do === 'update' ? adminApi.updateGuest(id, c.data) : adminApi.mergeGuest(id, c.fromId, c.allowDifferentIds)).then((r) => r.data),
+    onSuccess: (guest) => qc.setQueryData([...GUESTS_KEY, 'detail', id], guest),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: GUESTS_KEY })
+      qc.invalidateQueries({ queryKey: BOOKINGS_KEY })
+      qc.invalidateQueries({ queryKey: FRONT_DESK_KEY })
+      qc.invalidateQueries({ queryKey: ['admin', 'audit'] })
+    },
   })
 }
 

@@ -118,6 +118,7 @@ class Guest(Base):
         Index("ix_guests_email_lower", func.lower(text("email"))),
         Index("ix_guests_phone", "phone"),
         Index("ix_guests_national_id", "national_id"),
+        CheckConstraint("NOT (flags ? 'do_not_rent') OR do_not_rent_reason IS NOT NULL", name="ck_guests_do_not_rent_reason"),
         # One profile per registered account.
         Index("uq_guests_user_id", "user_id", unique=True, postgresql_where=text("user_id IS NOT NULL")),
     )
@@ -131,8 +132,9 @@ class Guest(Base):
     university_id = Column(String(50), nullable=True)
     nationality = Column(String(100), nullable=True)
     notes = Column(Text, nullable=True)
-    # Free-form labels, e.g. ["vip", "faculty"] (guest profiles, roadmap item 15).
+    # "vip", "faculty", "do_not_rent" (GuestFlag in schemas/admin.py).
     flags = Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    do_not_rent_reason = Column(String(300), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
