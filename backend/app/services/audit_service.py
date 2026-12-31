@@ -76,6 +76,7 @@ def booking_snapshot(b) -> dict:
         "check_out": b.check_out,
         "status": b.status,
         "guest_id": b.guest_id,
+        "total_price": b.total_price,
     }
     # Guest details live on the profile when there is one (read only if loaded:
     # async sessions can't lazy-load).

@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import CustomSelect from '../../components/CustomSelect'
+import DatePicker from '../../components/DatePicker'
 import { useCan } from '../../contexts/AuthContext'
 import {
   useAdminRooms, useCalendarBookings, useCreateManualBooking, useMoveBooking, useRoomBlockChange, useRoomBlocks,
 } from '../../hooks/useAdminApi'
 import { getErrorMessage } from '../../lib/apiClient'
+import { isoDay } from '../../lib/dates'
 import {
   AVAILABILITY_LABEL, BOOKING_STATUS_BADGE, BOOKING_STATUS_LABEL, HK_STATUS_BADGE, HK_STATUS_LABEL, isActive, isReady,
   roomTypeColor, roomTypeLabel,
@@ -18,10 +21,7 @@ const DAY_MS = 86_400_000
 const toUtc = (iso: string) => Date.parse(iso + 'T00:00:00Z')
 const addDays = (iso: string, n: number) => new Date(toUtc(iso) + n * DAY_MS).toISOString().slice(0, 10)
 const diffDays = (from: string, to: string) => Math.round((toUtc(to) - toUtc(from)) / DAY_MS)
-function localToday(): string {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
+const localToday = () => isoDay(new Date())
 const fmt = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(toUtc(iso)).toLocaleDateString('en-GB', { timeZone: 'UTC', ...opts })
 
 // ─── Layout ───────────────────────────────────────────────────────────────────
@@ -36,14 +36,14 @@ const ROW_H = 46
 const HEAD_H = 52
 
 const STATUS_COLOR: Record<BookingStatus, { bg: string; border: string; text: string }> = {
-  pending:     { bg: 'rgba(245,158,11,0.22)',  border: 'rgba(245,158,11,0.55)',  text: '#fcd34d' },
-  confirmed:   { bg: 'rgba(16,185,129,0.22)',  border: 'rgba(16,185,129,0.55)',  text: '#6ee7b7' },
-  checked_in:  { bg: 'rgba(14,165,233,0.26)',  border: 'rgba(14,165,233,0.65)',  text: '#bae6fd' },
-  checked_out: { bg: 'rgba(148,163,184,0.14)', border: 'rgba(148,163,184,0.30)', text: '#cbd5e1' },
-  completed:   { bg: 'rgba(148,163,184,0.14)', border: 'rgba(148,163,184,0.30)', text: '#cbd5e1' },
-  no_show:     { bg: 'rgba(249,115,22,0.12)',  border: 'rgba(249,115,22,0.30)',  text: '#fdba74' },
-  cancelled:   { bg: 'rgba(239,68,68,0.12)',   border: 'rgba(239,68,68,0.30)',   text: '#fca5a5' },
-  rejected:    { bg: 'rgba(244,63,94,0.10)',   border: 'rgba(244,63,94,0.28)',   text: '#fda4af' },
+  pending:     { bg: 'rgba(245,158,11,0.22)',  border: 'rgba(245,158,11,0.55)',  text: 'rgb(var(--amber-300))' },
+  confirmed:   { bg: 'rgba(16,185,129,0.22)',  border: 'rgba(16,185,129,0.55)',  text: 'rgb(var(--emerald-300))' },
+  checked_in:  { bg: 'rgba(14,165,233,0.26)',  border: 'rgba(14,165,233,0.65)',  text: 'rgb(var(--sky-300))' },
+  checked_out: { bg: 'rgba(148,163,184,0.14)', border: 'rgba(148,163,184,0.30)', text: 'rgb(var(--ink) / 0.7)' },
+  completed:   { bg: 'rgba(148,163,184,0.14)', border: 'rgba(148,163,184,0.30)', text: 'rgb(var(--ink) / 0.7)' },
+  no_show:     { bg: 'rgba(249,115,22,0.12)',  border: 'rgba(249,115,22,0.30)',  text: 'rgb(var(--orange-300))' },
+  cancelled:   { bg: 'rgba(239,68,68,0.12)',   border: 'rgba(239,68,68,0.30)',   text: 'rgb(var(--red-300))' },
+  rejected:    { bg: 'rgba(244,63,94,0.10)',   border: 'rgba(244,63,94,0.28)',   text: 'rgb(var(--rose-300))' },
 }
 const LEGEND: BookingStatus[] = ['pending', 'confirmed', 'checked_in', 'checked_out']
 
@@ -62,7 +62,9 @@ interface Selection { roomId: number; a: number; b: number }
 
 // ─── Quick booking dialog ─────────────────────────────────────────────────────
 
-const FIELD = 'w-full bg-white/[0.04] border border-white/[0.10] rounded-xl px-3 py-2 text-sm text-white placeholder-white/25 focus:outline-none focus:border-primary/50 [color-scheme:dark]'
+const FIELD = 'w-full bg-white/[0.04] border border-white/[0.08] rounded-xl px-4 py-2.5 text-sm text-white placeholder-white/25 focus:outline-none focus:border-primary/50 transition-all'
+const LABEL = 'text-[11px] text-white/40 mb-1.5'
+const roomOptions = (rooms: Room[]) => rooms.map((r) => ({ value: String(r.id), label: `${r.room_number} · ${roomTypeLabel(r.type)}` }))
 
 function Buttons({ busy, label, onClose }: { busy: boolean; label: string; onClose: () => void }) {
   return (
@@ -88,7 +90,7 @@ function NewOnChart({ rooms, initial, canBook, canBlock, onClose }: {
   }, [onClose])
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-label={what === 'booking' ? 'New booking' : 'Block room'} className="glass rounded-2xl w-full max-w-md p-5 space-y-3 bg-[#111]">
+      <div role="dialog" aria-label={what === 'booking' ? 'New booking' : 'Block room'} className="dropdown-panel rounded-2xl w-full max-w-md p-5 space-y-3">
         {canBook && canBlock ? (
           <div className="flex gap-1 p-1 rounded-xl bg-white/[0.04] w-fit" role="tablist">
             {(['booking', 'block'] as const).map((w) => (
@@ -125,25 +127,24 @@ function BlockForm({ rooms, initial, onClose }: { rooms: Room[]; initial: Place;
 
   return (
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); submit() }}>
-      <div className="grid grid-cols-3 gap-2">
-        <label className="text-[11px] text-white/40 space-y-1">Room
-          <select className={FIELD} value={form.room_id} onChange={(e) => setForm({ ...form, room_id: Number(e.target.value) })}>
-            {rooms.map((r) => <option key={r.id} value={r.id}>{r.room_number}</option>)}
-          </select>
-        </label>
-        <label className="text-[11px] text-white/40 space-y-1">From
-          <input type="date" className={FIELD} value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} />
-        </label>
-        <label className="text-[11px] text-white/40 space-y-1">Back on
-          <input type="date" className={FIELD} value={form.end_date} min={form.start_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} />
-        </label>
+      <div>
+        <p className={LABEL}>Room</p>
+        <CustomSelect ariaLabel="Room" value={String(form.room_id)} options={roomOptions(rooms)} onChange={(v) => setForm({ ...form, room_id: Number(v) })} />
       </div>
-      <div className="grid grid-cols-3 gap-2">
-        <select className={FIELD} aria-label="Kind" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as RoomBlockKind })}>
-          <option value="out_of_order">{AVAILABILITY_LABEL.out_of_order}</option>
-          <option value="out_of_service">{AVAILABILITY_LABEL.out_of_service}</option>
-        </select>
-        <input autoFocus className={`${FIELD} col-span-2`} placeholder="Reason (e.g. Painting)" aria-label="Reason" maxLength={300}
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <p className={LABEL}>From</p>
+          <DatePicker ariaLabel="From" clearable={false} value={form.start_date} onChange={(v) => setForm({ ...form, start_date: v })} />
+        </div>
+        <div>
+          <p className={LABEL}>Back on</p>
+          <DatePicker ariaLabel="Back on" clearable={false} value={form.end_date} min={form.start_date} onChange={(v) => setForm({ ...form, end_date: v })} />
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <CustomSelect ariaLabel="Kind" value={form.kind} onChange={(v) => setForm({ ...form, kind: v as RoomBlockKind })}
+          options={(['out_of_order', 'out_of_service'] as const).map((k) => ({ value: k, label: AVAILABILITY_LABEL[k] }))} />
+        <input autoFocus className={FIELD} placeholder="Reason (e.g. Painting)" aria-label="Reason" maxLength={300}
           value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
       </div>
       <p className="text-xs text-white/35">{nights > 0 ? `Closed for ${nights} night${nights === 1 ? '' : 's'}` : '—'}</p>
@@ -172,18 +173,19 @@ function QuickBook({ rooms, initial, onClose }: { rooms: Room[]; initial: Place;
 
   return (
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); submit() }}>
-        <div className="grid grid-cols-3 gap-2">
-          <label className="col-span-1 text-[11px] text-white/40 space-y-1">Room
-            <select className={field} value={form.room_id} onChange={(e) => setForm({ ...form, room_id: Number(e.target.value) })}>
-              {rooms.map((r) => <option key={r.id} value={r.id}>{r.room_number}</option>)}
-            </select>
-          </label>
-          <label className="text-[11px] text-white/40 space-y-1">Check-in
-            <input type="date" className={field} value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} />
-          </label>
-          <label className="text-[11px] text-white/40 space-y-1">Check-out
-            <input type="date" className={field} value={form.end_date} min={form.start_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} />
-          </label>
+        <div>
+          <p className={LABEL}>Room</p>
+          <CustomSelect ariaLabel="Room" value={String(form.room_id)} options={roomOptions(rooms)} onChange={(v) => setForm({ ...form, room_id: Number(v) })} />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <p className={LABEL}>Check-in</p>
+            <DatePicker ariaLabel="Check-in" clearable={false} value={form.start_date} onChange={(v) => setForm({ ...form, start_date: v })} />
+          </div>
+          <div>
+            <p className={LABEL}>Check-out</p>
+            <DatePicker ariaLabel="Check-out" clearable={false} value={form.end_date} min={form.start_date} onChange={(v) => setForm({ ...form, end_date: v })} />
+          </div>
         </div>
         <input autoFocus className={field} placeholder="Guest name" aria-label="Guest name" value={form.guest_name} onChange={(e) => setForm({ ...form, guest_name: e.target.value })} />
         <div className="grid grid-cols-2 gap-2">
@@ -376,8 +378,7 @@ export default function Calendar() {
             <button aria-label="Earlier" onClick={() => setStart(addDays(start, -7))} className="px-2.5 py-1 rounded-lg text-white/60 hover:bg-white/[0.08]">←</button>
             <button onClick={() => setStart(addDays(today, -2))} className="px-2.5 py-1 rounded-lg text-xs font-medium text-white/70 hover:bg-white/[0.08]">Today</button>
             <button aria-label="Later" onClick={() => setStart(addDays(start, 7))} className="px-2.5 py-1 rounded-lg text-white/60 hover:bg-white/[0.08]">→</button>
-            <input type="date" aria-label="Go to date" value={start} onChange={(e) => e.target.value && setStart(e.target.value)}
-              className="ml-1 bg-transparent text-xs text-white/60 [color-scheme:dark] focus:outline-none" />
+            <DatePicker ariaLabel="Go to date" size="sm" className="ml-1" clearable={false} value={start} onChange={setStart} />
           </div>
           <div className="flex items-center gap-1 glass px-1.5 py-1.5 rounded-xl" role="tablist" aria-label="Days shown">
             {SPANS.map((s, i) => (
@@ -418,8 +419,8 @@ export default function Calendar() {
         <div ref={scroller} className="glass rounded-2xl overflow-auto max-h-[calc(100vh-15rem)] w-fit max-w-full select-none" data-testid="tape-chart">
           <div className="relative" style={{ width }}>
             {/* Day header */}
-            <div className="sticky top-0 z-30 flex bg-[#101010]/95 backdrop-blur border-b border-white/[0.08]" style={{ height: HEAD_H }}>
-              <div className="sticky left-0 z-10 shrink-0 bg-[#101010] border-r border-white/[0.08] px-3 flex items-end pb-2 text-[10px] uppercase tracking-widest text-white/30"
+            <div className="sticky top-0 z-30 flex bg-panel/95 backdrop-blur border-b border-white/[0.08]" style={{ height: HEAD_H }}>
+              <div className="sticky left-0 z-10 shrink-0 bg-panel border-r border-white/[0.08] px-3 flex items-end pb-2 text-[10px] uppercase tracking-widest text-white/30"
                 style={{ width: ROOM_W }}>Room</div>
               {days.map((d, i) => {
                 const dow = new Date(toUtc(d)).getUTCDay()
@@ -443,7 +444,7 @@ export default function Calendar() {
               return (
                 <div key={room.id} className="flex border-b border-white/[0.05]" style={{ height: ROW_H }} data-testid={`tc-row-${room.room_number}`}>
                   {/* Room label */}
-                  <div className="sticky left-0 z-20 shrink-0 bg-[#0d0d0d] border-r border-white/[0.08] px-3 flex items-center gap-2" style={{ width: ROOM_W }}>
+                  <div className="sticky left-0 z-20 shrink-0 bg-panel border-r border-white/[0.08] px-3 flex items-center gap-2" style={{ width: ROOM_W }}>
                     <span className="w-1.5 h-6 rounded-full shrink-0" style={{ background: roomTypeColor(room.type) }} />
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-white leading-none">{room.room_number}</p>
@@ -568,7 +569,7 @@ export default function Calendar() {
       {/* Booking details */}
       {popup && (
         <div className="fixed inset-0 z-40" onPointerDown={() => setPopup(null)}>
-          <div role="dialog" aria-label="Booking details" className="absolute glass rounded-xl p-4 w-64 bg-[#121212] shadow-2xl space-y-2"
+          <div role="dialog" aria-label="Booking details" className="absolute dropdown-panel rounded-xl p-4 w-64 space-y-2"
             style={{ left: Math.min(popup.x, window.innerWidth - 272), top: Math.min(popup.y + 8, window.innerHeight - 200) }}
             onPointerDown={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-2">
@@ -595,7 +596,7 @@ export default function Calendar() {
       {/* Block details */}
       {blockPopup && (
         <div className="fixed inset-0 z-40" onPointerDown={() => setBlockPopup(null)}>
-          <div role="dialog" aria-label="Block details" className="absolute glass rounded-xl p-4 w-64 bg-[#121212] shadow-2xl space-y-2"
+          <div role="dialog" aria-label="Block details" className="absolute dropdown-panel rounded-xl p-4 w-64 space-y-2"
             style={{ left: Math.min(blockPopup.x, window.innerWidth - 272), top: Math.min(blockPopup.y + 8, window.innerHeight - 220) }}
             onPointerDown={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-2">

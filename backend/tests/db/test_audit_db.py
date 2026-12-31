@@ -53,7 +53,7 @@ async def test_manual_booking_records_creator_and_masks_ids(db_client, db_sessio
     await db_client.patch(f"/api/admin/bookings/{booking_id}/status", headers=auth_headers_for(desk), json={"status": "cancelled"})
     _, edit, status = await _entries(db_session, entity="booking", entity_id=booking_id)
     assert edit.action == "booking.update"
-    assert set(edit.after) == {"check_out", "guest_phone", "national_id"}, edit.after
+    assert set(edit.after) == {"check_out", "guest_phone", "national_id", "total_price"}, edit.after
     assert edit.after["national_id"] == "•••• 9999" and edit.before["national_id"] == "•••• 4567"
     assert status.before == {"status": "confirmed"} and status.after == {"status": "cancelled"}
     everything = str([(e.before, e.after) for e in await _entries(db_session)])

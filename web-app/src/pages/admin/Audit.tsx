@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import CustomSelect from '../../components/CustomSelect'
+import DatePicker from '../../components/DatePicker'
 import { ChangeList } from '../../components/HistoryList'
 import { adminApi, getErrorMessage } from '../../lib/apiClient'
 import { ACTION_FILTERS, actionLabel, fmtWhen, targetLabel } from '../../lib/audit'
 
 const PAGE_SIZE = 50
-const fieldCls =
-  'bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-primary/50 [color-scheme:dark]'
 
 export default function Audit() {
   const [action, setAction] = useState('')
@@ -39,15 +39,12 @@ export default function Audit() {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <select className={fieldCls} value={action} onChange={(e) => setAction(e.target.value)} aria-label="Action">
-          {ACTION_FILTERS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
-        </select>
-        <label className="flex items-center gap-2 text-xs text-white/40">
-          From <input type="date" className={fieldCls} value={dateFrom} max={dateTo || undefined} onChange={(e) => setDateFrom(e.target.value)} aria-label="From date" />
-        </label>
-        <label className="flex items-center gap-2 text-xs text-white/40">
-          To <input type="date" className={fieldCls} value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} aria-label="To date" />
-        </label>
+        <CustomSelect value={action} onChange={setAction} options={ACTION_FILTERS} ariaLabel="Action" className="w-48" />
+        <div className="flex items-center gap-2">
+          <DatePicker value={dateFrom} onChange={setDateFrom} placeholder="From date" max={dateTo || undefined} className="w-40" />
+          <span className="text-white/20 text-xs">to</span>
+          <DatePicker value={dateTo} onChange={setDateTo} placeholder="To date" min={dateFrom || undefined} className="w-40" />
+        </div>
         {user && (
           <button onClick={() => setUser(null)}
             className="px-3 py-1.5 rounded-full text-xs bg-primary/15 text-primary border border-primary/20 hover:bg-primary/25 transition-all">

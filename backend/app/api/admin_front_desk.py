@@ -11,7 +11,7 @@ Rules:
              service. A room that isn't clean or inspected needs
              {"allow_not_ready": true} (the desk confirms "check in anyway").
   check-out  checked-in booking. Leaving early shortens the stay (frees the
-             remaining nights); leaving on the arrival day counts one night.
+             remaining nights and drops them from the price); leaving on the arrival day counts one night.
              The room becomes dirty with a departure clean for today.
   no-show    confirmed booking, on or after its arrival date.
 """
@@ -39,6 +39,7 @@ from app.services import audit_service as audit
 from app.services import housekeeping_service as hk
 from app.services import room_blocks as rb
 from app.services.guest_display import booking_response
+from app.services.pricing import price_for_dates
 
 router = APIRouter(tags=["admin-front-desk"])
 
@@ -178,8 +179,10 @@ async def check_out(
     today = await local_today(session)
     before = audit.booking_snapshot(booking)
     if today < booking.check_out:
-        # Early departure: the remaining nights go back on sale.
-        booking.check_out = max(today, booking.check_in + timedelta(days=1))
+        # Early departure: the remaining nights go back on sale and aren't charged.
+        leaving = max(today, booking.check_in + timedelta(days=1))
+        booking.total_price = price_for_dates(booking, booking.check_in, leaving)
+        booking.check_out = leaving
     booking.status = "checked_out"
     room = (await session.execute(select(Room).where(Room.id == booking.room_id))).scalar_one()
     await hk.on_check_out(session, room, booking.id, today, actor.id)

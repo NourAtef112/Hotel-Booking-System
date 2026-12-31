@@ -30,7 +30,7 @@ const TYPE_CONFIG: Record<
   },
   booking_completed: {
     accentClass: 'text-white/50 bg-white/[0.06] border-white/[0.10]',
-    barColor: 'rgba(255,255,255,0.35)',
+    barColor: 'rgb(var(--ink) / 0.35)',
     icon: (
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
         <polyline points="20 6 9 17 4 12" />

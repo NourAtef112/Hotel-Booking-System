@@ -1,11 +1,27 @@
 import type { Config } from 'tailwindcss'
 
+/** A colour that changes with the theme: its RGB channels are set in src/index.css. */
+const themed = (name: string) => `rgb(var(--${name}) / <alpha-value>)`
+
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   darkMode: 'class',
   theme: {
     extend: {
       colors: {
+        // "white" is the foreground: white in dark mode, near-black in light mode, at every opacity.
+        // For white that must stay white (text on a solid red button) see index.css.
+        white: themed('ink'),
+        panel: themed('panel'),
+        // The pale shades used for text on dark: a dark shade of the same colour in light mode.
+        red: { 200: themed('red-200'), 300: themed('red-300'), 400: themed('red-400') },
+        orange: { 300: themed('orange-300') },
+        amber: { 300: themed('amber-300'), 400: themed('amber-400') },
+        emerald: { 300: themed('emerald-300'), 400: themed('emerald-400') },
+        sky: { 300: themed('sky-300'), 400: themed('sky-400') },
+        blue: { 400: themed('blue-400') },
+        purple: { 400: themed('purple-400') },
+        rose: { 300: themed('rose-300'), 400: themed('rose-400') },
         primary: '#B30000',
         'primary-dark': '#8B0000',
         'primary-glow': 'rgba(179,0,0,0.25)',

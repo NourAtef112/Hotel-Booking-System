@@ -3,6 +3,49 @@
 @tailwind utilities;
 
 @layer base {
+  /* Theme colours as RGB channels, used by tailwind.config.ts. */
+  :root {
+    color-scheme: light;
+    --ink: 13 13 18;
+    --panel: 255 255 255;
+    --ink-mix: 45%;
+    --red-200: 153 27 27;
+    --red-300: 185 28 28;
+    --red-400: 185 28 28;
+    --orange-300: 194 65 12;
+    --amber-300: 146 64 14;
+    --amber-400: 180 83 9;
+    --emerald-300: 4 120 87;
+    --emerald-400: 4 120 87;
+    --sky-300: 3 105 161;
+    --sky-400: 3 105 161;
+    --blue-400: 29 78 216;
+    --purple-400: 126 34 206;
+    --rose-300: 190 18 60;
+    --rose-400: 190 18 60;
+  }
+
+  .dark {
+    color-scheme: dark;
+    --ink: 255 255 255;
+    --panel: 17 17 17;
+    --ink-mix: 0%;
+    --red-200: 254 202 202;
+    --red-300: 252 165 165;
+    --red-400: 248 113 113;
+    --orange-300: 253 186 116;
+    --amber-300: 252 211 77;
+    --amber-400: 251 191 36;
+    --emerald-300: 110 231 183;
+    --emerald-400: 52 211 153;
+    --sky-300: 125 211 252;
+    --sky-400: 56 189 248;
+    --blue-400: 96 165 250;
+    --purple-400: 192 132 252;
+    --rose-300: 253 164 175;
+    --rose-400: 251 113 133;
+  }
+
   html, body, #root {
     height: 100%;
   }
@@ -21,6 +64,11 @@
 }
 
 @layer utilities {
+  /* A full-screen layer inside a `space-y-*` page would be pushed down by its margin. */
+  .fixed.inset-0 {
+    margin: 0 !important;
+  }
+
   /* Tape chart: a room that is out of order or out of service. */
   .tc-ooo {
     background: repeating-linear-gradient(135deg, rgba(239, 68, 68, 0.16) 0 6px, rgba(239, 68, 68, 0.05) 6px 12px);
@@ -87,8 +135,12 @@ html:not(.dark) .glass {
 }
 
 html:not(.dark) .glass-strong {
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.97);
   border-color: rgba(0, 0, 0, 0.08);
+}
+
+html:not(.dark) .shadow-glass {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.07);
 }
 
 html:not(.dark) .dropdown-panel {
@@ -104,57 +156,35 @@ html:not(.dark) .card-float:hover {
     0 12px 32px rgba(0, 0, 0, 0.10);
 }
 
-/* ── Light mode: text overrides ── */
-html:not(.dark) .text-white       { color: rgba(13, 13, 18, 1.00) !important; }
-html:not(.dark) .text-white\/80   { color: rgba(13, 13, 18, 0.88) !important; }
-html:not(.dark) .text-white\/70   { color: rgba(13, 13, 18, 0.82) !important; }
-html:not(.dark) .text-white\/60   { color: rgba(13, 13, 18, 0.75) !important; }
-html:not(.dark) .text-white\/55   { color: rgba(13, 13, 18, 0.70) !important; }
-html:not(.dark) .text-white\/50   { color: rgba(13, 13, 18, 0.65) !important; }
-html:not(.dark) .text-white\/40   { color: rgba(13, 13, 18, 0.58) !important; }
-html:not(.dark) .text-white\/35   { color: rgba(13, 13, 18, 0.54) !important; }
-html:not(.dark) .text-white\/30   { color: rgba(13, 13, 18, 0.50) !important; }
-html:not(.dark) .text-white\/25   { color: rgba(13, 13, 18, 0.46) !important; }
-html:not(.dark) .text-white\/20   { color: rgba(13, 13, 18, 0.40) !important; }
-html:not(.dark) .text-white\/15   { color: rgba(13, 13, 18, 0.35) !important; }
-html:not(.dark) .text-white\/10   { color: rgba(13, 13, 18, 0.28) !important; }
+/* ── Light mode: faint text ──
+   The same opacity reads weaker as dark-on-light, so each step is a little stronger.
+   :where() keeps these as weak as a plain class, so hover:/focus: colours still win. */
+:where(html:not(.dark)) .text-white\/90 { color: rgb(var(--ink) / 0.94); }
+:where(html:not(.dark)) .text-white\/85 { color: rgb(var(--ink) / 0.92); }
+:where(html:not(.dark)) .text-white\/80 { color: rgb(var(--ink) / 0.88); }
+:where(html:not(.dark)) .text-white\/75 { color: rgb(var(--ink) / 0.86); }
+:where(html:not(.dark)) .text-white\/70 { color: rgb(var(--ink) / 0.82); }
+:where(html:not(.dark)) .text-white\/60 { color: rgb(var(--ink) / 0.75); }
+:where(html:not(.dark)) .text-white\/55 { color: rgb(var(--ink) / 0.70); }
+:where(html:not(.dark)) .text-white\/50 { color: rgb(var(--ink) / 0.65); }
+:where(html:not(.dark)) .text-white\/45 { color: rgb(var(--ink) / 0.62); }
+:where(html:not(.dark)) .text-white\/40 { color: rgb(var(--ink) / 0.58); }
+:where(html:not(.dark)) .text-white\/35 { color: rgb(var(--ink) / 0.54); }
+:where(html:not(.dark)) .text-white\/30 { color: rgb(var(--ink) / 0.50); }
+:where(html:not(.dark)) .text-white\/25 { color: rgb(var(--ink) / 0.46); }
+:where(html:not(.dark)) .text-white\/20 { color: rgb(var(--ink) / 0.40); }
+:where(html:not(.dark)) .text-white\/15 { color: rgb(var(--ink) / 0.35); }
+:where(html:not(.dark)) .text-white\/10 { color: rgb(var(--ink) / 0.28); }
 
-/* hover text overrides */
-html:not(.dark) .hover\:text-white:hover     { color: rgba(13, 13, 18, 0.90) !important; }
-html:not(.dark) .hover\:text-white\/70:hover { color: rgba(13, 13, 18, 0.70) !important; }
-
-/* ── Exception: text always stays white on coloured backgrounds ── */
+/* ── Exception: text always stays white on solid colours ── */
 html:not(.dark) .bg-primary,
+html:not(.dark) .bg-primary\/80,
+html:not(.dark) .bg-red-600,
+html:not(.dark) .bg-\[\#8B2500\],
 html:not(.dark) .hover\:bg-primary:hover,
 html:not(.dark) .hover\:bg-primary-dark:hover { color: #ffffff !important; }
 html:not(.dark) .bg-primary svg,
 html:not(.dark) .bg-primary span { color: inherit; }
-
-html:not(.dark) .placeholder-white\/20::placeholder { color: rgba(13, 13, 18, 0.30) !important; }
-html:not(.dark) .placeholder-white\/25::placeholder { color: rgba(13, 13, 18, 0.35) !important; }
-
-/* ── Light mode: border overrides ── */
-html:not(.dark) .border-white\/\[0\.04\] { border-color: rgba(0, 0, 0, 0.04) !important; }
-html:not(.dark) .border-white\/\[0\.05\] { border-color: rgba(0, 0, 0, 0.05) !important; }
-html:not(.dark) .border-white\/\[0\.06\] { border-color: rgba(0, 0, 0, 0.06) !important; }
-html:not(.dark) .border-white\/\[0\.07\] { border-color: rgba(0, 0, 0, 0.07) !important; }
-html:not(.dark) .border-white\/\[0\.08\] { border-color: rgba(0, 0, 0, 0.08) !important; }
-html:not(.dark) .border-white\/\[0\.10\] { border-color: rgba(0, 0, 0, 0.10) !important; }
-html:not(.dark) .border-white\/\[0\.15\] { border-color: rgba(0, 0, 0, 0.15) !important; }
-
-/* ── Light mode: background overrides ── */
-html:not(.dark) .bg-white\/\[0\.02\] { background-color: rgba(0, 0, 0, 0.015) !important; }
-html:not(.dark) .bg-white\/\[0\.04\] { background-color: rgba(0, 0, 0, 0.03)  !important; }
-html:not(.dark) .bg-white\/\[0\.05\] { background-color: rgba(0, 0, 0, 0.04)  !important; }
-html:not(.dark) .bg-white\/\[0\.06\] { background-color: rgba(0, 0, 0, 0.05)  !important; }
-html:not(.dark) .bg-white\/\[0\.07\] { background-color: rgba(0, 0, 0, 0.06)  !important; }
-html:not(.dark) .bg-white\/\[0\.08\] { background-color: rgba(0, 0, 0, 0.07)  !important; }
-
-html:not(.dark) .hover\:bg-white\/\[0\.04\]:hover { background-color: rgba(0, 0, 0, 0.04) !important; }
-html:not(.dark) .hover\:bg-white\/\[0\.05\]:hover { background-color: rgba(0, 0, 0, 0.05) !important; }
-html:not(.dark) .hover\:bg-white\/\[0\.06\]:hover { background-color: rgba(0, 0, 0, 0.06) !important; }
-html:not(.dark) .hover\:bg-white\/\[0\.07\]:hover { background-color: rgba(0, 0, 0, 0.07) !important; }
-html:not(.dark) .hover\:bg-white\/\[0\.08\]:hover { background-color: rgba(0, 0, 0, 0.08) !important; }
 
 /* ── Light mode: layout root background ── */
 html:not(.dark) .bg-\[\#080808\] { background-color: #f0f0f4 !important; }

@@ -65,6 +65,7 @@ def booking_response(b) -> BookingResponse:
         start_date=str(b.check_in),
         end_date=str(b.check_out),
         status=b.status,
+        total_price=getattr(b, "total_price", None),
     )
 
 

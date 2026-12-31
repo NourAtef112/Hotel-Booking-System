@@ -1,5 +1,6 @@
 import { FormEvent, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import CustomSelect from '../../components/CustomSelect'
 import { useAuth } from '../../contexts/AuthContext'
 import { useNotifications } from '../../contexts/NotificationContext'
 import { adminApi, getErrorMessage } from '../../lib/apiClient'
@@ -8,8 +9,7 @@ import type { StaffMember, StaffRole } from '../../types/staff'
 
 const STAFF_KEY = ['admin', 'staff'] as const
 
-const selectCls =
-  'bg-white/[0.04] border border-white/[0.08] rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-primary/50 disabled:opacity-40'
+const roleOptions = (roles: readonly StaffRole[]) => roles.map((r) => ({ value: r, label: ROLE_LABEL[r] }))
 const inputCls =
   'w-full bg-white/[0.04] border border-white/[0.08] rounded-xl px-4 py-2.5 text-sm text-white placeholder-white/20 focus:outline-none focus:border-primary/50 focus:bg-white/[0.06] transition-all'
 
@@ -23,7 +23,7 @@ function PasswordNotice({ who, password, onDone }: { who: string; password: stri
         Temporary password for <span className="font-semibold">{who}</span>
       </p>
       <div className="flex items-center gap-2">
-        <code className="flex-1 px-3 py-2 rounded-lg bg-black/40 border border-white/[0.08] text-amber-300 font-mono text-sm" data-testid="temp-password">
+        <code className="flex-1 px-3 py-2 rounded-lg bg-white/[0.05] border border-white/[0.08] text-amber-300 font-mono text-sm" data-testid="temp-password">
           {password}
         </code>
         <button
@@ -73,9 +73,7 @@ function AddStaff({ roles, onCreated, onCancel }: {
           onChange={(e) => setFullName(e.target.value)} aria-label="Full name" />
         <input className={inputCls} placeholder="name@ejust.edu.eg" type="email" value={email} required
           onChange={(e) => setEmail(e.target.value)} aria-label="Email" />
-        <select className={inputCls} value={role} onChange={(e) => setRole(e.target.value as StaffRole)} aria-label="Role">
-          {roles.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-        </select>
+        <CustomSelect value={role} onChange={(v) => setRole(v as StaffRole)} options={roleOptions(roles)} ariaLabel="Role" />
       </div>
       <p className="text-[11px] text-white/35">{ROLE_DESCRIPTION[role]}</p>
       {create.isError && (
@@ -180,16 +178,16 @@ export default function Staff() {
                       <p className="text-[11px] text-white/35">{m.email}</p>
                     </td>
                     <td className="px-5 py-3">
-                      <select
-                        className={selectCls}
+                      <CustomSelect
+                        size="sm"
+                        className="w-36"
                         value={m.role}
                         disabled={self || locked || changeRole.isPending}
-                        aria-label={`Role for ${m.full_name}`}
+                        ariaLabel={`Role for ${m.full_name}`}
                         title={self ? "You can't change your own role" : locked ? 'Only an admin can change admin accounts' : ROLE_DESCRIPTION[m.role]}
-                        onChange={(e) => changeRole.mutate({ id: m.id, role: e.target.value as StaffRole })}
-                      >
-                        {(locked ? [m.role] : assignable).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
-                      </select>
+                        onChange={(v) => changeRole.mutate({ id: m.id, role: v as StaffRole })}
+                        options={roleOptions(locked ? [m.role] : assignable)}
+                      />
                     </td>
                     <td className="px-5 py-3">
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${

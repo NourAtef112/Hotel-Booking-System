@@ -60,6 +60,7 @@ const FIELD_LABEL: Record<string, string> = {
   room_number: 'Room number',
   type: 'Type',
   price_per_night: 'Price / night',
+  total_price: 'Total (EGP)',
   is_active: 'Active',
   email: 'Email',
   full_name: 'Name',

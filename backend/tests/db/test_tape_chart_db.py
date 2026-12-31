@@ -85,7 +85,7 @@ async def test_move_to_another_room_and_dates_is_audited(db_client, db_session, 
     entry = (await db_session.execute(
         select(AuditLog).where(AuditLog.entity_id == bk.id, AuditLog.action == "booking.update")
     )).scalar_one()
-    assert set(entry.after) == {"room_id", "check_in", "check_out"}
+    assert set(entry.after) == {"room_id", "check_in", "check_out", "total_price"}
 
 
 async def test_moving_onto_another_booking_is_a_conflict(db_client, db_session, desk, guest, today):

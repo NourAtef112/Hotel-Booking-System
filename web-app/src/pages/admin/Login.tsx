@@ -77,7 +77,7 @@ export default function Login() {
 
   return (
     <div className="min-h-screen bg-[#f5f0eb] flex items-center justify-center px-4">
-      <div className="bg-white rounded-2xl shadow-md p-8 w-full max-w-md">
+      <div className="bg-[#ffffff] rounded-2xl shadow-md p-8 w-full max-w-md">
         <div className="flex items-center gap-3 mb-6">
           <img src="/ejust_logo.png" alt="E-JUST" className="h-10 w-10 rounded-lg" />
           <span className="font-semibold text-lg text-gray-800">E-JUST Admin Portal</span>

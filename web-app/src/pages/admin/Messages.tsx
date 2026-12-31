@@ -26,7 +26,7 @@ function MessageCard({ message }: { message: ContactMessage }) {
   return (
     <div
       className="glass rounded-2xl overflow-hidden"
-      style={{ border: message.is_read ? '1px solid rgba(255,255,255,0.06)' : '1px solid rgba(207,33,49,0.45)' }}
+      style={{ border: message.is_read ? '1px solid rgb(var(--ink) / 0.06)' : '1px solid rgba(207,33,49,0.45)' }}
     >
       <button type="button" onClick={toggle} className="w-full flex items-center gap-4 px-5 py-4 text-left hover:bg-white/[0.04] transition-colors">
         {!message.is_read && <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" aria-label="Unread" />}

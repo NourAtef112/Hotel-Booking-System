@@ -55,7 +55,7 @@ async def test_manual_booking_round_trip(db_client, db_session, admin_user, admi
     booking_id = created.json()["id"]
 
     listed = await db_client.get("/api/admin/bookings", headers=admin_headers)
-    row = next(b for b in listed.json() if b["id"] == booking_id)
+    row = next(b for b in listed.json()["items"] if b["id"] == booking_id)
     assert row["guest_name"] == "Visiting Professor"
     assert row["guest_email"] == "prof@example.org"
     assert row["status"] == "confirmed"

@@ -1,11 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import ExportButton from '../../components/ExportButton'
 import { useTheme } from '../../contexts/ThemeContext'
 import { useCan } from '../../contexts/AuthContext'
-import { useAdminBookings, useAdminRooms, useUpdateBookingStatus } from '../../hooks/useAdminApi'
+import {
+  useAdminRooms, useBookingsPage, useFrontDeskToday, useOverviewStats, useRevenueSeries, useUpdateBookingStatus,
+} from '../../hooks/useAdminApi'
+import { getErrorMessage } from '../../lib/apiClient'
 import { useGlowCard } from '../../hooks/useGlowCard'
 import { exportMonthlyChartExcel, exportOverviewExcel, exportRevenueTrendExcel } from '../../lib/exportExcel'
-import { BOOKING_STATUS_LABEL, isStay, roomTypeColor, roomTypeLabel } from '../../lib/constants'
+import { BOOKING_STATUSES, BOOKING_STATUS_LABEL, roomTypeColor, roomTypeLabel, roomTypeText } from '../../lib/constants'
+import { PERIODS, isoDay, lastSixMonths, periodRange, type Period } from '../../lib/dates'
 import type { Booking, BookingStatus, Room } from '../../types/admin'
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -323,10 +328,10 @@ function AgendaPreviewModal({
 
   const room = roomMap.get(booking.room_id)
   const nights = calcNights(booking.start_date, booking.end_date)
-  const cost = room ? nights * room.price_per_night : null
+  const cost = booking.total_price ?? null
   const initials = booking.guest_name.split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase()
   const st = STATUS_STYLE[booking.status]
-  const statusLabel = booking.status.charAt(0).toUpperCase() + booking.status.slice(1)
+  const statusLabel = BOOKING_STATUS_LABEL[booking.status]
   const typeColor = roomTypeColor(room?.type ?? '')
 
   return (
@@ -382,7 +387,7 @@ function AgendaPreviewModal({
                 style={{ backgroundColor: `${typeColor}18` }}
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-                  style={{ color: typeColor }}>
+                  style={{ color: roomTypeText(room?.type ?? '') }}>
                   <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" /><polyline points="9 22 9 12 15 12 15 22" />
                 </svg>
               </div>
@@ -391,7 +396,7 @@ function AgendaPreviewModal({
                   {room ? `Room ${room.room_number}` : `Room #${booking.room_id}`}
                 </p>
                 <p className="text-xs text-white/35 capitalize">
-                  {room?.type ?? 'Unknown'}
+                  {room ? roomTypeLabel(room.type) : 'Unknown'}
                   {room ? ` · ${fmtEGP(room.price_per_night)}/night` : ''}
                 </p>
               </div>
@@ -464,17 +469,16 @@ function AgendaPreviewModal({
 // ─── Today's Agenda ──────────────────────────────────────────────────────────
 
 function TodayAgenda({
-  bookings,
+  checkIns,
+  checkOuts,
   roomMap,
   loading,
 }: {
-  bookings: Booking[]
+  checkIns: Booking[]
+  checkOuts: Booking[]
   roomMap: Map<number, Room>
   loading: boolean
 }) {
-  const today = new Date().toISOString().split('T')[0]
-  const checkIns  = bookings.filter(b => b.start_date === today && b.status !== 'cancelled')
-  const checkOuts = bookings.filter(b => b.end_date   === today && b.status !== 'cancelled')
   const isEmpty   = checkIns.length === 0 && checkOuts.length === 0
   const [preview, setPreview] = useState<Booking | null>(null)
 
@@ -603,22 +607,20 @@ function TodayAgenda({
 
 function PendingApprovals({
   bookings,
+  total,
   roomMap,
   loading,
 }: {
   bookings: Booking[]
+  /** All pending bookings; `bookings` may hold only the first ones. */
+  total: number
   roomMap: Map<number, Room>
   loading: boolean
 }) {
   const updateStatus = useUpdateBookingStatus()
   const canStatus = useCan('bookings.status')
+  // A booking just confirmed leaves the list before the refetch.
   const pending = bookings.filter(b => b.status === 'pending')
-
-  function calcNights(start: string, end: string) {
-    return Math.max(0, Math.round(
-      (new Date(end + 'T00:00:00').getTime() - new Date(start + 'T00:00:00').getTime()) / 86_400_000
-    ))
-  }
 
   return (
     <div className="glass rounded-2xl border border-white/[0.06] overflow-hidden"
@@ -638,7 +640,7 @@ function PendingApprovals({
         </div>
         {!loading && pending.length > 0 && (
           <span className="px-2 py-0.5 bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-semibold rounded-full">
-            {pending.length}
+            {total}
           </span>
         )}
       </div>
@@ -673,8 +675,7 @@ function PendingApprovals({
           pending.map(b => {
             const initials = b.guest_name.split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase()
             const room = roomMap.get(b.room_id)
-            const nights = calcNights(b.start_date, b.end_date)
-            const cost = room ? nights * room.price_per_night : null
+            const cost = b.total_price ?? null
             const isUpdating = updateStatus.isPending &&
               (updateStatus.variables as { id: number } | undefined)?.id === b.id
 
@@ -686,7 +687,7 @@ function PendingApprovals({
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-white truncate">{b.guest_name}</p>
                   <p className="text-xs text-white/35">
-                    Room {b.room_id} · {b.start_date} → {b.end_date}
+                    Room {room?.room_number ?? `#${b.room_id}`} · {b.start_date} → {b.end_date}
                     {cost !== null ? ` · ${fmtEGP(cost)}` : ''}
                   </p>
                 </div>
@@ -711,6 +712,11 @@ function PendingApprovals({
           })
         )}
       </div>
+      {!loading && total > bookings.length && (
+        <Link to="/admin/bookings" className="block px-5 py-3 border-t border-white/[0.06] text-xs text-white/40 hover:text-white/70 transition-colors">
+          Showing the {bookings.length} arriving soonest of {total}. See all in Bookings
+        </Link>
+      )}
     </div>
   )
 }
@@ -721,9 +727,17 @@ export default function Overview() {
   const { mode } = useTheme()
   const isDark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
 
-  const { data: bookings = [], isLoading: bLoad } = useAdminBookings()
-  const { data: rooms = [],    isLoading: rLoad } = useAdminRooms()
-  const isLoading = bLoad || rLoad
+  // Every figure is computed by the server over all bookings (backend/app/services/stats.py).
+  const [period, setPeriod] = useState<Period>('month')
+  const statsQuery = useOverviewStats(...periodRange(period))
+  const seriesQuery = useRevenueSeries(...lastSixMonths())
+  const { data: stats } = statsQuery
+  const { data: series } = seriesQuery
+  const { data: desk } = useFrontDeskToday()
+  const { data: pendingPage } = useBookingsPage({ status: 'pending', sort: 'check_in', order: 'asc', page_size: 50 })
+  const { data: recentPage } = useBookingsPage({ page_size: 7 })
+  const { data: rooms = [], isLoading: rLoad } = useAdminRooms()
+  const isLoading = rLoad || !stats || !series
 
   // Trigger animations only once data is ready
   const [chartsVisible, setChartsVisible] = useState(false)
@@ -733,66 +747,23 @@ export default function Overview() {
 
   const roomMap = useMemo(() => new Map(rooms.map(r => [r.id, r])), [rooms])
 
-  const counts = useMemo(() => ({
-    total:     bookings.length,
-    confirmed: bookings.filter(b => b.status === 'confirmed').length,
-    pending:   bookings.filter(b => b.status === 'pending').length,
-    checked_in:  bookings.filter(b => b.status === 'checked_in').length,
-    checked_out: bookings.filter(b => b.status === 'checked_out').length,
-    no_show:     bookings.filter(b => b.status === 'no_show').length,
-    cancelled: bookings.filter(b => b.status === 'cancelled').length,
-    rejected:  bookings.filter(b => b.status === 'rejected').length,
-    completed: bookings.filter(b => b.status === 'completed').length,
-  }), [bookings])
+  const counts = useMemo(() => {
+    const by = Object.fromEntries(BOOKING_STATUSES.map((s) => [s, stats?.counts[s] ?? 0])) as Record<BookingStatus, number>
+    return { ...by, total: Object.values(by).reduce((a, n) => a + n, 0) }
+  }, [stats])
 
-  const revenue = useMemo(() => {
-    let confirmed = 0, pending = 0
-    for (const b of bookings) {
-      const room = roomMap.get(b.room_id)
-      if (!room) continue
-      const amt = calcNights(b.start_date, b.end_date) * room.price_per_night
-      if (isStay(b.status)) confirmed += amt
-      else if (b.status === 'pending') pending += amt
-    }
-    return { confirmed, pending }
-  }, [bookings, roomMap])
+  const revenue = { confirmed: stats?.confirmed_revenue ?? 0, pending: stats?.pending_revenue ?? 0 }
 
-  const monthly = useMemo(() => {
-    const now = new Date()
-    return Array.from({ length: 6 }, (_, i) => {
-      const d = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1)
-      const [y, m] = [d.getFullYear(), d.getMonth()]
-      const mb = bookings.filter(b => {
-        const bd = new Date(b.start_date + 'T00:00:00')
-        return bd.getFullYear() === y && bd.getMonth() === m
-      })
-      const rev = mb.reduce((s, b) => {
-        const room = roomMap.get(b.room_id)
-        return s + (room ? calcNights(b.start_date, b.end_date) * room.price_per_night : 0)
-      }, 0)
-      return { label: MONTHS_SHORT[m], count: mb.length, revenue: rev }
-    })
-  }, [bookings, roomMap])
+  const monthly = useMemo(() => (series?.points ?? []).map((p) => ({
+    label: MONTHS_SHORT[Number(p.period.slice(5, 7)) - 1], count: p.arrivals, revenue: p.revenue,
+  })), [series])
 
-  const revenueByType = useMemo(() => {
-    const map: Record<string, number> = {}
-    for (const b of bookings) {
-      if (!isStay(b.status)) continue
-      const room = roomMap.get(b.room_id)
-      if (!room) continue
-      map[room.type] = (map[room.type] ?? 0) + calcNights(b.start_date, b.end_date) * room.price_per_night
-    }
-    return Object.entries(map).sort((a, b) => b[1] - a[1])
-  }, [bookings, roomMap])
+  const revenueByType = useMemo(
+    () => (series?.by_type ?? []).map((t): [string, number] => [t.type, t.revenue]), [series])
 
   const maxTypeRev = Math.max(...revenueByType.map(([, v]) => v), 1)
 
-  const recent = useMemo(() =>
-    [...bookings].sort((a, b) => b.id - a.id).slice(0, 7), [bookings])
-
-  const occupancy = counts.total > 0
-    ? Math.round(((counts.confirmed + counts.checked_in + counts.checked_out + counts.completed) / counts.total) * 100)
-    : 0
+  const recent = recentPage?.items ?? []
 
   const glowPipeline    = useGlowCard()
   const glowBarChart    = useGlowCard()
@@ -807,10 +778,12 @@ export default function Overview() {
 
   // ── Export helpers ───────────────────────────────────────────────────────────
 
-  const today = new Date().toISOString().split('T')[0]
+  const today = isoDay(new Date())
 
   async function exportOverviewReport() {
-    await exportOverviewExcel(counts, revenue, monthly, revenueByType, occupancy, `ejust-overview-report-${today}`)
+    if (!stats) return
+    const label = `${PERIODS.find((p) => p.key === period)!.label} (${stats.date_from} to ${isoDay(new Date(new Date(stats.date_to + 'T12:00:00').getTime() - 86_400_000))})`
+    await exportOverviewExcel(counts, revenue, monthly, revenueByType, { ...stats, label }, `ejust-overview-report-${today}`)
   }
 
   async function exportMonthlyChart() {
@@ -834,26 +807,61 @@ export default function Overview() {
         )}
       </div>
 
+      {(statsQuery.isError || seriesQuery.isError) && (
+        <p role="alert" className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-sm text-red-400">
+          {getErrorMessage(statsQuery.error ?? seriesQuery.error, 'Could not load the figures. Please refresh the page.')}
+        </p>
+      )}
+
+      {/* ── Performance for a period ─────────────────────────────────────── */}
+      <section aria-label="Performance" className="space-y-3">
+        <div role="group" aria-label="Period" className="inline-flex gap-1 p-1 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+          {PERIODS.map(({ key, label }) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={period === key}
+              onClick={() => setPeriod(key)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                period === key ? 'bg-white/[0.10] text-white' : 'text-white/40 hover:text-white/70'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatCard loading={isLoading} delay={40} label="Occupancy" target={Math.round(stats?.occupancy ?? 0)} suffix="%" accent="text-white"
+            sub={`${stats?.occupied_nights ?? 0} of ${stats?.available_nights ?? 0} room-nights`} />
+          <RevenueCard loading={isLoading} delay={80} label="Revenue" amount={stats?.revenue ?? 0} sub={`${stats?.sold_nights ?? 0} nights sold`}
+            accent="text-emerald-400" borderColor="border-emerald-500/[0.15]" bgColor="bg-emerald-500/[0.03]" />
+          <RevenueCard loading={isLoading} delay={120} label="Average daily rate" amount={stats?.adr ?? 0} sub="Per night sold"
+            accent="text-emerald-400" borderColor="border-emerald-500/[0.15]" bgColor="bg-emerald-500/[0.03]" />
+          <RevenueCard loading={isLoading} delay={160} label="Revenue per room-night" amount={stats?.revpar ?? 0} sub="Sold or not (RevPAR)"
+            accent="text-emerald-400" borderColor="border-emerald-500/[0.15]" bgColor="bg-emerald-500/[0.03]" />
+        </div>
+      </section>
+
       {/* ── Booking stat cards ───────────────────────────────────────────── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard loading={isLoading} delay={80}  label="Total Bookings" target={counts.total}     accent="text-white"       sub={`${rooms.length} rooms registered`} />
-        <StatCard loading={isLoading} delay={160} label="Confirmed"      target={counts.confirmed}  accent="text-emerald-400" sub={`${occupancy}% occupancy rate`} />
+        <StatCard loading={isLoading} delay={160} label="Confirmed"      target={counts.confirmed}  accent="text-emerald-400" sub={`${counts.checked_in} checked in now`} />
         <StatCard loading={isLoading} delay={240} label="Pending"        target={counts.pending}    accent="text-amber-400"   sub="Awaiting confirmation" />
         <StatCard loading={isLoading} delay={320} label="Cancelled"      target={counts.cancelled}  accent="text-red-400"     sub={`${counts.completed} completed`} />
       </div>
 
       {/* ── Today + Pending ──────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <TodayAgenda bookings={bookings} roomMap={roomMap} loading={isLoading} />
-        <PendingApprovals bookings={bookings} roomMap={roomMap} loading={isLoading} />
+        <TodayAgenda checkIns={desk?.arrivals ?? []} checkOuts={desk?.departures ?? []} roomMap={roomMap} loading={!desk || rLoad} />
+        <PendingApprovals bookings={pendingPage?.items ?? []} total={pendingPage?.total ?? 0} roomMap={roomMap} loading={!pendingPage || rLoad} />
       </div>
 
       {/* ── Revenue cards ─────────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <RevenueCard
           loading={isLoading} delay={400}
-          label="Confirmed Revenue" amount={revenue.confirmed}
-          sub="From confirmed & completed bookings"
+          label="Confirmed Revenue, all time" amount={revenue.confirmed}
+          sub="Every confirmed, in-house and finished stay"
           accent="text-emerald-400"
           borderColor="border-emerald-500/[0.15]"
           bgColor="bg-emerald-500/[0.03]"
@@ -897,7 +905,7 @@ export default function Overview() {
           <div className="flex items-start justify-between mb-5">
             <div>
               <p className="text-sm font-semibold text-white">Monthly Bookings</p>
-              <p className="text-xs text-white/30 mt-0.5">Check-ins per month</p>
+              <p className="text-xs text-white/30 mt-0.5">Arrivals per month, without cancellations and no-shows</p>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-mono text-white/20 bg-white/[0.03] px-2 py-1 rounded-lg border border-white/[0.05]">
@@ -979,7 +987,7 @@ export default function Overview() {
           <div className="flex items-start justify-between">
             <div>
               <p className="text-sm font-semibold text-white">Revenue Trend</p>
-              <p className="text-xs text-white/30 mt-0.5">Monthly confirmed revenue</p>
+              <p className="text-xs text-white/30 mt-0.5">Per month, counting each night in the month it falls in</p>
             </div>
             {!isLoading && <ExportButton variant="icon" label="Export revenue data" onClick={exportRevenueTrend} />}
           </div>
@@ -990,7 +998,7 @@ export default function Overview() {
 
           {!isLoading && revenueByType.length > 0 && (
             <div className="pt-4 border-t border-white/[0.05] space-y-3">
-              <p className="text-[11px] text-white/25 uppercase tracking-widest">By room type</p>
+              <p className="text-[11px] text-white/25 uppercase tracking-widest">By room type, last 6 months</p>
               {revenueByType.map(([type, amount], i) => (
                 <div key={type} className="space-y-1.5"
                   style={{ animation: chartsVisible ? `slideUpFast 0.4s ease ${i * 80}ms both` : 'none' }}>
@@ -1030,7 +1038,7 @@ export default function Overview() {
           </div>
 
           <div className="divide-y divide-white/[0.04] flex-1">
-            {isLoading
+            {!recentPage || rLoad
               ? Array.from({ length: 5 }).map((_, i) => (
                 <div key={i} className="px-5 py-3.5 flex items-center gap-3">
                   <div className="w-8 h-8 rounded-full bg-white/[0.06] animate-pulse flex-shrink-0" />
@@ -1055,8 +1063,8 @@ export default function Overview() {
                   const initials = b.guest_name.split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase()
                   const nights = calcNights(b.start_date, b.end_date)
                   const room = roomMap.get(b.room_id)
-                  const amt = room ? nights * room.price_per_night : null
-                  const statusLabel = b.status.charAt(0).toUpperCase() + b.status.slice(1)
+                  const amt = b.total_price ?? null
+                  const statusLabel = BOOKING_STATUS_LABEL[b.status]
 
                   return (
                     <div key={b.id}
@@ -1069,7 +1077,7 @@ export default function Overview() {
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-white truncate">{b.guest_name}</p>
                         <p className="text-xs text-white/30">
-                          Room {b.room_id} &middot; {nights}n &middot; {b.start_date}
+                          Room {room?.room_number ?? `#${b.room_id}`} &middot; {nights}n &middot; {b.start_date}
                         </p>
                       </div>
                       <div className="flex flex-col items-end gap-1 flex-shrink-0">

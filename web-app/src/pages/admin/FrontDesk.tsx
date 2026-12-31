@@ -3,7 +3,7 @@ import { useCan } from '../../contexts/AuthContext'
 import { useAdminRooms, useFrontDeskAction, useFrontDeskToday } from '../../hooks/useAdminApi'
 import { getErrorCode, getErrorMessage } from '../../lib/apiClient'
 import {
-  AVAILABILITY_LABEL, BOOKING_STATUS_BADGE, BOOKING_STATUS_LABEL, HK_STATUS_BADGE, HK_STATUS_LABEL, roomTypeColor,
+  AVAILABILITY_LABEL, BOOKING_STATUS_BADGE, BOOKING_STATUS_LABEL, HK_STATUS_BADGE, HK_STATUS_LABEL, roomTypeText,
   roomTypeLabel,
 } from '../../lib/constants'
 import type { Booking, FrontDeskAction, Room } from '../../types/admin'
@@ -57,7 +57,6 @@ function BookingRow({ booking, room, actions, note }: {
   }, [armed])
 
   const busy = run.isPending
-  const color = room ? roomTypeColor(room.type) : '#B30000'
   const n = nights(booking.start_date, booking.end_date)
 
   const click = (a: RowAction) => {
@@ -71,7 +70,7 @@ function BookingRow({ booking, room, actions, note }: {
       data-testid={`fd-row-${booking.id}`}>
       <div className="w-14 shrink-0">
         <p className="text-base font-semibold text-white leading-none">{room?.room_number ?? `#${booking.room_id}`}</p>
-        <p className="text-[10px] mt-1 font-medium" style={{ color }}>{room ? roomTypeLabel(room.type) : 'Room'}</p>
+        <p className="text-[10px] mt-1 font-medium" style={{ color: room ? roomTypeText(room.type) : undefined }}>{room ? roomTypeLabel(room.type) : 'Room'}</p>
         {room?.availability && room.availability !== 'in_service' ? (
           <p className="text-[10px] mt-1 font-semibold text-red-300" data-testid="room-hk">{AVAILABILITY_LABEL[room.availability]}</p>
         ) : room?.hk_status && booking.status !== 'checked_in' && booking.status !== 'checked_out' && (

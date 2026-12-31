@@ -199,9 +199,9 @@ async def _guest_with_stays(session, admin_user, name, email, stays, price=500, 
     guest = Guest(full_name=name, email=email, **extra)
     session.add(guest)
     await session.flush()
-    for i, (offset, status) in enumerate(stays):
+    for offset, status in stays:
         await make_booking(session, user=admin_user, room=room, check_in=days_from_today(offset),
-                           nights=2, status=status, guest_id=guest.id, total_price=0 if i == 0 else None)
+                           nights=2, status=status, guest_id=guest.id)
     return guest
 
 
@@ -220,7 +220,7 @@ async def test_guest_directory_stats_search_and_paging(db_client, db_session, ad
     assert page["totals"]["guests"] >= 3
 
     row = next(g for g in page["items"] if g["id"] == ali.id)
-    # Counted: the completed + confirmed stays. Legacy price 0 falls back to nights × rate.
+    # Counted: the completed + confirmed stays.
     assert (row["stays"], row["nights"], row["spent"]) == (2, 4, 2000.0)
     assert (row["confirmed"], row["pending"]) == (1, 1)
     assert row["last_visit"] == days_from_today(12).isoformat()
@@ -267,7 +267,7 @@ async def test_guest_detail_and_pii_reveal(db_client, db_session, admin_headers,
 
 async def test_bookings_list_reads_from_guest_profile(db_client, db_session, admin_headers, admin_user):
     guest = await _guest_with_stays(db_session, admin_user, "Profile Name", "p@example.org", [(70, "confirmed")])
-    listed = (await db_client.get("/api/admin/bookings", headers=admin_headers)).json()
+    listed = (await db_client.get("/api/admin/bookings", headers=admin_headers)).json()["items"]
     row = next(b for b in listed if b["guest_id"] == guest.id)
     assert row["guest_name"] == "Profile Name" and row["guest_email"] == "p@example.org"
 

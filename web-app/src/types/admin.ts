@@ -47,6 +47,68 @@ export interface Booking {
   start_date: string
   end_date: string
   status: BookingStatus
+  /** EGP for the whole stay, at the rate it was booked at. */
+  total_price?: number | null
+}
+
+export type BookingSort = 'created' | 'check_in' | 'check_out' | 'guest'
+
+export interface BookingQuery {
+  status?: BookingStatus
+  q?: string
+  /** Arrival date bounds, both included. */
+  date_from?: string
+  date_to?: string
+  sort?: BookingSort
+  order?: 'asc' | 'desc'
+  page?: number
+  page_size?: number
+}
+
+export interface BookingPage {
+  items: Booking[]
+  /** Bookings matching the filters. */
+  total: number
+  page: number
+  page_size: number
+  /** All bookings by status, whatever the filters. */
+  counts: Partial<Record<BookingStatus, number>>
+}
+
+/** GET /api/admin/stats/overview for [date_from, date_to). Definitions: backend/app/services/stats.py. */
+export interface OverviewStats {
+  date_from: string
+  date_to: string
+  rooms: number
+  available_nights: number
+  occupied_nights: number
+  sold_nights: number
+  /** Percent. */
+  occupancy: number
+  revenue: number
+  adr: number
+  revpar: number
+  /** Every booking ever, by status. */
+  counts: Partial<Record<BookingStatus, number>>
+  confirmed_revenue: number
+  pending_revenue: number
+}
+
+export interface RevenueSeries {
+  date_from: string
+  date_to: string
+  granularity: 'month' | 'day'
+  points: { period: string; arrivals: number; revenue: number }[]
+  by_type: { type: string; revenue: number }[]
+}
+
+/** GET /api/admin/rooms/{id}/activity */
+export interface RoomActivity {
+  total: number
+  revenue: number
+  occupied_today: boolean
+  upcoming: Booking[]
+  recent: Booking[]
 }
 
 export interface ManualBookingCreate {

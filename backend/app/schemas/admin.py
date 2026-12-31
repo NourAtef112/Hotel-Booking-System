@@ -82,7 +82,7 @@ class BookingResponse(BaseModel):
     """
     Response for:
     - POST /api/admin/bookings/manual  (created booking)
-    - GET  /api/admin/bookings         (list of all bookings)
+    - GET  /api/admin/bookings         (rows of BookingPage)
     - PATCH /api/admin/bookings/{id}/status
     """
 
@@ -99,9 +99,22 @@ class BookingResponse(BaseModel):
     start_date: str
     end_date: str
     status: BookingStatus
+    total_price: float | None = None   # EGP for the whole stay
 
     # Pydantic v2: allows reading directly from SQLAlchemy model instances
     model_config = {"from_attributes": True}
+
+
+BookingSort = Literal["created", "check_in", "check_out", "guest"]
+
+
+class BookingPage(BaseModel):
+    """GET /api/admin/bookings"""
+    items: list[BookingResponse]
+    total: int                 # bookings matching the filters
+    page: int
+    page_size: int
+    counts: dict[str, int]     # all bookings by status, whatever the filters
 
 
 class BookingStatusUpdate(BaseModel):

@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
+import CustomSelect from '../../components/CustomSelect'
 import { useAuth } from '../../contexts/AuthContext'
 import { useHousekeepingBoard, useHousekeepingChange } from '../../hooks/useAdminApi'
 import { getErrorMessage } from '../../lib/apiClient'
 import {
   AVAILABILITY_LABEL, HK_STATUSES, HK_STATUS_ACTION, HK_STATUS_BADGE, HK_STATUS_LABEL, TASK_KIND_LABEL,
-  TASK_STATUS_LABEL, isReady, roomTypeColor, roomTypeLabel,
+  TASK_STATUS_LABEL, isReady, roomTypeLabel, roomTypeText,
 } from '../../lib/constants'
 import type { HKStatus, RoomAvailability } from '../../types/admin'
 import type { BoardRoom, HKTask, HousekeepingBoard } from '../../types/housekeeping'
@@ -32,7 +33,8 @@ function fmtTime(iso: string | null): string {
 
 const BTN = 'min-h-[2.5rem] px-3 rounded-xl text-xs font-semibold border transition-all disabled:opacity-40 disabled:cursor-not-allowed'
 const GHOST = `${BTN} text-white/70 bg-white/[0.05] border-white/[0.10] hover:bg-white/[0.10]`
-const FIELD = 'w-full bg-white/[0.04] border border-white/[0.10] rounded-xl px-3 py-2 text-sm text-white placeholder-white/25 focus:outline-none focus:border-primary/50 [color-scheme:dark]'
+const FIELD = 'w-full bg-white/[0.04] border border-white/[0.08] rounded-xl px-4 py-2.5 text-sm text-white placeholder-white/25 focus:outline-none focus:border-primary/50 transition-all'
+const assignees = (staff: HousekeepingBoard['staff']) => [{ value: '', label: 'Unassigned' }, ...staff.map((s) => ({ value: String(s.id), label: s.name }))]
 
 // ─── Task row ─────────────────────────────────────────────────────────────────
 
@@ -68,12 +70,9 @@ function TaskRow({ task, staff, canUpdate }: { task: HKTask; staff: Housekeeping
             onClick={() => set({ kind: 'task', id: task.id, data: { status: 'done' } })}>
             {task.kind === 'inspection' ? 'Passed' : 'Done'}
           </button>
-          <select aria-label="Assign to" disabled={busy} value={task.assigned_to ?? ''}
-            onChange={(e) => set({ kind: 'task', id: task.id, data: { assigned_to: e.target.value ? Number(e.target.value) : null } })}
-            className="min-h-[2.5rem] bg-white/[0.04] border border-white/[0.10] rounded-xl px-2 text-xs text-white/70 [color-scheme:dark]">
-            <option value="">Unassigned</option>
-            {staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
+          <CustomSelect ariaLabel="Assign to" size="sm" className="w-36 h-10" disabled={busy}
+            value={String(task.assigned_to ?? '')} options={assignees(staff)}
+            onChange={(v) => set({ kind: 'task', id: task.id, data: { assigned_to: v ? Number(v) : null } })} />
           {(task.kind === 'pickup' || task.kind === 'inspection') && (
             <button disabled={busy} className={`${BTN} text-white/40 border-transparent hover:text-red-300`}
               onClick={() => set({ kind: 'task', id: task.id, data: { status: 'cancelled' } })}>
@@ -103,7 +102,6 @@ function RoomCard({ room, staff }: { room: BoardRoom; staff: HousekeepingBoard['
 
   const out = room.availability !== 'in_service'
   const blocked = room.block_today
-  const color = roomTypeColor(room.type)
   const tasks = [...room.tasks].sort((a, b) => Number(OPEN(b)) - Number(OPEN(a)))
 
   const done = () => { setPanel('none'); setTaskNotes(''); setTaskAssignee(''); setReason('') }
@@ -123,7 +121,7 @@ function RoomCard({ room, staff }: { room: BoardRoom; staff: HousekeepingBoard['
         <div className="flex-1 min-w-0">
           <div className="flex items-baseline gap-2">
             <h2 className="text-xl font-semibold text-white leading-none">{room.room_number}</h2>
-            <span className="text-[11px] font-medium" style={{ color }}>{roomTypeLabel(room.type)}</span>
+            <span className="text-[11px] font-medium" style={{ color: roomTypeText(room.type) }}>{roomTypeLabel(room.type)}</span>
           </div>
           <p className="text-xs text-white/45 mt-1 truncate">
             {room.occupied ? <>Occupied · {room.guest_name}</> : 'Vacant'}
@@ -195,14 +193,9 @@ function RoomCard({ room, staff }: { room: BoardRoom; staff: HousekeepingBoard['
         <form className="space-y-2 rounded-xl border border-white/[0.08] p-3" aria-label={`New task for room ${room.room_number}`}
           onSubmit={(e) => { e.preventDefault(); submitTask() }}>
           <div className="grid grid-cols-2 gap-2">
-            <select className={FIELD} value={taskKind} onChange={(e) => setTaskKind(e.target.value as 'pickup' | 'inspection')} aria-label="Task">
-              <option value="pickup">Pickup</option>
-              <option value="inspection">Inspection</option>
-            </select>
-            <select className={FIELD} value={taskAssignee} onChange={(e) => setTaskAssignee(e.target.value)} aria-label="Assign to">
-              <option value="">Unassigned</option>
-              {staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
+            <CustomSelect value={taskKind} onChange={(v) => setTaskKind(v as 'pickup' | 'inspection')} ariaLabel="Task"
+              options={[{ value: 'pickup', label: 'Pickup' }, { value: 'inspection', label: 'Inspection' }]} />
+            <CustomSelect value={taskAssignee} onChange={setTaskAssignee} options={assignees(staff)} ariaLabel="Assign to" />
           </div>
           <input className={FIELD} placeholder="Note (e.g. extra towels)" value={taskNotes} maxLength={1000}
             onChange={(e) => setTaskNotes(e.target.value)} aria-label="Note" />
@@ -216,10 +209,11 @@ function RoomCard({ room, staff }: { room: BoardRoom; staff: HousekeepingBoard['
       {panel === 'block' && (
         <form className="space-y-2 rounded-xl border border-red-500/20 p-3" aria-label={`Take room ${room.room_number} out`}
           onSubmit={(e) => { e.preventDefault(); submitBlock() }}>
-          <select className={FIELD} value={blockKind} onChange={(e) => setBlockKind(e.target.value as RoomAvailability)} aria-label="Availability">
-            <option value="out_of_order">Out of order (needs repair)</option>
-            <option value="out_of_service">Out of service (not sold, still usable)</option>
-          </select>
+          <CustomSelect value={blockKind} onChange={(v) => setBlockKind(v as RoomAvailability)} ariaLabel="Availability"
+            options={[
+              { value: 'out_of_order', label: 'Out of order (needs repair)' },
+              { value: 'out_of_service', label: 'Out of service (not sold, still usable)' },
+            ]} />
           <input className={FIELD} placeholder="Reason (required)" value={reason} maxLength={300} required
             onChange={(e) => setReason(e.target.value)} aria-label="Reason" />
           <div className="flex gap-2 justify-end">
@@ -286,7 +280,7 @@ export default function Housekeeping() {
             {isFetching ? 'Refreshing…' : `Updated ${fmtTime(new Date(dataUpdatedAt).toISOString())}`}
           </span>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Room…" aria-label="Search rooms" inputMode="search"
-            className="flex-1 sm:w-40 bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2 text-sm text-white placeholder-white/25 focus:outline-none focus:border-primary/50" />
+            className="flex-1 sm:w-40 bg-white/[0.04] border border-white/[0.08] rounded-xl px-4 py-2.5 text-sm text-white placeholder-white/25 focus:outline-none focus:border-primary/50" />
         </div>
       </div>
 

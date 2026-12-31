@@ -1,8 +1,8 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useNotifications } from '../contexts/NotificationContext'
 import { adminApi, getErrorCode, getErrorMessage } from '../lib/apiClient'
 import type {
-  Booking, BookingStatus, BookingUpdate, ContactMessage, FrontDeskAction, GuestQuery, HKStatus, RoomAvailability, ManualBookingCreate, Room, RoomCreate, RoomUpdate,
+  Booking, BookingPage, BookingQuery, BookingStatus, BookingUpdate, ContactMessage, FrontDeskAction, GuestQuery, HKStatus, RoomAvailability, ManualBookingCreate, Room, RoomCreate, RoomUpdate,
 } from '../types/admin'
 import type { HKTaskCreate, HKTaskUpdate, RoomBlockCreate, RoomBlockUpdate } from '../types/housekeeping'
 import type { SearchResults } from '../types/search'
@@ -45,11 +45,60 @@ export function useAdminRooms() {
   })
 }
 
-export function useAdminBookings() {
+const BOOKING_PAGES_KEY = [...BOOKINGS_KEY, 'page'] as const
+const UNAVAILABLE_KEY = [...BOOKINGS_KEY, 'unavailable'] as const
+
+// Everything below is under BOOKINGS_KEY, so any booking change refreshes it.
+
+/** One page of bookings; filtering, sorting and paging happen on the server. */
+export function useBookingsPage(query: BookingQuery) {
   return useQuery({
-    queryKey: BOOKINGS_KEY,
-    queryFn: () => adminApi.getBookings().then((r) => r.data),
+    queryKey: [...BOOKING_PAGES_KEY, query],
+    queryFn: () => adminApi.getBookings(query).then((r) => r.data),
+    placeholderData: keepPreviousData,
   })
+}
+
+export function useOverviewStats(dateFrom: string, dateTo: string) {
+  return useQuery({
+    queryKey: [...BOOKINGS_KEY, 'stats', 'overview', dateFrom, dateTo],
+    queryFn: () => adminApi.getOverviewStats(dateFrom, dateTo).then((r) => r.data),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useRevenueSeries(dateFrom: string, dateTo: string) {
+  return useQuery({
+    queryKey: [...BOOKINGS_KEY, 'stats', 'revenue', dateFrom, dateTo],
+    queryFn: () => adminApi.getRevenueSeries(dateFrom, dateTo).then((r) => r.data),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useRoomActivity(roomId: number) {
+  return useQuery({
+    queryKey: [...BOOKINGS_KEY, 'room', roomId],
+    queryFn: () => adminApi.getRoomActivity(roomId).then((r) => r.data),
+  })
+}
+
+/** Ids of rooms that can't be sold for the stay; asks only once both dates make sense. */
+export function useUnavailableRooms(dateFrom: string, dateTo: string) {
+  return useQuery({
+    queryKey: [...UNAVAILABLE_KEY, dateFrom, dateTo],
+    queryFn: () => adminApi.getUnavailableRooms(dateFrom, dateTo).then((r) => r.data),
+    enabled: !!dateFrom && !!dateTo && dateTo > dateFrom,
+  })
+}
+
+/** Change one booking in every loaded page before the server answers; returns the undo. */
+async function patchBooking(qc: QueryClient, id: number, change: Partial<Booking>): Promise<() => void> {
+  await qc.cancelQueries({ queryKey: BOOKING_PAGES_KEY })
+  const before = qc.getQueriesData<BookingPage>({ queryKey: BOOKING_PAGES_KEY })
+  qc.setQueriesData<BookingPage>({ queryKey: BOOKING_PAGES_KEY }, (page) =>
+    page && { ...page, items: page.items.map((b) => (b.id === id ? { ...b, ...change } : b)) },
+  )
+  return () => before.forEach(([key, page]) => qc.setQueryData(key, page))
 }
 
 export function useCreateRoom() {
@@ -89,28 +138,7 @@ export function useCreateManualBooking() {
     mutationFn: (data: ManualBookingCreate) =>
       adminApi.createManualBooking(data).then((r) => r.data),
 
-    onMutate: async (newBooking) => {
-      await qc.cancelQueries({ queryKey: BOOKINGS_KEY })
-      const snapshot = qc.getQueryData<Booking[]>(BOOKINGS_KEY) ?? []
-      const tempId = -Date.now()
-
-      qc.setQueryData<Booking[]>(BOOKINGS_KEY, [
-        ...snapshot,
-        { id: tempId, ...shownFields(newBooking), status: 'confirmed' as const },
-      ])
-      return { snapshot, tempId }
-    },
-
-    onSuccess: (serverBooking, _vars, ctx) => {
-      qc.setQueryData<Booking[]>(BOOKINGS_KEY, (old = []) =>
-        old.map((b) => (b.id === ctx?.tempId ? serverBooking : b)),
-      )
-      notifyNewBooking(serverBooking)
-    },
-
-    onError: (_err, _vars, ctx) => {
-      qc.setQueryData(BOOKINGS_KEY, ctx?.snapshot ?? [])
-    },
+    onSuccess: notifyNewBooking,
 
     onSettled: () => {
       qc.invalidateQueries({ queryKey: BOOKINGS_KEY })
@@ -126,18 +154,8 @@ export function useUpdateBooking() {
     mutationFn: ({ id, data }: { id: number; data: BookingUpdate }) =>
       adminApi.updateBooking(id, data).then((r) => r.data),
 
-    onMutate: async ({ id, data }) => {
-      await qc.cancelQueries({ queryKey: BOOKINGS_KEY })
-      const snapshot = qc.getQueryData<Booking[]>(BOOKINGS_KEY)
-      qc.setQueryData<Booking[]>(BOOKINGS_KEY, (old = []) =>
-        old.map((b) => (b.id === id ? { ...b, ...shownFields(data) } : b)),
-      )
-      return { snapshot }
-    },
-
-    onError: (_err, _vars, ctx) => {
-      qc.setQueryData(BOOKINGS_KEY, ctx?.snapshot)
-    },
+    onMutate: async ({ id, data }) => ({ undo: await patchBooking(qc, id, shownFields(data)) }),
+    onError: (_err, _vars, ctx) => ctx?.undo(),
 
     onSettled: () => {
       qc.invalidateQueries({ queryKey: BOOKINGS_KEY })
@@ -243,21 +261,14 @@ export function useUpdateBookingStatus() {
     mutationFn: ({ id, status }: { id: number; status: BookingStatus }) =>
       adminApi.updateBookingStatus(id, status).then((r) => r.data),
 
-    onMutate: async ({ id, status }) => {
-      await qc.cancelQueries({ queryKey: BOOKINGS_KEY })
-      const snapshot = qc.getQueryData<Booking[]>(BOOKINGS_KEY)
-      qc.setQueryData<Booking[]>(BOOKINGS_KEY, (old = []) =>
-        old.map((b) => (b.id === id ? { ...b, status } : b)),
-      )
-      return { snapshot }
-    },
+    onMutate: async ({ id, status }) => ({ undo: await patchBooking(qc, id, { status }) }),
 
     onSuccess: (serverBooking) => {
       notifyStatusChange(serverBooking)
     },
 
     onError: (err, { id }, ctx) => {
-      qc.setQueryData(BOOKINGS_KEY, ctx?.snapshot)
+      ctx?.undo()
       showError(`Booking #${id} not updated`, getErrorMessage(err))
     },
 
@@ -361,6 +372,7 @@ export function useRoomBlockChange() {
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: BLOCKS_KEY })
+      qc.invalidateQueries({ queryKey: UNAVAILABLE_KEY })
       qc.invalidateQueries({ queryKey: HK_KEY })
       qc.invalidateQueries({ queryKey: ['admin', 'audit'] })
     },

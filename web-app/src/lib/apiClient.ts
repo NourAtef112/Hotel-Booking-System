@@ -1,7 +1,7 @@
 import axios from 'axios'
 import { endSession, getToken } from './auth'
 import type {
-  Booking, BookingStatus, BookingUpdate, ContactMessage, FrontDeskAction, FrontDeskToday, GuestDetail, HKStatus, RoomAvailability, GuestPage, GuestPII, GuestQuery, ManualBookingCreate, Room,
+  Booking, BookingPage, BookingQuery, BookingStatus, BookingUpdate, ContactMessage, OverviewStats, RevenueSeries, RoomActivity, FrontDeskAction, FrontDeskToday, GuestDetail, HKStatus, RoomAvailability, GuestPage, GuestPII, GuestQuery, ManualBookingCreate, Room,
   RoomCreate, RoomUpdate,
 } from '../types/admin'
 import type { Me, RoleInfo, StaffCreate, StaffCreated, StaffMember, StaffUpdate } from '../types/staff'
@@ -108,10 +108,17 @@ export const adminApi = {
   getRooms: (skip = 0, limit = 200) =>
     http.get<Room[]>('/api/admin/rooms', { params: { skip, limit } }),
 
-  getBookings: (skip = 0, limit = 100) =>
-    http.get<Booking[]>('/api/admin/bookings', { params: { skip, limit } }),
+  getBookings: (query: BookingQuery) => http.get<BookingPage>('/api/admin/bookings', { params: query }),
 
-  /** Bookings that hold a room on any day in [dateFrom, dateTo). */
+  getOverviewStats: (dateFrom: string, dateTo: string) =>
+    http.get<OverviewStats>('/api/admin/stats/overview', { params: { date_from: dateFrom, date_to: dateTo } }),
+  getRevenueSeries: (dateFrom: string, dateTo: string, granularity: 'month' | 'day' = 'month') =>
+    http.get<RevenueSeries>('/api/admin/stats/revenue', { params: { date_from: dateFrom, date_to: dateTo, granularity } }),
+  getRoomActivity: (id: number) => http.get<RoomActivity>(`/api/admin/rooms/${id}/activity`),
+  /** Rooms that can't be sold for a stay: booked, blocked or out of order. */
+  getUnavailableRooms: (dateFrom: string, dateTo: string) =>
+    http.get<number[]>('/api/admin/rooms/unavailable', { params: { date_from: dateFrom, date_to: dateTo } }),
+
   search: (q: string, signal?: AbortSignal) => http.get<SearchResults>('/api/admin/search', { params: { q }, signal }),
 
   getBooking: (id: number) => http.get<Booking>(`/api/admin/bookings/${id}`),
@@ -121,6 +128,7 @@ export const adminApi = {
   clearNotifications: (upTo: number) => http.post('/api/admin/notifications/clear', { up_to_id: upTo }),
   dismissNotification: (id: number) => http.post(`/api/admin/notifications/${id}/dismiss`),
 
+  /** Bookings that hold a room on any day in [dateFrom, dateTo). */
   getCalendarBookings: (dateFrom: string, dateTo: string) =>
     http.get<Booking[]>('/api/admin/bookings/calendar', { params: { date_from: dateFrom, date_to: dateTo } }),
 

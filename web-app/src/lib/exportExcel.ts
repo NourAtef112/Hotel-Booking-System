@@ -110,7 +110,7 @@ async function download(wb: ExcelJS.Workbook, filename: string) {
 export async function exportBookingsExcel(
   bookings: {
     id: number; guest_name: string; guest_email?: string | null; guest_phone?: string | null
-    room_id: number; start_date: string; end_date: string; status: string
+    room_id: number; start_date: string; end_date: string; status: string; total_price?: number | null
   }[],
   roomMap: Map<number, { room_number: string; type: string; price_per_night: number }>,
   filename: string,
@@ -140,7 +140,7 @@ export async function exportBookingsExcel(
     const nights = Math.max(0, Math.round(
       (new Date(b.end_date + 'T00:00:00').getTime() - new Date(b.start_date + 'T00:00:00').getTime()) / 86_400_000,
     ))
-    const cost = room ? nights * room.price_per_night : null
+    const cost = b.total_price ?? null
     const stripe = idx % 2 === 1
 
     const row = ws.addRow([
@@ -154,7 +154,7 @@ export async function exportBookingsExcel(
       b.end_date,
       nights,
       BOOKING_STATUS_LABEL[b.status as BookingStatus] ?? b.status,
-      room ? room.price_per_night : '',
+      cost !== null && nights > 0 ? Math.round(cost / nights) : '',
       cost !== null ? Math.round(cost) : '',
     ])
 
@@ -218,7 +218,7 @@ export async function exportOverviewExcel(
   revenue: { confirmed: number; pending: number },
   monthly: { label: string; count: number; revenue: number }[],
   revenueByType: [string, number][],
-  occupancy: number,
+  period: { label: string; occupancy: number; revenue: number; adr: number; revpar: number },
   filename: string,
 ) {
   const ExcelJS = (await import('exceljs')).default
@@ -262,7 +262,18 @@ export async function exportOverviewExcel(
     ['Rejected', counts.rejected ?? 0],
     ['Cancelled', counts.cancelled],
     ['Completed', counts.completed],
-    ['Occupancy Rate', `${occupancy}%`],
+  ])
+  ws.addRow([])
+
+  // ── Performance in the chosen period
+  addSectionHead(ws, `  PERFORMANCE: ${period.label.toUpperCase()}`, COLS)
+  const ph = ws.addRow(['Metric', 'Value', ''])
+  styleHeaderRow(ph, C.sectionBg, C.sectionText, 9)
+  kv([
+    ['Occupancy', `${period.occupancy}%`],
+    ['Revenue (EGP)', Math.round(period.revenue)],
+    ['Average daily rate (EGP)', Math.round(period.adr)],
+    ['Revenue per available room-night (EGP)', Math.round(period.revpar)],
   ])
   ws.addRow([])
 
@@ -311,7 +322,7 @@ export async function exportOverviewExcel(
   const th = ws.addRow(['Room Type', 'Revenue (EGP)', ''])
   styleHeaderRow(th, C.sectionBg, C.sectionText, 9)
   revenueByType.forEach(([type, amt], i) => {
-    const r = ws.addRow([type.charAt(0).toUpperCase() + type.slice(1), Math.round(amt), ''])
+    const r = ws.addRow([roomTypeLabel(type), Math.round(amt), ''])
     r.height = 21
     const bg = i % 2 === 0 ? C.white : C.stripeBg
     r.eachCell({ includeEmpty: true }, (c) => { fill(c, bg); thinBorder(c) })
@@ -400,7 +411,7 @@ export async function exportRevenueTrendExcel(
   const h2 = ws.addRow(['Room Type', 'Revenue (EGP)'])
   styleHeaderRow(h2, C.brandRed, C.white, 10)
   revenueByType.forEach(([type, amt], i) => {
-    const r = ws.addRow([type.charAt(0).toUpperCase() + type.slice(1), Math.round(amt)])
+    const r = ws.addRow([roomTypeLabel(type), Math.round(amt)])
     r.height = 22
     r.eachCell({ includeEmpty: true }, (c) => { fill(c, i % 2 === 0 ? C.white : C.stripeBg); thinBorder(c) })
     r.getCell(1).font = { bold: true, size: 10 }

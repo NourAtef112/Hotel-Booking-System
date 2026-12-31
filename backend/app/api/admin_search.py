@@ -29,6 +29,7 @@ from app.api.v1.auth import get_current_staff
 from app.core.database import get_db
 from app.core.permissions import Perm, is_staff, permissions_for
 from app.models.models import Booking, Guest, Room, User
+from app.repositories.booking_search import booking_conditions, booking_id_in, like, only_digits, phone_pattern
 from app.services.guest_display import booking_response
 
 router = APIRouter(tags=["admin-search"])
@@ -77,21 +78,6 @@ class SearchResults(BaseModel):
     staff: list[StaffHit] = []
 
 
-def _like(term: str) -> str:
-    """A case-insensitive 'contains' pattern with the user's % and _ taken literally."""
-    escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    return f"%{escaped}%"
-
-
-def _only_digits(column):
-    """A phone column with spaces, dashes and + removed, so "+20 100 555" matches "20100555"."""
-    return func.regexp_replace(column, r"\D", "", "g")
-
-
-def _digits(term: str) -> str:
-    return "".join(c for c in term if c.isdigit())
-
-
 @router.get("/search", response_model=SearchResults)
 async def search(
     q: str = Query(default="", max_length=100),
@@ -100,30 +86,21 @@ async def search(
 ) -> SearchResults:
     term = q.strip()
     out = SearchResults(q=term)
-    id_term = term[1:] if term.startswith("#") else term
-    booking_id = int(id_term) if id_term.isdigit() and len(id_term) <= 9 else None
+    booking_id = booking_id_in(term)
     if len(term) < MIN_TEXT and booking_id is None:
         return out
 
     perms = permissions_for(user.role)
-    pat = _like(term)
-    phone = _digits(term)
-    phone_pat = f"%{phone}%" if len(phone) >= 4 else None    # digits only: no wildcards possible
+    pat = like(term)
+    phone_pat = phone_pattern(term)
 
     if Perm.BOOKINGS_VIEW in perms:
-        conds = [Guest.full_name.ilike(pat, escape="\\"), Guest.email.ilike(pat, escape="\\"),
-                 User.full_name.ilike(pat, escape="\\"), User.email.ilike(pat, escape="\\"),
-                 Room.room_number.ilike(pat, escape="\\")]
-        if phone_pat:
-            conds += [_only_digits(Guest.phone).like(phone_pat), _only_digits(Booking.phone_number).like(phone_pat)]
-        if booking_id is not None:
-            conds.append(Booking.id == booking_id)
         rows = (await session.execute(
             select(Booking)
             .join(Room, Room.id == Booking.room_id)
             .outerjoin(Guest, Guest.id == Booking.guest_id)
             .outerjoin(User, User.id == Booking.user_id)
-            .where(or_(*conds))
+            .where(or_(*booking_conditions(term)))
             # An exact id first, then the most recent stays.
             .order_by((Booking.id == (booking_id or -1)).desc(), Booking.check_in.desc())
             .limit(LIMIT)
@@ -137,7 +114,7 @@ async def search(
         conds = [Guest.full_name.ilike(pat, escape="\\"), Guest.email.ilike(pat, escape="\\"),
                  Guest.university_id.ilike(pat, escape="\\")]
         if phone_pat:
-            conds.append(_only_digits(Guest.phone).like(phone_pat))
+            conds.append(only_digits(Guest.phone).like(phone_pat))
         if Perm.GUESTS_VIEW_PII in perms:
             conds.append(Guest.national_id == term)
         rows = (await session.execute(

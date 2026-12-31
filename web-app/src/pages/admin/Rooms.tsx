@@ -3,12 +3,12 @@ import { useSearchParams } from 'react-router-dom'
 import CustomSelect from '../../components/CustomSelect'
 import { useCan } from '../../contexts/AuthContext'
 import HistoryList from '../../components/HistoryList'
-import { useAdminBookings, useAdminRooms, useCreateRoom, useDeleteRoom, useUpdateRoom } from '../../hooks/useAdminApi'
+import { useAdminRooms, useCreateRoom, useDeleteRoom, useRoomActivity, useUpdateRoom } from '../../hooks/useAdminApi'
 import {
-  BOOKING_STATUS_BADGE as STATUS_BADGE, ROOM_TYPE_LABEL, ROOM_TYPE_OPTIONS, ROOM_TYPES, isActive, isStay, roomTypeColor,
+  BOOKING_STATUS_BADGE as STATUS_BADGE, BOOKING_STATUS_LABEL, ROOM_TYPE_LABEL, ROOM_TYPE_OPTIONS, ROOM_TYPES, roomTypeColor, roomTypeText,
   AVAILABILITY_LABEL, HK_STATUS_BADGE, HK_STATUS_LABEL,
 } from '../../lib/constants'
-import type { Booking, Room, RoomCreate, RoomType, RoomUpdate } from '../../types/admin'
+import type { Room, RoomCreate, RoomType, RoomUpdate } from '../../types/admin'
 
 const TYPE_CONFIG: Record<RoomType, { label: string; dot: string; className: string }> = {
   single:  { label: ROOM_TYPE_LABEL.single,  dot: 'bg-blue-400',   className: 'bg-blue-500/10 text-blue-400 border-blue-500/20' },
@@ -68,13 +68,11 @@ const inputClass =
 
 function RoomDetailModal({
   room,
-  bookings,
   onClose,
   onEdit,
   onDelete,
 }: {
   room: Room
-  bookings: Booking[]
   onClose: () => void
   onEdit: () => void
   onDelete: () => void
@@ -95,26 +93,10 @@ function RoomDetailModal({
 
   const tc = TYPE_CONFIG[room.type as RoomType] ?? TYPE_CONFIG.single
   const typeColor = roomTypeColor(room.type)
-  const today = new Date().toISOString().split('T')[0]
-
-  const roomBookings = bookings.filter(b => b.room_id === room.id)
-
-  const upcoming = roomBookings
-    .filter(b => b.end_date > today && isActive(b.status))
-    .sort((a, b) => a.start_date.localeCompare(b.start_date))
-
-  const past = roomBookings
-    .filter(b => b.end_date <= today || !isActive(b.status))
-    .sort((a, b) => b.start_date.localeCompare(a.start_date))
-    .slice(0, 5)
-
-  const occupiedToday = roomBookings.find(
-    b => b.start_date <= today && b.end_date > today && isActive(b.status),
-  )
-
-  const totalRevenue = roomBookings
-    .filter(b => isStay(b.status))
-    .reduce((sum, b) => sum + nights(b.start_date, b.end_date) * room.price_per_night, 0)
+  const { data: activity, isLoading, isError } = useRoomActivity(room.id)
+  const upcoming = activity?.upcoming ?? []
+  const past = activity?.recent ?? []
+  const occupiedToday = activity?.occupied_today ?? false
 
   return (
     <>
@@ -141,7 +123,7 @@ function RoomDetailModal({
                 style={{ backgroundColor: `${typeColor}18`, border: `1px solid ${typeColor}30` }}
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-                  style={{ color: typeColor }}>
+                  style={{ color: roomTypeText(room.type) }}>
                   <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
                   <polyline points="9 22 9 12 15 12 15 22" />
                 </svg>
@@ -185,16 +167,16 @@ function RoomDetailModal({
                 <p className={`text-xs font-semibold ${
                   occupiedToday ? 'text-red-400' : upcoming.length > 0 ? 'text-amber-400' : 'text-emerald-400'
                 }`}>
-                  {occupiedToday ? 'Occupied' : upcoming.length > 0 ? 'Booked Soon' : 'Available'}
+                  {!activity ? '—' : occupiedToday ? 'Occupied' : upcoming.length > 0 ? 'Booked Soon' : 'Available'}
                 </p>
                 <p className="text-[10px] text-white/30 mt-0.5">Today</p>
               </div>
               <div className="p-3.5 rounded-xl border border-white/[0.06] bg-white/[0.03] text-center">
-                <p className="text-xl font-bold text-white">{roomBookings.length}</p>
+                <p className="text-xl font-bold text-white">{activity ? activity.total : '—'}</p>
                 <p className="text-[10px] text-white/30 mt-0.5">Total bookings</p>
               </div>
               <div className="p-3.5 rounded-xl border border-white/[0.06] bg-white/[0.03] text-center">
-                <p className="text-sm font-bold text-white leading-tight">{fmtEGP(totalRevenue)}</p>
+                <p className="text-sm font-bold text-white leading-tight">{activity ? fmtEGP(activity.revenue) : '—'}</p>
                 <p className="text-[10px] text-white/30 mt-0.5">Revenue</p>
               </div>
             </div>
@@ -209,7 +191,11 @@ function RoomDetailModal({
                   </span>
                 )}
               </div>
-              {upcoming.length === 0 ? (
+              {isLoading ? (
+                <div className="h-16 rounded-xl bg-white/[0.03] animate-pulse" />
+              ) : isError ? (
+                <p className="text-xs text-red-400" role="alert">Could not load this room&apos;s bookings.</p>
+              ) : upcoming.length === 0 ? (
                 <div className="flex items-center justify-center py-7 rounded-xl border border-dashed border-white/[0.08] bg-white/[0.01]">
                   <p className="text-xs text-white/25">No upcoming reservations</p>
                 </div>
@@ -233,7 +219,7 @@ function RoomDetailModal({
                         </div>
                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ${STATUS_BADGE[b.status]}`}>
                           <span className="w-1 h-1 rounded-full bg-current" />
-                          {b.status.charAt(0).toUpperCase() + b.status.slice(1)}
+                          {BOOKING_STATUS_LABEL[b.status]}
                         </span>
                       </div>
                     )
@@ -260,7 +246,7 @@ function RoomDetailModal({
                           <p className="text-[11px] text-white/25">{b.start_date} · {n}n</p>
                         </div>
                         <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full border ${STATUS_BADGE[b.status]}`}>
-                          {b.status.charAt(0).toUpperCase() + b.status.slice(1)}
+                          {BOOKING_STATUS_LABEL[b.status]}
                         </span>
                       </div>
                     )
@@ -457,7 +443,6 @@ export default function Rooms() {
   const [typeFilter, setTypeFilter] = useState('')
 
   const { data: rooms = [], isLoading: roomsLoading } = useAdminRooms()
-  const { data: bookings = [] } = useAdminBookings()
 
   // /admin/rooms?open=5 (from search) opens that room's details.
   const [params, setParams] = useSearchParams()
@@ -724,7 +709,6 @@ export default function Rooms() {
       {selectedRoom && (
         <RoomDetailModal
           room={selectedRoom}
-          bookings={bookings}
           onClose={() => setSelectedRoom(null)}
           onEdit={() => setEditingRoom(selectedRoom)}
           onDelete={() => setDeletingRoom(selectedRoom)}

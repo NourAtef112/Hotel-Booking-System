@@ -6,12 +6,14 @@ import ExportButton from '../../components/ExportButton'
 import PhoneInput from '../../components/PhoneInput'
 import { exportBookingsExcel } from '../../lib/exportExcel'
 import {
-  useAdminBookings,
   useAdminRooms,
+  useBookingsPage,
   useCreateManualBooking,
   useUpdateBookingStatus,
 } from '../../hooks/useAdminApi'
-import { useFrontDeskAction, useUpdateBooking } from '../../hooks/useAdminApi'
+import { useFrontDeskAction, useUnavailableRooms, useUpdateBooking } from '../../hooks/useAdminApi'
+import { useDebounced } from '../../hooks/useDebounced'
+import { isoDay } from '../../lib/dates'
 import { adminApi, getErrorCode, getErrorMessage } from '../../lib/apiClient'
 import { useNotifications } from '../../contexts/NotificationContext'
 import { useCan } from '../../contexts/AuthContext'
@@ -22,11 +24,11 @@ import {
   bookingActions,
   canTransition,
   frontDeskActions,
-  isActive,
   roomTypeColor,
+  roomTypeText,
   roomTypeLabel,
 } from '../../lib/constants'
-import type { Booking, BookingStatus, BookingUpdate, ManualBookingCreate, Room } from '../../types/admin'
+import type { Booking, BookingQuery, BookingSort, BookingStatus, BookingUpdate, ManualBookingCreate, Room } from '../../types/admin'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -150,7 +152,7 @@ function RoomPickerSelect({
                   <p className="font-medium leading-tight">Room {room.room_number}</p>
                   <p className="text-[11px] text-white/35 capitalize leading-tight mt-0.5">
                     {roomTypeLabel(room.type)} · {fmtEGP(room.price_per_night)}/night
-                    {booked ? ' · Already booked' : ''}
+                    {booked ? ' · Not available' : ''}
                   </p>
                 </div>
                 {isSel && (
@@ -177,10 +179,10 @@ function StatusFlowBar({ status }: { status: BookingStatus }) {
   const currentIdx = isCancelled ? -1 : order.indexOf(shownAs as typeof order[number])
 
   const STEP = {
-    pending:     { label: 'Pending',   activeColor: '#f59e0b' },
-    confirmed:   { label: 'Confirmed', activeColor: '#10b981' },
-    checked_in:  { label: 'Checked in', activeColor: '#38bdf8' },
-    checked_out: { label: status === 'completed' ? 'Completed' : 'Checked out', activeColor: 'rgba(255,255,255,0.5)' },
+    pending:     { label: 'Pending',   activeColor: 'var(--amber-400)' },
+    confirmed:   { label: 'Confirmed', activeColor: 'var(--emerald-400)' },
+    checked_in:  { label: 'Checked in', activeColor: 'var(--sky-400)' },
+    checked_out: { label: status === 'completed' ? 'Completed' : 'Checked out', activeColor: 'var(--ink)' },
   }
   const endedAs = status === 'no_show' ? 'Guest did not arrive (no-show)' : status === 'rejected' ? 'Booking rejected' : 'Booking cancelled'
 
@@ -215,21 +217,21 @@ function StatusFlowBar({ status }: { status: BookingStatus }) {
                         ? 'border-current shadow-lg'
                         : 'border-white/[0.12] bg-white/[0.04]'
                   }`}
-                  style={active && !isCancelled ? { borderColor: s.activeColor, backgroundColor: `${s.activeColor}22`, color: s.activeColor } : {}}
+                  style={active && !isCancelled ? { borderColor: `rgb(${s.activeColor})`, backgroundColor: `rgb(${s.activeColor} / 0.13)`, color: `rgb(${s.activeColor})` } : {}}
                 >
                   {isDone ? (
                     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
                   ) : isCurrent ? (
-                    <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: s.activeColor }} />
+                    <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: `rgb(${s.activeColor})` }} />
                   ) : (
                     <div className="w-2 h-2 rounded-full bg-white/[0.15]" />
                   )}
                 </div>
                 <p
-                  className="text-[10px] font-semibold mt-1.5 whitespace-nowrap tracking-wide"
-                  style={active && !isCancelled ? { color: s.activeColor } : { color: 'rgba(255,255,255,0.22)' }}
+                  className="text-[10px] font-semibold mt-1.5 whitespace-nowrap tracking-wide text-white/30"
+                  style={active && !isCancelled ? { color: `rgb(${s.activeColor})` } : undefined}
                 >
                   {s.label}
                 </p>
@@ -242,8 +244,8 @@ function StatusFlowBar({ status }: { status: BookingStatus }) {
                     className="h-px transition-all duration-700"
                     style={{
                       background: isDone && !isCancelled
-                        ? 'linear-gradient(90deg, #10b981 0%, #10b98166 100%)'
-                        : 'rgba(255,255,255,0.08)',
+                        ? 'linear-gradient(90deg, rgb(var(--emerald-400)), rgb(var(--emerald-400) / 0.4))'
+                        : 'rgb(var(--ink) / 0.10)',
                     }}
                   />
                 </div>
@@ -349,7 +351,10 @@ function BookingDetailModal({
   const datesInvalid = datesChanged && nights === 0
 
   const room = rooms.find((r) => r.id === b.room_id)
-  const cost = room && nights > 0 ? nights * room.price_per_night : null
+  // Changing dates keeps the nightly rate the booking was made at (as the server does).
+  const bookedNights = calcNights(b.start_date, b.end_date)
+  const rate = b.total_price != null && bookedNights > 0 ? b.total_price / bookedNights : null
+  const cost = rate !== null && nights > 0 ? nights * rate : null
   const transitions = canStatus ? bookingActions(b.status) : []
   const deskActions = canStatus ? frontDeskActions(b.status) : []
   const st = STATUS_CONFIG[b.status]
@@ -438,7 +443,9 @@ function BookingDetailModal({
           </div>
 
           {/* ── Scrollable body ── */}
-          <fieldset disabled={!canEdit} className="flex-1 overflow-y-auto scroll-area-viewport px-6 py-5 space-y-5 min-h-0">
+          {/* The div scrolls, not the fieldset: a fieldset doesn't shrink, so it ran under the footer. */}
+          <div className="flex-1 min-h-0 overflow-y-auto scroll-area-viewport" data-testid="booking-body">
+          <fieldset disabled={!canEdit} className="px-6 py-5 space-y-5 min-w-0">
 
             {/* Guest details */}
             <div className="space-y-3">
@@ -515,7 +522,7 @@ function BookingDetailModal({
                     style={{ backgroundColor: `${roomTypeColor(room.type)}18` }}
                   >
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-                      style={{ color: roomTypeColor(room.type) }}>
+                      style={{ color: roomTypeText(room.type) }}>
                       <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
                       <polyline points="9 22 9 12 15 12 15 22" />
                     </svg>
@@ -567,7 +574,7 @@ function BookingDetailModal({
                       <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
                     </svg>
                     {nights} night{nights !== 1 ? 's' : ''}
-                    {room ? ` × ${fmtEGP(room.price_per_night)}` : ''}
+                    {rate !== null ? ` × ${fmtEGP(rate)}` : ''}
                   </div>
                   {cost !== null && (
                     <p className="text-base font-bold text-emerald-400">{fmtEGP(cost)}</p>
@@ -588,6 +595,7 @@ function BookingDetailModal({
               </div>
             )}
           </fieldset>
+          </div>
 
           {/* ── Footer ── */}
           <div className="px-6 py-4 border-t border-white/[0.06] shrink-0 space-y-3">
@@ -668,7 +676,7 @@ function BookingDetailModal({
             <div className="flex gap-2">
               <button
                 onClick={onClose}
-                className="flex-1 py-2.5 text-sm font-medium text-white/45 bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.07] rounded-xl transition-all"
+                className="flex-1 py-2.5 text-sm font-medium text-white/60 bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.07] rounded-xl transition-all"
               >
                 Close
               </button>
@@ -723,8 +731,27 @@ function InputField({ label, error, children }: { label: string; error?: string;
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
+const PAGE_SIZE = 15
+const EXPORT_PAGE = 200
+
+const SORT_OPTIONS: { value: string; label: string }[] = [
+  { value: 'created:desc', label: 'Newest first' },
+  { value: 'check_in:asc', label: 'Check-in, earliest' },
+  { value: 'check_in:desc', label: 'Check-in, latest' },
+  { value: 'guest:asc', label: 'Guest name, A–Z' },
+]
+
+/** Every booking matching the filters, not just the page on screen. */
+async function fetchAllBookings(filters: BookingQuery): Promise<Booking[]> {
+  const found = new Map<number, Booking>()
+  for (let page = 1; ; page++) {
+    const { data } = await adminApi.getBookings({ ...filters, page, page_size: EXPORT_PAGE })
+    data.items.forEach((b) => found.set(b.id, b))
+    if (page * EXPORT_PAGE >= data.total) return [...found.values()]
+  }
+}
+
 export default function Bookings() {
-  const { data: bookings, isLoading, isError } = useAdminBookings()
   const { data: rooms = [] } = useAdminRooms()
   const createManualBooking = useCreateManualBooking()
   const updateStatus = useUpdateBookingStatus()
@@ -733,6 +760,32 @@ export default function Bookings() {
   const canStatus = useCan('bookings.status')
 
   const roomMap = useMemo(() => new Map(rooms.map((r) => [r.id, r])), [rooms])
+
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+  const [sort, setSort] = useState(SORT_OPTIONS[0].value)
+  const [page, setPage] = useState(1)
+
+  const q = useDebounced(search.trim(), 300)
+  useEffect(() => { setPage(1) }, [q])
+  const [sortKey, order] = sort.split(':') as [BookingSort, 'asc' | 'desc']
+  const filters: BookingQuery = {
+    q: q || undefined,
+    status: (statusFilter || undefined) as BookingStatus | undefined,
+    date_from: dateFrom || undefined,
+    date_to: dateTo || undefined,
+    sort: sortKey,
+    order,
+  }
+  const { data, isLoading, isError, isPlaceholderData } = useBookingsPage({ ...filters, page, page_size: PAGE_SIZE })
+  const paginated = data?.items ?? []
+  const total = data?.total ?? 0
+  const allBookings = Object.values(data?.counts ?? {}).reduce((a, n) => a + n, 0)
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  // The last page can disappear (a booking changed status under a filter).
+  useEffect(() => { if (data && !isPlaceholderData && page > totalPages) setPage(totalPages) }, [data, isPlaceholderData, page, totalPages])
 
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null)
 
@@ -748,7 +801,7 @@ export default function Bookings() {
       else showError('Booking not found', `Booking #${openId} could not be opened.`)
       setParams((p) => { p.delete('open'); return p }, { replace: true })
     }
-    const listed = bookings?.find((b) => b.id === openId)
+    const listed = data?.items.find((b) => b.id === openId)
     if (listed) done(listed)
     else adminApi.getBooking(openId).then((r) => done(r.data), () => done(null))
     return () => { cancelled = true }
@@ -756,28 +809,20 @@ export default function Bookings() {
   }, [openId, isLoading])
   const [modalOpen, setModalOpen] = useState(false)
   const [form, setForm] = useState<ManualBookingCreate>(emptyBookingForm)
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
+  // Whole bookings, because a selection can span pages.
+  const [selected, setSelected] = useState<Map<number, Booking>>(new Map())
 
-  const unavailableRoomIds = useMemo(() => {
-    if (!form.start_date || !form.end_date) return new Set<number>()
-    const busy = new Set<number>()
-    for (const b of bookings ?? []) {
-      if (!isActive(b.status)) continue
-      if (b.start_date < form.end_date && b.end_date > form.start_date) busy.add(b.room_id)
-    }
-    return busy
-  }, [bookings, form.start_date, form.end_date])
+  const { data: unavailable } = useUnavailableRooms(form.start_date, form.end_date)
+  const unavailableRoomIds = useMemo(() => new Set(unavailable), [unavailable])
   const [formErrors, setFormErrors] = useState<BookingFormErrors>({})
-  const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
-  const [dateFrom, setDateFrom] = useState('')
-  const [dateTo, setDateTo] = useState('')
-  const [page, setPage] = useState(1)
-  const PAGE_SIZE = 15
 
   async function exportBookings() {
-    const today = new Date().toISOString().split('T')[0]
-    await exportBookingsExcel(bookings ?? [], roomMap, `ejust-reservations-${today}`)
+    try {
+      await exportBookingsExcel(await fetchAllBookings(filters), roomMap, `ejust-reservations-${isoDay(new Date())}`)
+    } catch (err) {
+      showError('Not exported', getErrorMessage(err))
+      throw err
+    }
   }
 
   function validateForm(): boolean {
@@ -810,36 +855,29 @@ export default function Bookings() {
     if (selectedBooking?.id === id) setSelectedBooking((p) => p ? { ...p, status } : null)
   }
 
-  const filtered = (bookings ?? []).filter((b) => {
-    const matchSearch = b.guest_name.toLowerCase().includes(search.toLowerCase())
-    const matchStatus = !statusFilter || b.status === statusFilter
-    const matchFrom = !dateFrom || b.start_date >= dateFrom
-    const matchTo   = !dateTo   || b.start_date <= dateTo
-    return matchSearch && matchStatus && matchFrom && matchTo
-  })
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  const safePage   = Math.min(page, totalPages)
-  const paginated  = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
-
-  const pageIds = new Set(paginated.map(b => b.id))
-  const allPageSelected = pageIds.size > 0 && [...pageIds].every(id => selectedIds.has(id))
-  const somePageSelected = [...pageIds].some(id => selectedIds.has(id))
+  const allPageSelected = paginated.length > 0 && paginated.every((b) => selected.has(b.id))
+  const somePageSelected = paginated.some((b) => selected.has(b.id))
 
   function toggleSelectAll() {
-    if (allPageSelected) {
-      setSelectedIds(prev => { const next = new Set(prev); pageIds.forEach(id => next.delete(id)); return next })
-    } else {
-      setSelectedIds(prev => { const next = new Set(prev); pageIds.forEach(id => next.add(id)); return next })
-    }
-  }
-
-  function toggleSelectOne(id: number) {
-    setSelectedIds(prev => {
-      const next = new Set(prev)
-      next.has(id) ? next.delete(id) : next.add(id)
+    setSelected((prev) => {
+      const next = new Map(prev)
+      paginated.forEach((b) => (allPageSelected ? next.delete(b.id) : next.set(b.id, b)))
       return next
     })
+  }
+
+  function toggleSelectOne(b: Booking) {
+    setSelected((prev) => {
+      const next = new Map(prev)
+      if (!next.delete(b.id)) next.set(b.id, b)
+      return next
+    })
+  }
+
+  /** The selected bookings, using the fresher copy for those on screen. */
+  function currentSelection(): Booking[] {
+    const shown = new Map(paginated.map((b) => [b.id, b]))
+    return [...selected.values()].map((b) => shown.get(b.id) ?? b)
   }
 
   /**
@@ -848,26 +886,24 @@ export default function Bookings() {
    * server-side failures are reported per booking by useUpdateBookingStatus.
    */
   async function bulkSetStatus(target: BookingStatus) {
-    const selected = (bookings ?? []).filter((b) => selectedIds.has(b.id))
-    const eligible = selected.filter((b) => canTransition(b.status, target))
-    const skipped = selected.length - eligible.length
+    const chosen = currentSelection()
+    const eligible = chosen.filter((b) => canTransition(b.status, target))
+    const skipped = chosen.length - eligible.length
     await Promise.allSettled(eligible.map((b) => updateStatus.mutateAsync({ id: b.id, status: target })))
     if (skipped > 0) {
       showError(
-        `${skipped} of ${selected.length} skipped`,
+        `${skipped} of ${chosen.length} skipped`,
         `${skipped === 1 ? 'That booking' : 'Those bookings'} can't be changed to ${STATUS_CONFIG[target].label.toLowerCase()} from ${skipped === 1 ? 'its' : 'their'} current status.`,
       )
     }
-    setSelectedIds(new Set())
+    setSelected(new Map())
   }
 
   const bulkConfirm = () => bulkSetStatus('confirmed')
   const bulkCancel = () => bulkSetStatus('cancelled')
 
   async function exportSelected() {
-    const sel = (bookings ?? []).filter(b => selectedIds.has(b.id))
-    const today = new Date().toISOString().split('T')[0]
-    await exportBookingsExcel(sel, roomMap, `ejust-selected-${today}`)
+    await exportBookingsExcel(currentSelection(), roomMap, `ejust-selected-${isoDay(new Date())}`)
   }
 
   return (
@@ -880,30 +916,30 @@ export default function Bookings() {
         </div>
 
         <div className="flex items-center gap-3">
-          {bookings && (
+          {data && (
             <div className="flex items-center gap-4 glass px-4 py-2 rounded-xl">
               <div className="text-center">
-                <p className="text-lg font-semibold text-white">{bookings.length}</p>
+                <p className="text-lg font-semibold text-white">{allBookings}</p>
                 <p className="text-[10px] text-white/30 uppercase tracking-wider">Total</p>
               </div>
               <div className="w-px h-8 bg-white/[0.07]" />
               <div className="text-center">
                 <p className="text-lg font-semibold text-emerald-400">
-                  {bookings.filter((b) => b.status === 'confirmed').length}
+                  {data.counts.confirmed ?? 0}
                 </p>
                 <p className="text-[10px] text-white/30 uppercase tracking-wider">Confirmed</p>
               </div>
               <div className="w-px h-8 bg-white/[0.07]" />
               <div className="text-center">
                 <p className="text-lg font-semibold text-amber-400">
-                  {bookings.filter((b) => b.status === 'pending').length}
+                  {data.counts.pending ?? 0}
                 </p>
                 <p className="text-[10px] text-white/30 uppercase tracking-wider">Pending</p>
               </div>
             </div>
           )}
 
-          {bookings && bookings.length > 0 && (
+          {total > 0 && (
             <ExportButton label="Export Excel" onClick={exportBookings} />
           )}
           <button
@@ -935,14 +971,15 @@ export default function Bookings() {
             className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/25 pointer-events-none">
             <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" />
           </svg>
-          <input type="text" placeholder="Search by guest name…" value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+          <input type="text" placeholder="Guest, phone, room or #id…" aria-label="Search bookings" value={search}
+            onChange={(e) => setSearch(e.target.value)}
             className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl pl-9 pr-4 py-2.5 text-sm text-white placeholder-white/20 focus:outline-none focus:border-primary/50 focus:bg-white/[0.06] transition-all"
           />
         </div>
 
         {/* Status filter */}
         <CustomSelect value={statusFilter} onChange={(v) => { setStatusFilter(v); setPage(1) }} options={STATUS_OPTIONS} className="w-40" />
+        <CustomSelect value={sort} onChange={(v) => { setSort(v); setPage(1) }} options={SORT_OPTIONS} className="w-44" />
 
         {/* Date-range filter */}
         <div className="flex items-center gap-2">
@@ -973,9 +1010,9 @@ export default function Bookings() {
       </div>
 
       {/* Bulk action bar */}
-      {selectedIds.size > 0 && (
+      {selected.size > 0 && (
         <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-primary/[0.07] border border-primary/20">
-          <span className="text-sm font-medium text-primary">{selectedIds.size} selected</span>
+          <span className="text-sm font-medium text-primary">{selected.size} selected</span>
           <div className="w-px h-5 bg-white/[0.10]" />
           <button
             onClick={bulkConfirm}
@@ -999,7 +1036,7 @@ export default function Bookings() {
             Export Selected
           </button>
           <button
-            onClick={() => setSelectedIds(new Set())}
+            onClick={() => setSelected(new Map())}
             className="ml-auto text-xs text-white/30 hover:text-white/60 transition-colors"
           >
             Clear selection
@@ -1012,11 +1049,7 @@ export default function Bookings() {
         <div className="px-5 py-4 border-b border-white/[0.06] flex items-center justify-between">
           <span className="text-sm font-medium text-white/60">All Reservations</span>
           <span className="text-xs text-white/25">
-            {bookings
-              ? filtered.length < (bookings.length)
-                ? `${filtered.length} filtered · ${bookings.length} total`
-                : `${bookings.length} records`
-              : '—'}
+            {data ? (total < allBookings ? `${total} filtered · ${allBookings} total` : `${total} records`) : '—'}
           </span>
         </div>
 
@@ -1041,7 +1074,7 @@ export default function Bookings() {
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/[0.04]">
+            <tbody className={`divide-y divide-white/[0.04] transition-opacity ${isPlaceholderData ? 'opacity-60' : ''}`}>
               {isLoading ? (
                 <><SkeletonRow /><SkeletonRow /><SkeletonRow /></>
               ) : paginated.length > 0 ? (
@@ -1057,13 +1090,13 @@ export default function Bookings() {
                     <tr
                       key={booking.id}
                       onClick={() => setSelectedBooking(booking)}
-                      className={`hover:bg-white/[0.025] transition-colors cursor-pointer ${isSelected ? 'bg-primary/[0.04] border-l-2 border-primary/30' : selectedIds.has(booking.id) ? 'bg-white/[0.02]' : ''}`}
+                      className={`hover:bg-white/[0.025] transition-colors cursor-pointer ${isSelected ? 'bg-primary/[0.04] border-l-2 border-primary/30' : selected.has(booking.id) ? 'bg-white/[0.02]' : ''}`}
                     >
                       <td className="pl-5 pr-2 py-3.5 w-10" onClick={(e) => e.stopPropagation()}>
                         <input
                           type="checkbox"
-                          checked={selectedIds.has(booking.id)}
-                          onChange={() => toggleSelectOne(booking.id)}
+                          checked={selected.has(booking.id)}
+                          onChange={() => toggleSelectOne(booking)}
                           className="w-3.5 h-3.5 rounded accent-primary cursor-pointer"
                         />
                       </td>
@@ -1172,7 +1205,7 @@ export default function Bookings() {
                         {search || statusFilter || dateFrom || dateTo ? 'No bookings match your filters' : 'No bookings found'}
                       </p>
                       {(search || statusFilter || dateFrom || dateTo) && (
-                        <button onClick={() => { setSearch(''); setStatusFilter(''); setDateFrom(''); setDateTo('') }}
+                        <button onClick={() => { setSearch(''); setStatusFilter(''); setDateFrom(''); setDateTo(''); setPage(1) }}
                           className="text-xs text-primary/70 hover:text-primary transition-colors">
                           Clear all filters
                         </button>
@@ -1187,21 +1220,22 @@ export default function Bookings() {
       </div>
 
       {/* Pagination */}
-      {!isLoading && filtered.length > PAGE_SIZE && (
+      {!isLoading && total > PAGE_SIZE && (
         <div className="flex items-center justify-between px-1">
           <p className="text-xs text-white/30">
-            Showing {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, filtered.length)} of {filtered.length}
+            Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of {total}
           </p>
-          <div className="flex items-center gap-1">
+          <nav aria-label="Pages" className="flex items-center gap-1">
             <button
-              disabled={safePage === 1}
-              onClick={() => setPage(safePage - 1)}
+              aria-label="Previous page"
+              disabled={page === 1}
+              onClick={() => setPage(page - 1)}
               className="w-8 h-8 flex items-center justify-center rounded-lg bg-white/[0.04] border border-white/[0.07] text-white/40 hover:bg-white/[0.08] hover:text-white/70 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
             >
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="15 18 9 12 15 6"/></svg>
             </button>
             {Array.from({ length: totalPages }, (_, i) => i + 1)
-              .filter(p => p === 1 || p === totalPages || Math.abs(p - safePage) <= 1)
+              .filter(p => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
               .reduce<(number | '…')[]>((acc, p, idx, arr) => {
                 if (idx > 0 && (p as number) - (arr[idx - 1] as number) > 1) acc.push('…')
                 acc.push(p)
@@ -1215,7 +1249,7 @@ export default function Bookings() {
                     key={p}
                     onClick={() => setPage(p as number)}
                     className={`w-8 h-8 flex items-center justify-center rounded-lg text-xs font-medium transition-all border ${
-                      p === safePage
+                      p === page
                         ? 'bg-primary text-white border-primary/50 shadow-glow-sm'
                         : 'bg-white/[0.04] border-white/[0.07] text-white/40 hover:bg-white/[0.08] hover:text-white/70'
                     }`}
@@ -1225,13 +1259,14 @@ export default function Bookings() {
                 )
               )}
             <button
-              disabled={safePage === totalPages}
-              onClick={() => setPage(safePage + 1)}
+              aria-label="Next page"
+              disabled={page === totalPages}
+              onClick={() => setPage(page + 1)}
               className="w-8 h-8 flex items-center justify-center rounded-lg bg-white/[0.04] border border-white/[0.07] text-white/40 hover:bg-white/[0.08] hover:text-white/70 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
             >
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="9 18 15 12 9 6"/></svg>
             </button>
-          </div>
+          </nav>
         </div>
       )}
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useDebounced } from '../../hooks/useDebounced'
 import { useSearchParams } from 'react-router-dom'
 import { useCan } from '../../contexts/AuthContext'
 import { useAdminRooms, useGuestDetail, useGuestsPage } from '../../hooks/useAdminApi'
@@ -22,15 +23,6 @@ function nights(start: string, end: string) {
   return Math.max(0, Math.round(
     (new Date(end + 'T00:00').getTime() - new Date(start + 'T00:00').getTime()) / 86_400_000,
   ))
-}
-
-function useDebounced<T>(value: T, ms: number): T {
-  const [v, setV] = useState(value)
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), ms)
-    return () => clearTimeout(t)
-  }, [value, ms])
-  return v
 }
 
 const PAGE_SIZE = 25
@@ -125,7 +117,7 @@ function GuestProfile({ guest, roomMap }: { guest: GuestSummary; roomMap: Map<nu
             {data.bookings.map((b) => {
               const room = roomMap.get(b.room_id)
               const n = nights(b.start_date, b.end_date)
-              const cost = room ? n * room.price_per_night : null
+              const cost = b.total_price ?? null
               const st = STATUS_CONFIG[b.status]
 
               return (
@@ -193,7 +185,7 @@ function GuestCard({
 
   return (
     <div className="glass rounded-2xl overflow-hidden transition-all duration-200 hover:border-white/[0.10]"
-      style={{ border: '1px solid rgba(255,255,255,0.06)' }}>
+      style={{ border: '1px solid rgb(var(--ink) / 0.06)' }}>
       {/* Summary row */}
       <button
         type="button"

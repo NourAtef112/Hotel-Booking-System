@@ -22,11 +22,11 @@ from datetime import date
 from decimal import Decimal
 from typing import Literal, Optional
 
-from sqlalchemy import Numeric, cast, func, or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models.models import Booking, Guest, Room
+from app.models.models import Booking, Guest
 
 # Bookings that count towards a guest's stays, nights and spend.
 # Stays that happened or are happening.
@@ -144,12 +144,10 @@ class GuestRepository:
     def _stats_columns(self):
         counted = Booking.status.in_(COUNTED_STATUSES)
         nights = Booking.check_out - Booking.check_in  # Postgres: date - date = integer days
-        # Legacy manual bookings were stored with total_price 0; fall back to nights × rate.
-        price = func.coalesce(func.nullif(Booking.total_price, 0), cast(nights, Numeric) * Room.price_per_night)
         return {
             "stays": func.count(Booking.id).filter(counted),
             "nights": func.coalesce(func.sum(nights).filter(counted), 0),
-            "spent": func.coalesce(func.sum(price).filter(counted), 0),
+            "spent": func.coalesce(func.sum(Booking.total_price).filter(counted), 0),
             "last_visit": func.max(Booking.check_in).filter(Booking.status.notin_(("cancelled", "rejected", "no_show"))),
             "confirmed": func.count(Booking.id).filter(Booking.status == "confirmed"),
             "pending": func.count(Booking.id).filter(Booking.status == "pending"),
@@ -186,7 +184,6 @@ class GuestRepository:
         stmt = (
             select(Guest, *[c.label(name) for name, c in cols.items()])
             .outerjoin(Booking, Booking.guest_id == Guest.id)
-            .outerjoin(Room, Room.id == Booking.room_id)
             .group_by(Guest.id)
         )
         count_stmt = select(func.count(Guest.id))
@@ -221,7 +218,6 @@ class GuestRepository:
         stmt = (
             select(Guest, *[c.label(name) for name, c in cols.items()])
             .outerjoin(Booking, Booking.guest_id == Guest.id)
-            .outerjoin(Room, Room.id == Booking.room_id)
             .where(Guest.id == guest_id)
             .group_by(Guest.id)
         )
@@ -236,16 +232,12 @@ class GuestRepository:
     async def totals(self) -> dict:
         """Directory-wide figures for the page header."""
         counted = Booking.status.in_(COUNTED_STATUSES)
-        nights = Booking.check_out - Booking.check_in
-        price = func.coalesce(func.nullif(Booking.total_price, 0), cast(nights, Numeric) * Room.price_per_night)
         guests = (await self.db.execute(select(func.count(Guest.id)))).scalar_one()
         row = (await self.db.execute(
             select(
                 func.count(Booking.id).filter(counted).label("stays"),
-                func.coalesce(func.sum(price).filter(counted), 0).label("revenue"),
+                func.coalesce(func.sum(Booking.total_price).filter(counted), 0).label("revenue"),
             )
-            .select_from(Booking)
-            .join(Room, Room.id == Booking.room_id)
             .where(Booking.guest_id.isnot(None))
         )).one()
         return {"guests": guests, "stays": row.stays, "revenue": Decimal(row.revenue or 0)}

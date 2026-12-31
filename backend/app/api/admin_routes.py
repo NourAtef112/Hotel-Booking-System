@@ -35,10 +35,15 @@ from app.repositories.guest_repo import GuestRepository, clean
 from app.services import audit_service as audit
 from app.services import room_blocks as rb
 from app.services.booking_service import FRONT_DESK_STATUSES, can_transition
+from app.services.pricing import price_for_dates, stay_price
+from app.services.stats import booking_counts
 from app.services.guest_display import booking_response, guest_summary, parse_legacy_manual
 from app.schemas.contact import ContactMessageResponse, ContactMessageUpdate
 from app.schemas.admin import (
+    BookingPage,
     BookingResponse,
+    BookingSort,
+    BookingStatus,
     BookingStatusUpdate,
     BookingUpdate,
     GuestDetail,
@@ -152,16 +157,25 @@ async def get_all_rooms(
 # GET /admin/bookings
 # ---------------------------------------------------------------------------
 
-@router.get("/bookings", response_model=list[BookingResponse], dependencies=[Depends(require(Perm.BOOKINGS_VIEW))])
-async def get_all_bookings(
-    skip: int = 0,
-    limit: int = 100,
+@router.get("/bookings", response_model=BookingPage, dependencies=[Depends(require(Perm.BOOKINGS_VIEW))])
+async def list_bookings(
+    booking_status: list[BookingStatus] = Query(default=[], alias="status", description="Repeat for several"),
+    room_id: int | None = Query(default=None),
+    q: str | None = Query(default=None, max_length=100, description="Booking id, guest name, e-mail, phone or room"),
+    date_from: _date | None = Query(default=None, description="Arriving on or after"),
+    date_to: _date | None = Query(default=None, description="Arriving on or before"),
+    sort: BookingSort = "created",
+    order: Literal["asc", "desc"] = "desc",
+    page: int = Query(default=1, ge=1, le=100_000),
+    page_size: int = Query(default=25, ge=1, le=200),
     session: AsyncSession = Depends(get_db),
-) -> list[BookingResponse]:
-    repo = AdminRepository(session)
-    bookings = await repo.get_all_bookings(skip=skip, limit=limit)
-
-    return [booking_response(b) for b in bookings]
+) -> BookingPage:
+    items, total = await AdminRepository(session).list_bookings(
+        statuses=booking_status, room_id=room_id, q=q, date_from=date_from, date_to=date_to,
+        sort=sort, descending=order == "desc", page=page, page_size=page_size,
+    )
+    return BookingPage(items=[booking_response(b) for b in items], total=total, page=page, page_size=page_size,
+                       counts=await booking_counts(session))
 
 
 # ---------------------------------------------------------------------------
@@ -355,7 +369,7 @@ async def create_manual_booking(
             "room_id": booking.room_id,
             "check_in": check_in,
             "check_out": check_out,
-            "total_price": 0.0,
+            "total_price": stay_price(room.price_per_night, check_in, check_out),
             "status": "confirmed",
             # Per-booking copies, as the guest site stores them.
             "phone_number": clean(booking.guest_phone),
@@ -396,13 +410,15 @@ async def update_booking(
     current = await repo.get_booking_with_user(booking_id)
     if current is None:
         raise errors.booking_not_found(booking_id)
+    new_rate = None
     if payload.room_id is not None and payload.room_id != current.room_id:
         target = (await session.execute(
-            select(Room.id).where(Room.id == payload.room_id, Room.is_active.is_(True))
+            select(Room).where(Room.id == payload.room_id, Room.is_active.is_(True))
         )).scalar_one_or_none()
         if target is None:
             raise errors.room_not_found(payload.room_id)
         fields["room_id"] = payload.room_id
+        new_rate = target.price_per_night
     before = audit.booking_snapshot(current)
     # Validate the resulting range (one side may be unchanged) before writing.
     if fields and fields.get("check_out", current.check_out) <= fields.get("check_in", current.check_in):
@@ -417,6 +433,9 @@ async def update_booking(
         except rb.RoomBlockedError as exc:
             room = await session.get(Room, room_id)
             raise errors.room_blocked(exc.block, room.room_number if room else None)
+        check_in, check_out = fields.get("check_in", current.check_in), fields.get("check_out", current.check_out)
+        fields["total_price"] = (stay_price(new_rate, check_in, check_out) if new_rate is not None
+                                 else price_for_dates(current, check_in, check_out))
 
     try:
         updated = await repo.update_booking(booking_id, fields)

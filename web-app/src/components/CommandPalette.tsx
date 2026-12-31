@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useDebounced } from '../hooks/useDebounced'
 import { useNavigate } from 'react-router-dom'
 import { useSearch } from '../hooks/useAdminApi'
 import { AVAILABILITY_LABEL, BOOKING_STATUS_LABEL, HK_STATUS_LABEL, roomTypeLabel } from '../lib/constants'
@@ -21,15 +22,6 @@ interface Option {
 }
 
 const fmtDay = (iso: string) => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' })
-
-function useDebounced<T>(value: T, ms: number): T {
-  const [v, setV] = useState(value)
-  useEffect(() => {
-    const t = window.setTimeout(() => setV(value), ms)
-    return () => window.clearTimeout(t)
-  }, [value, ms])
-  return v
-}
 
 export const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
@@ -109,7 +101,7 @@ export default function CommandPalette({ open, onClose, pages }: { open: boolean
   return (
     <div className="fixed inset-0 z-[150] flex items-start justify-center pt-[12vh] px-4 bg-black/60 backdrop-blur-sm"
       onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label="Search" className="w-full max-w-xl glass-strong rounded-2xl border border-white/[0.10] bg-[#111] shadow-2xl overflow-hidden">
+      <div role="dialog" aria-modal="true" aria-label="Search" className="w-full max-w-xl glass-strong rounded-2xl border border-white/[0.10] bg-panel shadow-2xl overflow-hidden">
         <div className="flex items-center gap-3 px-4 border-b border-white/[0.08]">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-white/35 shrink-0">
             <circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" />

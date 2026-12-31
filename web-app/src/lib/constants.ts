@@ -27,11 +27,7 @@ export const FRONT_DESK_STATUSES: readonly BookingStatus[] = ['checked_in', 'che
 /** Statuses that hold the room (mirrors ACTIVE_STATUSES and the no-overlap constraint). */
 export const ACTIVE_STATUSES: readonly BookingStatus[] = ['pending', 'confirmed', 'checked_in']
 
-/** Statuses that count as a stay that happened or will happen (revenue, visits). */
-export const STAY_STATUSES: readonly BookingStatus[] = ['confirmed', 'checked_in', 'checked_out', 'completed']
-
 export const isActive = (s: BookingStatus): boolean => ACTIVE_STATUSES.includes(s)
-export const isStay = (s: BookingStatus): boolean => STAY_STATUSES.includes(s)
 
 export const BOOKING_STATUS_LABEL: Record<BookingStatus, string> = {
   pending: 'Pending',
@@ -112,6 +108,11 @@ export const ROOM_TYPE_COLOR: Record<RoomType, string> = {
 /** Colour for a room type that may come from older data; falls back to brand red. */
 export function roomTypeColor(type: string): string {
   return ROOM_TYPE_COLOR[type as RoomType] ?? '#B30000'
+}
+
+/** The same colour for text: darkened in light mode so it stays readable. */
+export function roomTypeText(type: string): string {
+  return `color-mix(in srgb, ${roomTypeColor(type)}, rgb(var(--ink)) var(--ink-mix))`
 }
 
 export function roomTypeLabel(type: string): string {

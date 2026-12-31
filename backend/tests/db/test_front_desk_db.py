@@ -135,8 +135,9 @@ async def test_early_departure_frees_the_remaining_nights(db_client, db_session,
     entry = (await db_session.execute(
         select(AuditLog).where(AuditLog.entity_id == b.id, AuditLog.action == "booking.check_out")
     )).scalar_one()
-    assert entry.before == {"status": "checked_in", "check_out": (today + timedelta(days=3)).isoformat()}
-    assert entry.after == {"status": "checked_out", "check_out": today.isoformat()}
+    # Four nights at 500 booked, one stayed.
+    assert entry.before == {"status": "checked_in", "check_out": (today + timedelta(days=3)).isoformat(), "total_price": 2000}
+    assert entry.after == {"status": "checked_out", "check_out": today.isoformat(), "total_price": 500}
 
     # The freed nights can be sold again.
     again = await make_booking(db_session, user=guest, room=room, check_in=today, nights=3)

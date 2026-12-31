@@ -26,7 +26,7 @@ def _booking(status="pending", **kw):
         id=kw.get("id", 7), user_id=1, room_id=kw.get("room_id", 1), user=None,
         check_in=kw.get("check_in", D0), check_out=kw.get("check_out", D0 + timedelta(days=2)),
         status=status, special_requests="Manual booking for guest: Ada|ada@example.org|",
-        guest_id=None, phone_number=None, university_id=None, national_id=None,
+        guest_id=None, phone_number=None, university_id=None, national_id=None, total_price=1000,
     )
 
 
