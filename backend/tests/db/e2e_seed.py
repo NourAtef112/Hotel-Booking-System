@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 import random
 import sys
-from datetime import timedelta
+from datetime import datetime, time, timedelta, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
@@ -31,6 +31,8 @@ async def seed(url: str) -> None:
     async with AsyncSession(engine, expire_on_commit=False) as s:
         staff = {r: await make_user(s, role=r, email=f"{r}@e2e.ejust.edu.eg", full_name=f"{r.replace('_', ' ').title()} Tester")
                  for r in ("admin", "manager", "front_desk", "housekeeping", "maintenance", "viewer")}
+        online = await make_user(s, email="online@e2e.ejust.edu.eg", full_name="Online Guest")
+        now = datetime.now(timezone.utc)
         today = await local_today(s)
         n = 0
         for i in range(ROOMS):
@@ -49,7 +51,10 @@ async def seed(url: str) -> None:
                 guest = Guest(full_name=f"Guest {n:03d}", email=f"guest{n:03d}@example.org")
                 s.add(guest)
                 await s.flush()
-                s.add(Booking(user_id=staff["front_desk"].id, room_id=room.id, guest_id=guest.id, check_in=day,
+                owner = online if n % 3 == 0 else staff["front_desk"]
+                made = datetime.combine(day - timedelta(days=n % 15), time(10), timezone.utc)
+                s.add(Booking(user_id=owner.id, created_by=owner.id, created_at=min(made, now - timedelta(minutes=700 - n)),
+                              room_id=room.id, guest_id=guest.id, check_in=day,
                               check_out=out, status=status, total_price=room.price_per_night * nights))
                 day = out + timedelta(days=rng.randint(0, 6))
         for name, text in (("Amira Hassan", "Is parking available?"), ("Youssef Adel", "Can I extend my stay?")):

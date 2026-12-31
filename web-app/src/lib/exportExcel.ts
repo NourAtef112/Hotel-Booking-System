@@ -3,7 +3,7 @@ import { BOOKING_STATUS_LABEL, roomTypeLabel } from './constants'
 import type { BookingStatus } from '../types/admin'
 
 // ── Colour palette (ARGB) ─────────────────────────────────────────────────
-const C = {
+export const C = {
   brandRed:    'FFB30000',
   darkBg:      'FF181818',
   sectionBg:   'FF2A2A2A',
@@ -34,16 +34,16 @@ const STATUS_FG: Record<BookingStatus, string> = {
 
 // ── Low-level helpers ─────────────────────────────────────────────────────
 
-function fill(cell: ExcelJS.Cell, argb: string) {
+export function fill(cell: ExcelJS.Cell, argb: string) {
   cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb } }
 }
 
-function thinBorder(cell: ExcelJS.Cell) {
+export function thinBorder(cell: ExcelJS.Cell) {
   const side = { style: 'thin' as const, color: { argb: C.border } }
   cell.border = { top: side, bottom: side, left: side, right: side }
 }
 
-function styleHeaderRow(row: ExcelJS.Row, bgArgb: string, fgArgb: string, size = 10) {
+export function styleHeaderRow(row: ExcelJS.Row, bgArgb: string, fgArgb: string, size = 10) {
   row.height = 30
   row.eachCell({ includeEmpty: true }, (cell) => {
     fill(cell, bgArgb)
@@ -53,7 +53,7 @@ function styleHeaderRow(row: ExcelJS.Row, bgArgb: string, fgArgb: string, size =
   })
 }
 
-function addTitleBlock(ws: ExcelJS.Worksheet, title: string, subtitle: string, note: string, cols: number) {
+export function addTitleBlock(ws: ExcelJS.Worksheet, title: string, subtitle: string, note: string, cols: number) {
   // Row 1 — brand-red hero
   const r1 = ws.addRow([title])
   ws.mergeCells(r1.number, 1, r1.number, cols)
@@ -81,7 +81,7 @@ function addTitleBlock(ws: ExcelJS.Worksheet, title: string, subtitle: string, n
   ws.addRow([]) // spacer
 }
 
-function addSectionHead(ws: ExcelJS.Worksheet, label: string, cols: number) {
+export function addSectionHead(ws: ExcelJS.Worksheet, label: string, cols: number) {
   const r = ws.addRow([label])
   ws.mergeCells(r.number, 1, r.number, cols)
   fill(r.getCell(1), C.sectionBg)
@@ -90,7 +90,15 @@ function addSectionHead(ws: ExcelJS.Worksheet, label: string, cols: number) {
   r.height = 22
 }
 
-async function download(wb: ExcelJS.Workbook, filename: string) {
+export async function newWorkbook(): Promise<ExcelJS.Workbook> {
+  const Excel = (await import('exceljs')).default
+  const wb = new Excel.Workbook()
+  wb.creator = 'E-JUST Admin Portal'
+  wb.created = new Date()
+  return wb
+}
+
+export async function download(wb: ExcelJS.Workbook, filename: string) {
   const buf = await wb.xlsx.writeBuffer()
   const blob = new Blob([buf], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -115,10 +123,7 @@ export async function exportBookingsExcel(
   roomMap: Map<number, { room_number: string; type: string; price_per_night: number }>,
   filename: string,
 ) {
-  const ExcelJS = (await import('exceljs')).default
-  const wb = new ExcelJS.Workbook()
-  wb.creator = 'E-JUST Admin Portal'
-  wb.created = new Date()
+  const wb = await newWorkbook()
 
   const ws = wb.addWorksheet('Reservations', {
     pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1 },
@@ -221,10 +226,7 @@ export async function exportOverviewExcel(
   period: { label: string; occupancy: number; revenue: number; adr: number; revpar: number },
   filename: string,
 ) {
-  const ExcelJS = (await import('exceljs')).default
-  const wb = new ExcelJS.Workbook()
-  wb.creator = 'E-JUST Admin Portal'
-  wb.created = new Date()
+  const wb = await newWorkbook()
 
   const ws = wb.addWorksheet('Overview Report')
   const today = new Date().toISOString().split('T')[0]
@@ -342,10 +344,7 @@ export async function exportMonthlyChartExcel(
   monthly: { label: string; count: number; revenue: number }[],
   filename: string,
 ) {
-  const ExcelJS = (await import('exceljs')).default
-  const wb = new ExcelJS.Workbook()
-  wb.creator = 'E-JUST Admin Portal'
-  wb.created = new Date()
+  const wb = await newWorkbook()
   const ws = wb.addWorksheet('Monthly Bookings')
   const today = new Date().toISOString().split('T')[0]
   const COLS = 3
@@ -382,10 +381,7 @@ export async function exportRevenueTrendExcel(
   revenueByType: [string, number][],
   filename: string,
 ) {
-  const ExcelJS = (await import('exceljs')).default
-  const wb = new ExcelJS.Workbook()
-  wb.creator = 'E-JUST Admin Portal'
-  wb.created = new Date()
+  const wb = await newWorkbook()
   const ws = wb.addWorksheet('Revenue Trend')
   const today = new Date().toISOString().split('T')[0]
   const COLS = 2

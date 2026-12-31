@@ -67,6 +67,23 @@ export function useOverviewStats(dateFrom: string, dateTo: string) {
   })
 }
 
+export function useSummaryReport(dateFrom: string, dateTo: string) {
+  return useQuery({
+    queryKey: [...BOOKINGS_KEY, 'reports', 'summary', dateFrom, dateTo],
+    queryFn: () => adminApi.getSummaryReport(dateFrom, dateTo).then((r) => r.data),
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** One day's report; null is today. */
+export function useDailyReport(date: string | null) {
+  return useQuery({
+    queryKey: [...BOOKINGS_KEY, 'reports', 'daily', date],
+    queryFn: () => adminApi.getDailyReport(date).then((r) => r.data),
+    placeholderData: keepPreviousData,
+  })
+}
+
 export function useRevenueSeries(dateFrom: string, dateTo: string) {
   return useQuery({
     queryKey: [...BOOKINGS_KEY, 'stats', 'revenue', dateFrom, dateTo],

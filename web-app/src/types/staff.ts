@@ -14,6 +14,7 @@ export type Perm =
   | 'messages.manage'
   | 'staff.manage'
   | 'audit.view'
+  | 'reports.view'
 
 export type StaffRole = 'admin' | 'manager' | 'front_desk' | 'housekeeping' | 'maintenance' | 'viewer'
 

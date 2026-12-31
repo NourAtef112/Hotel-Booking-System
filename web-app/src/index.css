@@ -23,6 +23,8 @@
     --purple-400: 126 34 206;
     --rose-300: 190 18 60;
     --rose-400: 190 18 60;
+    --chart-occupancy: 3 105 161;
+    --chart-revenue: 4 120 87;
   }
 
   .dark {
@@ -44,6 +46,8 @@
     --purple-400: 192 132 252;
     --rose-300: 253 164 175;
     --rose-400: 251 113 133;
+    --chart-occupancy: 2 132 199;
+    --chart-revenue: 5 150 105;
   }
 
   html, body, #root {
@@ -227,6 +231,33 @@ html:not(.dark) ::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.15); }
 /* Firefox */
 * { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.10) transparent; }
 html:not(.dark) * { scrollbar-color: rgba(0, 0, 0, 0.15) transparent; }
+
+/* ── Paper: only the page's content, at full length ── */
+@media print {
+  @page { margin: 12mm; }
+
+  html, body, #root { height: auto; }
+  html { background: #ffffff !important; }
+  html body { background: #ffffff !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+
+  .app-shell > .fixed,
+  .app-shell > aside,
+  .app-shell header.sticky { display: none !important; }
+
+  .app-shell,
+  .app-shell * { overflow: visible !important; }
+  html:not(.dark) .app-shell.app-shell { display: block; height: auto; background: #ffffff !important; }
+  .app-shell .scroll-area-viewport { height: auto; }
+  .app-shell .scroll-area-viewport > div { padding: 0; }
+
+  html .glass { background: #ffffff !important; backdrop-filter: none; }
+
+  /* Tables: tighter, one line per row, and a title never left alone at the foot of a page. */
+  .app-shell section > header { break-after: avoid; }
+  .app-shell th,
+  .app-shell td { padding: 5px 12px; font-size: 11px; white-space: nowrap; }
+  .app-shell th { font-size: 9px; letter-spacing: 0.04em; }
+}
 
 /* ── Keyframe animations ── */
 @keyframes slideUp {

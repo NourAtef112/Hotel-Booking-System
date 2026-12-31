@@ -18,7 +18,7 @@ export const ROLE_DESCRIPTION: Record<StaffRole, string> = {
   front_desk: 'Bookings (create, edit, status), rooms, guests and contact messages. No ID numbers.',
   housekeeping: 'Room cleaning status and housekeeping tasks; read-only bookings. Lands on Housekeeping.',
   maintenance: 'Takes rooms out of order and back; read-only bookings. Lands on Housekeeping.',
-  viewer: 'Read-only bookings, rooms, guests, messages and the audit log.',
+  viewer: 'Read-only bookings, rooms, guests, messages, reports and the audit log.',
 }
 
 export function hasPerm(me: Pick<Me, 'permissions'> | null | undefined, perm: Perm): boolean {

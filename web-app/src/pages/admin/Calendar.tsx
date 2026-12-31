@@ -7,7 +7,7 @@ import {
   useAdminRooms, useCalendarBookings, useCreateManualBooking, useMoveBooking, useRoomBlockChange, useRoomBlocks,
 } from '../../hooks/useAdminApi'
 import { getErrorMessage } from '../../lib/apiClient'
-import { isoDay } from '../../lib/dates'
+import { addDays, fmtDay as fmt, isoDay, toUtc } from '../../lib/dates'
 import {
   AVAILABILITY_LABEL, BOOKING_STATUS_BADGE, BOOKING_STATUS_LABEL, HK_STATUS_BADGE, HK_STATUS_LABEL, isActive, isReady,
   roomTypeColor, roomTypeLabel,
@@ -18,11 +18,8 @@ import type { RoomBlock, RoomBlockKind } from '../../types/housekeeping'
 // ─── Dates (ISO strings; arithmetic in UTC so DST never shifts a day) ─────────
 
 const DAY_MS = 86_400_000
-const toUtc = (iso: string) => Date.parse(iso + 'T00:00:00Z')
-const addDays = (iso: string, n: number) => new Date(toUtc(iso) + n * DAY_MS).toISOString().slice(0, 10)
 const diffDays = (from: string, to: string) => Math.round((toUtc(to) - toUtc(from)) / DAY_MS)
 const localToday = () => isoDay(new Date())
-const fmt = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(toUtc(iso)).toLocaleDateString('en-GB', { timeZone: 'UTC', ...opts })
 
 // ─── Layout ───────────────────────────────────────────────────────────────────
 

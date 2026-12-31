@@ -26,7 +26,7 @@ _STAY = ", ".join(f"'{s}'" for s in COUNTED_STATUSES)  # constants, not input
 # Every stay touching [:start, :end), cut to that window.
 _STAYS = f"""
     stays AS (
-        SELECT b.room_id, r.room_type, r.is_active,
+        SELECT b.room_id, r.room_type, r.is_active, COALESCE(b.created_by, b.user_id) AS booked_by,
                GREATEST(b.check_in, :start) AS first_night,
                LEAST(b.check_out, :end) - GREATEST(b.check_in, :start) AS nights,
                b.total_price / (b.check_out - b.check_in) AS nightly
@@ -50,7 +50,8 @@ async def booking_counts(session: AsyncSession) -> dict[str, int]:
     return {status: n for status, n in rows}
 
 
-async def overview(session: AsyncSession, start: date, end: date) -> dict:
+async def performance(session: AsyncSession, start: date, end: date) -> dict:
+    """Occupancy, revenue, ADR and RevPAR of one period."""
     nights = (end - start).days
     rooms = (await session.execute(select(func.count(Room.id)).where(Room.is_active.is_(True)))).scalar_one()
     row = (await session.execute(_sql(f"""
@@ -62,12 +63,6 @@ async def overview(session: AsyncSession, start: date, end: date) -> dict:
                 FROM stays s, generate_series(0, s.nights - 1) AS n WHERE s.is_active) AS occupied
         FROM stays
     """), {"start": start, "end": end})).one()
-    total = Booking.total_price
-    lifetime = (await session.execute(select(
-        func.sum(total).filter(Booking.status.in_(COUNTED_STATUSES)).label("confirmed"),
-        func.sum(total).filter(Booking.status == "pending").label("pending"),
-    ))).one()
-
     available = rooms * nights
     return {
         "date_from": start, "date_to": end,
@@ -77,6 +72,17 @@ async def overview(session: AsyncSession, start: date, end: date) -> dict:
         "revenue": _money(row.revenue),
         "adr": _money(row.revenue / row.sold) if row.sold else 0.0,
         "revpar": _money(row.revenue / available) if available else 0.0,
+    }
+
+
+async def overview(session: AsyncSession, start: date, end: date) -> dict:
+    total = Booking.total_price
+    lifetime = (await session.execute(select(
+        func.sum(total).filter(Booking.status.in_(COUNTED_STATUSES)).label("confirmed"),
+        func.sum(total).filter(Booking.status == "pending").label("pending"),
+    ))).one()
+    return {
+        **await performance(session, start, end),
         "counts": await booking_counts(session),
         "confirmed_revenue": _money(lifetime.confirmed),
         "pending_revenue": _money(lifetime.pending),

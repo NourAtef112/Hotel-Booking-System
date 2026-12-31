@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { endSession, getToken } from './auth'
+import type { DailyReport, SummaryReport } from '../types/reports'
 import type {
   Booking, BookingPage, BookingQuery, BookingStatus, BookingUpdate, ContactMessage, OverviewStats, RevenueSeries, RoomActivity, FrontDeskAction, FrontDeskToday, GuestDetail, HKStatus, RoomAvailability, GuestPage, GuestPII, GuestQuery, ManualBookingCreate, Room,
   RoomCreate, RoomUpdate,
@@ -114,6 +115,11 @@ export const adminApi = {
     http.get<OverviewStats>('/api/admin/stats/overview', { params: { date_from: dateFrom, date_to: dateTo } }),
   getRevenueSeries: (dateFrom: string, dateTo: string, granularity: 'month' | 'day' = 'month') =>
     http.get<RevenueSeries>('/api/admin/stats/revenue', { params: { date_from: dateFrom, date_to: dateTo, granularity } }),
+  getSummaryReport: (dateFrom: string, dateTo: string) =>
+    http.get<SummaryReport>('/api/admin/reports/summary', { params: { date_from: dateFrom, date_to: dateTo } }),
+  /** null: today. */
+  getDailyReport: (date: string | null) =>
+    http.get<DailyReport>('/api/admin/reports/daily', { params: { date: date ?? undefined } }),
   getRoomActivity: (id: number) => http.get<RoomActivity>(`/api/admin/rooms/${id}/activity`),
   /** Rooms that can't be sold for a stay: booked, blocked or out of order. */
   getUnavailableRooms: (dateFrom: string, dateTo: string) =>

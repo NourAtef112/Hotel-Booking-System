@@ -53,7 +53,7 @@ function lowContrast(min) {
   return [...bad]
 }
 
-const PAGES = ['overview', 'front-desk', 'bookings', 'calendar', 'rooms', 'housekeeping', 'guests', 'messages', 'staff', 'audit']
+const PAGES = ['overview', 'front-desk', 'bookings', 'calendar', 'rooms', 'housekeeping', 'guests', 'messages', 'reports', 'staff', 'audit']
 const browser = await chromium.launch({ channel: 'chrome' })
 const problems = []
 
@@ -176,6 +176,12 @@ async function run() {
   await menu('staff-role', page.getByRole('button', { name: /^Role for/ }).and(page.locator(':enabled')).last())
   await page.getByRole('button', { name: 'Add Staff' }).click()
   await menu('staff-add', page.getByRole('button', { name: /^Role:/ }))
+
+  await go('reports')
+  await menu('reports-first-day', page.getByRole('button', { name: /^First day/ }), page.getByRole('dialog', { name: 'First day' }))
+  await page.getByRole('tab', { name: 'Daily report' }).click()
+  await page.getByRole('region', { name: 'Arrivals' }).waitFor()
+  await readable('reports-daily')
 
   await go('audit')
   await menu('audit-action', page.getByRole('button', { name: /^Action/ }))

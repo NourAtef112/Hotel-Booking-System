@@ -106,6 +106,17 @@ const navItems = [
     ),
   },
   {
+    to: '/admin/reports',
+    perms: ['reports.view'] as Perm[],
+    label: 'Reports',
+    icon: (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <path d="M3 3v18h18" />
+        <path d="M8 17v-5M13 17V8M18 17v-7" />
+      </svg>
+    ),
+  },
+  {
     to: '/admin/staff',
     perms: ['staff.manage'] as Perm[],
     label: 'Staff',
@@ -221,7 +232,7 @@ export default function AdminLayout() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#080808]">
+    <div className="app-shell flex h-screen overflow-hidden bg-[#080808]">
       <ToastContainer />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} pages={pages} />
       {/* Background glows */}
@@ -262,7 +273,7 @@ export default function AdminLayout() {
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 px-3 py-5 space-y-1">
+        <nav className="flex-1 min-h-0 overflow-y-auto scroll-area-viewport px-3 py-4 space-y-0.5">
           <p className="px-3 mb-3 text-[10px] uppercase tracking-widest text-white/25 font-medium">
             Navigation
           </p>

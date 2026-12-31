@@ -29,6 +29,7 @@ class Perm(str, Enum):
     MESSAGES_MANAGE = "messages.manage"  # mark them read / unread
     STAFF_MANAGE = "staff.manage"
     AUDIT_VIEW = "audit.view"
+    REPORTS_VIEW = "reports.view"        # occupancy and revenue reports
 
 
 GUEST_ROLE = "guest"
@@ -47,6 +48,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[Perm]] = {
     # Read-only oversight (reports, audits).
     "viewer": frozenset({
         Perm.BOOKINGS_VIEW, Perm.ROOMS_VIEW, Perm.GUESTS_VIEW, Perm.MESSAGES_VIEW, Perm.AUDIT_VIEW,
+        Perm.REPORTS_VIEW,
     }),
 }
 
