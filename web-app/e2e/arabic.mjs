@@ -109,8 +109,18 @@ try {
   if (out) await page.screenshot({ path: `${out}/ar-bell.png` })
   for (const t of await leftover(page, 'header')) all.set(t, [...(all.get(t) ?? []), 'bell'])
 
-  await page.goto(`${WEB}/admin/night-audit`)
-  const said = await page.evaluate(async () => (await import('/src/lib/i18n.ts')).trServer('Room 101 is blocked until 05 Jan (Painting). Move the booking to another room.'))
+  // Any server sentence will do, so let the sign-in form show one with a name and a date in it.
+  const login = await page.context().newPage()
+  await login.route('**/api/v1/auth/login', (route) => route.fulfill({
+    status: 429, headers: { 'Access-Control-Allow-Origin': '*' },
+    json: { detail: { message: 'Room 101 is blocked until 05 Jan (Painting). Move the booking to another room.' } },
+  }))
+  await login.goto(`${WEB}/login`)
+  await login.fill('input[type=email]', 'someone@e2e.ejust.edu.eg')
+  await login.fill('input[type=password]', 'whatever')
+  await login.click('button[type=submit]')
+  const said = await login.getByRole('alert').innerText()
+  await login.close()
   check('server messages are translated', said === 'الغرفة 101 محجوبة حتى 05 يناير (Painting). انقل الحجز إلى غرفة أخرى.', said)
 
   const left = [...all]
