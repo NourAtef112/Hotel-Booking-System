@@ -97,6 +97,16 @@ const navItems = [
     ),
   },
   {
+    to: '/admin/maintenance',
+    perms: ['maintenance.view', 'rooms.view'] as Perm[],
+    label: 'Maintenance',
+    icon: (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <path d="M14.7 6.3a4 4 0 005 5L21 10a6 6 0 01-8 7l-6 6-4-4 6-6a6 6 0 017-8z" transform="translate(0 -2)" />
+      </svg>
+    ),
+  },
+  {
     to: '/admin/messages',
     perms: ['messages.view'] as Perm[],
     label: 'Messages',

@@ -17,7 +17,7 @@ from datetime import datetime, time, timedelta, timezone
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.core.clock import local_today
-from app.models.models import Booking, ContactMessage, Guest
+from app.models.models import Booking, ContactMessage, Guest, MaintenanceTicket
 from tests.db.conftest import recreate_and_migrate
 from tests.db.factories import make_room, make_user
 
@@ -64,6 +64,9 @@ async def seed(url: str) -> None:
         ])
         for name, text in (("Amira Hassan", "Is parking available?"), ("Youssef Adel", "Can I extend my stay?")):
             s.add(ContactMessage(name=name, email="visitor@example.org", message=text))
+        for title, priority, status in (("AC not cooling", "urgent", "open"), ("Loose door handle", "low", "in_progress"), ("Broken lamp", "normal", "done")):
+            s.add(MaintenanceTicket(room_id=room.id, title=title, priority=priority, status=status, created_by=staff["front_desk"].id,
+                                    completed_at=now if status == "done" else None))
         await s.commit()
     await engine.dispose()
 

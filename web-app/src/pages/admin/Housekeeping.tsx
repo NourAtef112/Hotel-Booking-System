@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import CustomSelect from '../../components/CustomSelect'
 import { useAuth } from '../../contexts/AuthContext'
 import { useHousekeepingBoard, useHousekeepingChange } from '../../hooks/useAdminApi'
@@ -91,6 +92,7 @@ function RoomCard({ room, staff }: { room: BoardRoom; staff: HousekeepingBoard['
   const { can } = useAuth()
   const canUpdate = can('housekeeping.update')
   const canBlock = can('rooms.availability')
+  const canReport = can('maintenance.report')
   const change = useHousekeepingChange()
   const busy = change.isPending
   const [panel, setPanel] = useState<'none' | 'task' | 'block'>('none')
@@ -174,9 +176,12 @@ function RoomCard({ room, staff }: { room: BoardRoom; staff: HousekeepingBoard['
       )}
 
       {/* Secondary actions */}
-      {(canUpdate || canBlock) && panel === 'none' && (
+      {(canUpdate || canBlock || canReport) && panel === 'none' && (
         <div className="flex flex-wrap gap-2">
           {canUpdate && <button className={`${BTN} text-white/50 border-transparent hover:text-white`} onClick={() => setPanel('task')}>+ Task</button>}
+          {canReport && (
+            <Link to={`/admin/maintenance?report=${room.id}`} className={`${BTN} inline-flex items-center text-white/50 border-transparent hover:text-white`}>Report a problem</Link>
+          )}
           {canBlock && !out && (
             <button className={`${BTN} text-red-300/80 border-transparent hover:text-red-300`} onClick={() => setPanel('block')}>Out of order…</button>
           )}

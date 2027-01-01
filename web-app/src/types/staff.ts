@@ -20,6 +20,9 @@ export type Perm =
   | 'payments.view'
   | 'payments.take'
   | 'payments.refund'
+  | 'maintenance.view'
+  | 'maintenance.report'
+  | 'maintenance.manage'
 
 export type StaffRole = 'admin' | 'manager' | 'front_desk' | 'housekeeping' | 'maintenance' | 'viewer'
 

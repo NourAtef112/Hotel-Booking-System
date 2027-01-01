@@ -46,6 +46,11 @@ ENDPOINTS = [
     ("post", f"/api/admin/bookings/{MISSING}/charges/1/void", Perm.PAYMENTS_REFUND, {"reason": "mistake"}),
     ("post", f"/api/admin/bookings/{MISSING}/payments/1/refund", Perm.PAYMENTS_REFUND,
      {"amount": 5, "method": "cash", "reason": "mistake"}),
+    ("get", "/api/admin/maintenance/tickets", Perm.MAINTENANCE_VIEW, None),
+    ("post", "/api/admin/maintenance/tickets", Perm.MAINTENANCE_REPORT, {"room_id": MISSING, "title": "x"}),
+    ("patch", f"/api/admin/maintenance/tickets/{MISSING}", Perm.MAINTENANCE_MANAGE, {"status": "done"}),
+    ("post", f"/api/admin/maintenance/tickets/{MISSING}/block", Perm.ROOMS_AVAILABILITY,
+     {"start_date": "2030-01-01", "end_date": "2030-01-02"}),
 ]
 
 

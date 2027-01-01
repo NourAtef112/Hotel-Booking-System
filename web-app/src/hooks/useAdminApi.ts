@@ -6,6 +6,7 @@ import type {
 } from '../types/admin'
 import type { FolioChange } from '../types/folio'
 import type { HKTaskCreate, HKTaskUpdate, RoomBlockCreate, RoomBlockUpdate } from '../types/housekeeping'
+import type { BlockDates, TicketCreate, TicketUpdate } from '../types/maintenance'
 import type { SearchResults } from '../types/search'
 
 const ROOMS_KEY = ['admin', 'rooms'] as const
@@ -15,6 +16,7 @@ const FRONT_DESK_KEY = ['admin', 'front-desk'] as const
 const HK_KEY = ['admin', 'housekeeping'] as const
 const MESSAGES_KEY = ['admin', 'messages'] as const
 const BLOCKS_KEY = ['admin', 'room-blocks'] as const
+const TICKETS_KEY = ['admin', 'maintenance'] as const
 
 /** What a booking form may put in the cached list before the server answers: never the raw national ID. */
 function shownFields<T extends { national_id?: string }>(data: T): Omit<T, 'national_id'> {
@@ -381,6 +383,38 @@ export function useHousekeepingChange() {
       qc.invalidateQueries({ queryKey: HK_KEY })
       qc.invalidateQueries({ queryKey: ROOMS_KEY })
       qc.invalidateQueries({ queryKey: ['admin', 'audit'] })
+    },
+  })
+}
+
+// ── Maintenance ───────────────────────────────────────────────────────────────
+
+export function useTickets(view: 'open' | 'done', enabled = true) {
+  return useQuery({
+    queryKey: [...TICKETS_KEY, view],
+    queryFn: () => adminApi.getTickets(view).then((r) => r.data),
+    enabled,
+  })
+}
+
+type TicketChange =
+  | { do: 'create'; data: TicketCreate }
+  | { do: 'update'; id: number; data: TicketUpdate }
+  | { do: 'close'; id: number; data: BlockDates }
+
+/** Report, change or finish a repair. The caller shows errors next to its form. */
+export function useTicketChange() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (c: TicketChange) => {
+      switch (c.do) {
+        case 'create': return adminApi.createTicket(c.data)
+        case 'update': return adminApi.updateTicket(c.id, c.data)
+        case 'close': return adminApi.closeRoomForTicket(c.id, c.data)
+      }
+    },
+    onSettled: () => {
+      for (const queryKey of [TICKETS_KEY, BLOCKS_KEY, HK_KEY, [...BOOKINGS_KEY, 'unavailable'], ['admin', 'audit']]) qc.invalidateQueries({ queryKey })
     },
   })
 }

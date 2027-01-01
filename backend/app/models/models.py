@@ -200,6 +200,42 @@ class HousekeepingTask(Base):
     completer = relationship("User", foreign_keys=[completed_by])
 
 
+class MaintenanceTicket(Base):
+    """Something to repair in a room, from the report to the fix.
+
+    block_id is the room block made for this repair, if the room had to close.
+    """
+    __tablename__ = "maintenance_tickets"
+    __table_args__ = (
+        Index("ix_maintenance_tickets_status", "status"),
+        Index("ix_maintenance_tickets_room", "room_id"),
+        Index("ix_maintenance_tickets_block", "block_id"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    room_id = Column(Integer, ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    title = Column(String(120), nullable=False)
+    details = Column(Text, nullable=True)
+    priority = Column(Enum("low", "normal", "high", "urgent", name="ticket_priority"),
+                      server_default="normal", default="normal", nullable=False)
+    status = Column(Enum("open", "in_progress", "done", "cancelled", name="ticket_status"),
+                    server_default="open", default="open", nullable=False)
+    assigned_to = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    block_id = Column(Integer, ForeignKey("room_blocks.id", ondelete="SET NULL"), nullable=True)
+    resolution = Column(String(500), nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+    completed_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+
+    room = relationship("Room")
+    block = relationship("RoomBlock")
+    assignee = relationship("User", foreign_keys=[assigned_to])
+    creator = relationship("User", foreign_keys=[created_by])
+    completer = relationship("User", foreign_keys=[completed_by])
+
+
 class FolioCharge(Base):
     """Something charged on top of the room. Never deleted: a wrong one is voided."""
     __tablename__ = "folio_charges"
