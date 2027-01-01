@@ -39,6 +39,9 @@ class Perm(str, Enum):
     MAINTENANCE_VIEW = "maintenance.view"      # repair tickets
     MAINTENANCE_REPORT = "maintenance.report"  # report something broken
     MAINTENANCE_MANAGE = "maintenance.manage"  # assign, work on and finish tickets
+    NIGHT_AUDIT_VIEW = "night_audit.view"
+    NIGHT_AUDIT_RUN = "night_audit.run"        # close the day
+    NIGHT_AUDIT_REOPEN = "night_audit.reopen"  # open the last closed day again
 
 
 GUEST_ROLE = "guest"
@@ -51,6 +54,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[Perm]] = {
         Perm.ROOMS_VIEW, Perm.GUESTS_VIEW, Perm.GUESTS_EDIT, Perm.GUESTS_MESSAGE,
         Perm.MESSAGES_VIEW, Perm.MESSAGES_MANAGE,
         Perm.PAYMENTS_VIEW, Perm.PAYMENTS_TAKE, Perm.MAINTENANCE_VIEW, Perm.MAINTENANCE_REPORT,
+        Perm.NIGHT_AUDIT_VIEW, Perm.NIGHT_AUDIT_RUN,
     }),
     # Housekeeping and maintenance plan their work around who is in which room,
     # so both read bookings (the dashboard's room views need them).
@@ -64,7 +68,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[Perm]] = {
     # Read-only oversight (reports, audits).
     "viewer": frozenset({
         Perm.BOOKINGS_VIEW, Perm.ROOMS_VIEW, Perm.GUESTS_VIEW, Perm.MESSAGES_VIEW, Perm.AUDIT_VIEW,
-        Perm.REPORTS_VIEW, Perm.PAYMENTS_VIEW, Perm.MAINTENANCE_VIEW,
+        Perm.REPORTS_VIEW, Perm.PAYMENTS_VIEW, Perm.MAINTENANCE_VIEW, Perm.NIGHT_AUDIT_VIEW,
     }),
 }
 

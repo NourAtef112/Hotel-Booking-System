@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useNotifications } from '../contexts/NotificationContext'
 import { adminApi, asksFirst, getErrorMessage } from '../lib/apiClient'
@@ -403,6 +404,41 @@ export function useSendGuestMessage(bookingId: number) {
     mutationFn: (data: MessageCreate) => adminApi.sendGuestMessage(bookingId, data).then((r) => r.data),
     onSettled: () => {
       qc.invalidateQueries({ queryKey: [...BOOKINGS_KEY, 'messages', bookingId] })
+      qc.invalidateQueries({ queryKey: ['admin', 'audit'] })
+    },
+  })
+}
+
+// ── Night audit ───────────────────────────────────────────────────────────────
+
+const NIGHT_KEY = ['admin', 'night-audit'] as const
+
+/** What is left to do for a day; '' asks for the next day to close. */
+export function useDayCheck(day: string) {
+  return useQuery({
+    queryKey: [...NIGHT_KEY, 'day', day],
+    queryFn: () => adminApi.getDayCheck(day || undefined).then((r) => r.data),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useClosedDays() {
+  const [limit, setLimit] = useState(30)
+  const query = useQuery({
+    queryKey: [...NIGHT_KEY, 'days', limit],
+    queryFn: () => adminApi.getClosedDays(limit).then((r) => r.data),
+    placeholderData: keepPreviousData,
+  })
+  return { ...query, more: () => setLimit((n) => Math.min(n + 60, 366)) }
+}
+
+export function useNightAuditChange() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (c: { do: 'close'; day: string; note: string } | { do: 'reopen'; day: string }): Promise<unknown> =>
+      c.do === 'close' ? adminApi.closeDay(c.day, c.note || undefined) : adminApi.reopenDay(c.day),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: NIGHT_KEY })
       qc.invalidateQueries({ queryKey: ['admin', 'audit'] })
     },
   })

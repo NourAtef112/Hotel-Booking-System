@@ -24,6 +24,9 @@ export type Perm =
   | 'maintenance.view'
   | 'maintenance.report'
   | 'maintenance.manage'
+  | 'night_audit.view'
+  | 'night_audit.run'
+  | 'night_audit.reopen'
 
 export type StaffRole = 'admin' | 'manager' | 'front_desk' | 'housekeeping' | 'maintenance' | 'viewer'
 

@@ -6,6 +6,7 @@ import { Modal } from './ui'
 /** "G then a letter" opens a page. */
 const GO: Record<string, string> = {
   o: 'overview', f: 'front-desk', b: 'bookings', c: 'calendar', r: 'rooms', g: 'guests', h: 'housekeeping', t: 'maintenance', m: 'messages',
+  n: 'night-audit',
 }
 
 const typing = (e: KeyboardEvent) => (e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable], [role=listbox], [role=dialog]')

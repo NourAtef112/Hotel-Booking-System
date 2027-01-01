@@ -11,6 +11,7 @@ import type { AuditPage, AuditQuery } from '../types/audit'
 import type { NotificationFeed } from '../types/notifications'
 import type { BlockDates, Ticket, TicketCreate, TicketList, TicketUpdate } from '../types/maintenance'
 import type { BookingMessages, MessageCreate, SentMessage } from '../types/guestMessages'
+import type { ClosedDay, DayCheck } from '../types/nightAudit'
 import type { SearchResults } from '../types/search'
 import type {
   BoardRoom, HKTask, HKTaskCreate, HKTaskUpdate, HousekeepingBoard, RoomBlock, RoomBlockCreate, RoomBlockUpdate,
@@ -179,6 +180,10 @@ export const adminApi = {
   getGuestMessages: (bookingId: number) => http.get<BookingMessages>(`/api/admin/bookings/${bookingId}/messages`),
   sendGuestMessage: (bookingId: number, data: MessageCreate) =>
     http.post<{ message: SentMessage; link: string | null }>(`/api/admin/bookings/${bookingId}/messages`, data),
+  getDayCheck: (day?: string) => http.get<DayCheck>('/api/admin/night-audit', { params: { date: day } }),
+  getClosedDays: (limit: number) => http.get<{ items: ClosedDay[]; total: number }>('/api/admin/night-audit/days', { params: { limit } }),
+  closeDay: (day: string, note?: string) => http.post<ClosedDay>('/api/admin/night-audit/close', { day, note }),
+  reopenDay: (day: string) => http.delete(`/api/admin/night-audit/${day}`),
   getTickets: (view: 'open' | 'done') => http.get<TicketList>('/api/admin/maintenance/tickets', { params: { view } }),
   createTicket: (data: TicketCreate) => http.post<Ticket>('/api/admin/maintenance/tickets', data),
   updateTicket: (id: number, data: TicketUpdate) => http.patch<Ticket>(`/api/admin/maintenance/tickets/${id}`, data),

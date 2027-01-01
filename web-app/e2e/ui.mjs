@@ -11,7 +11,7 @@ const check = (name, ok, extra = '') => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ` ${extra}`}`)
 }
 const browser = await chromium.launch({ channel: 'chrome' })
-const PAGES = ['overview', 'front-desk', 'bookings', 'calendar', 'rooms', 'housekeeping', 'guests', 'messages', 'reports', 'staff', 'audit']
+const PAGES = ['overview', 'front-desk', 'bookings', 'calendar', 'rooms', 'housekeeping', 'maintenance', 'guests', 'messages', 'night-audit', 'reports', 'staff', 'audit']
 
 async function signIn(viewport) {
   const ctx = await browser.newContext({ viewport })

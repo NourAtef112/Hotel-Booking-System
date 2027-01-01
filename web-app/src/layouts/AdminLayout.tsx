@@ -118,6 +118,17 @@ const navItems = [
     ),
   },
   {
+    to: '/admin/night-audit',
+    perms: ['night_audit.view'] as Perm[],
+    label: 'Night Audit',
+    icon: (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z" />
+        <path d="M14 7l2 2 4-4" />
+      </svg>
+    ),
+  },
+  {
     to: '/admin/reports',
     perms: ['reports.view'] as Perm[],
     label: 'Reports',

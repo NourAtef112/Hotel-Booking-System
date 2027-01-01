@@ -309,6 +309,19 @@ class GuestMessage(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
+class NightAudit(Base):
+    """A day that was checked and closed, with the figures as they were then."""
+    __tablename__ = "night_audits"
+    __table_args__ = (UniqueConstraint("day", name="uq_night_audits_day"),)
+
+    id = Column(Integer, primary_key=True)
+    day = Column(Date, nullable=False)
+    figures = Column(JSONB, nullable=False)
+    note = Column(String(1000), nullable=True)
+    closed_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    closed_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class AuditLog(Base):
     """Who changed what, and when. Written in the same transaction as the change.
 
