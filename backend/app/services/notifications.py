@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.permissions import Perm, permissions_for
-from app.models.models import AuditLog, Booking, HousekeepingTask, NotificationDismissal, NotificationState, Room
+from app.models.models import AuditLog, Booking, HousekeepingTask, MaintenanceTicket, NotificationDismissal, NotificationState, Room
 from app.models.user import User
 from app.services.guest_display import booking_response
 
@@ -37,9 +37,12 @@ AUDIENCE: dict[str, frozenset[Perm]] = {
     "room.create": frozenset({Perm.BOOKINGS_STATUS, Perm.ROOMS_MANAGE}),
     "room.availability": frozenset({Perm.BOOKINGS_STATUS, Perm.HOUSEKEEPING_UPDATE}),
     "room_block.create": frozenset({Perm.BOOKINGS_STATUS, Perm.HOUSEKEEPING_UPDATE}),
+    "ticket.create": frozenset({Perm.MAINTENANCE_MANAGE}),
 }
 # Told only to the person a task is assigned to.
 TASK_ACTIONS = ("hk_task.create", "hk_task.update")
+# Told to whoever a ticket is given to, and to its reporter when it is finished.
+TICKET_CHANGES = ("ticket.update",)
 STATUS_WORTH_TELLING = {"confirmed", "cancelled", "rejected", "completed"}
 TASK_LABEL = {"departure": "Departure clean", "stayover": "Stay-over clean", "pickup": "Pick-up", "inspection": "Inspection"}
 
@@ -57,12 +60,16 @@ class Item:
 
 def actions_for(user: User) -> list[str]:
     perms = permissions_for(user.role)
-    return [a for a, need in AUDIENCE.items() if need & perms] + list(TASK_ACTIONS)
+    return [a for a, need in AUDIENCE.items() if need & perms] + [*TASK_ACTIONS, *TICKET_CHANGES]
 
 
-def _wanted(e: AuditLog, user: User) -> bool:
+def _wanted(e: AuditLog, user: User, tickets: dict[int, int | None]) -> bool:
     if e.action in TASK_ACTIONS:
         return bool(e.after) and e.after.get("assigned_to") == user.id
+    if e.action in TICKET_CHANGES:
+        after = e.after or {}
+        mine = after.get("status") == "done" and tickets.get(e.entity_id) == user.id
+        return mine or after.get("assigned_to") == user.id
     if e.action == "booking.status":
         return bool(e.after) and e.after.get("status") in STATUS_WORTH_TELLING
     if e.action == "payment.create":
@@ -92,7 +99,11 @@ async def feed(session: AsyncSession, user: User) -> tuple[list[Item], int, int]
         .order_by(AuditLog.id.desc())
         .limit(SCAN_LIMIT)
     )).scalars().all()
-    entries = [e for e in rows if _wanted(e, user)][:FEED_SIZE]
+    changed = {e.entity_id for e in rows if e.action in TICKET_CHANGES}
+    reporters = dict((await session.execute(
+        select(MaintenanceTicket.id, MaintenanceTicket.created_by).where(MaintenanceTicket.id.in_(changed))
+    )).tuples().all()) if changed else {}
+    entries = [e for e in rows if _wanted(e, user, reporters)][:FEED_SIZE]
     items = await _describe(session, entries, state.seen_id)
     return items, sum(1 for i in items if not i.read), (rows[0].id if rows else 0)
 
@@ -116,6 +127,10 @@ async def _describe(session: AsyncSession, entries: list[AuditLog], seen_id: int
     tasks = {t.id: t for t in (await session.execute(
         select(HousekeepingTask).where(HousekeepingTask.id.in_(task_ids)).options(selectinload(HousekeepingTask.room))
     )).scalars().all()} if task_ids else {}
+    ticket_ids = {e.entity_id for e in entries if e.entity == "ticket"}
+    tickets = {t.id: t for t in (await session.execute(
+        select(MaintenanceTicket).where(MaintenanceTicket.id.in_(ticket_ids)).options(selectinload(MaintenanceTicket.room))
+    )).scalars().all()} if ticket_ids else {}
     room_ids = {e.entity_id for e in entries if e.entity == "room" and e.entity_id}
     room_ids |= {(e.after or {}).get("room_id") for e in entries if e.entity == "room_block"} - {None}
     rooms = {r.id: r for r in (await session.execute(select(Room).where(Room.id.in_(room_ids)))).scalars().all()} if room_ids else {}
@@ -183,6 +198,17 @@ async def _describe(session: AsyncSession, entries: list[AuditLog], seen_id: int
                 body += (f" · {t.notes}" if t.notes else "") + by
             else:
                 body = "The task was removed" + by
+
+        elif e.entity == "ticket":
+            t = tickets.get(e.entity_id)
+            kind, link = "task", f"/admin/maintenance?open={e.entity_id}"
+            if e.action == "ticket.create":
+                title = "Urgent repair reported" if after.get("priority") == "urgent" else "Repair reported"
+            elif after.get("status") == "done":
+                kind, title = "booking_completed", "Repair finished"
+            else:
+                title = "Repair assigned to you"
+            body = (f"Room {t.room.room_number} · {t.title}" if t else f"Ticket #{e.entity_id}") + by
 
         out.append(Item(id=e.id, kind=kind, title=title, body=body, link=link, at=e.at, read=e.id <= seen_id))
     return out

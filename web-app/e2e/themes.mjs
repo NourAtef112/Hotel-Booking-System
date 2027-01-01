@@ -53,7 +53,7 @@ function lowContrast(min) {
   return [...bad]
 }
 
-const PAGES = ['overview', 'front-desk', 'bookings', 'calendar', 'rooms', 'housekeeping', 'guests', 'messages', 'reports', 'staff', 'audit']
+const PAGES = ['overview', 'front-desk', 'bookings', 'calendar', 'rooms', 'housekeeping', 'maintenance', 'guests', 'messages', 'reports', 'staff', 'audit']
 const browser = await chromium.launch({ channel: 'chrome' })
 const problems = []
 

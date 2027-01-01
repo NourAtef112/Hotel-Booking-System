@@ -9,6 +9,7 @@ import type {
 import type { Me, RoleInfo, StaffCreate, StaffCreated, StaffMember, StaffUpdate } from '../types/staff'
 import type { AuditPage, AuditQuery } from '../types/audit'
 import type { NotificationFeed } from '../types/notifications'
+import type { BlockDates, Ticket, TicketCreate, TicketList, TicketUpdate } from '../types/maintenance'
 import type { SearchResults } from '../types/search'
 import type {
   BoardRoom, HKTask, HKTaskCreate, HKTaskUpdate, HousekeepingBoard, RoomBlock, RoomBlockCreate, RoomBlockUpdate,
@@ -174,6 +175,10 @@ export const adminApi = {
   createRoomBlock: (data: RoomBlockCreate) => http.post<RoomBlock>('/api/admin/room-blocks', data),
   updateRoomBlock: (id: number, data: RoomBlockUpdate) => http.patch<RoomBlock>(`/api/admin/room-blocks/${id}`, data),
   deleteRoomBlock: (id: number) => http.delete(`/api/admin/room-blocks/${id}`),
+  getTickets: (view: 'open' | 'done') => http.get<TicketList>('/api/admin/maintenance/tickets', { params: { view } }),
+  createTicket: (data: TicketCreate) => http.post<Ticket>('/api/admin/maintenance/tickets', data),
+  updateTicket: (id: number, data: TicketUpdate) => http.patch<Ticket>(`/api/admin/maintenance/tickets/${id}`, data),
+  closeRoomForTicket: (id: number, data: BlockDates) => http.post<Ticket>(`/api/admin/maintenance/tickets/${id}/block`, data),
 
   getHousekeepingBoard: () => http.get<HousekeepingBoard>('/api/admin/housekeeping/board'),
 

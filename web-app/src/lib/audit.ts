@@ -1,6 +1,6 @@
 import type { GuestFlag } from '../types/admin'
 import type { AuditEntry } from '../types/audit'
-import { AVAILABILITY_LABEL, BOOKING_STATUS_LABEL, GUEST_FLAG_LABEL, HK_STATUS_LABEL, PAYMENT_METHOD_LABEL, TASK_KIND_LABEL, TASK_STATUS_LABEL } from './constants'
+import { AVAILABILITY_LABEL, BOOKING_STATUS_LABEL, GUEST_FLAG_LABEL, HK_STATUS_LABEL, PAYMENT_METHOD_LABEL, TASK_KIND_LABEL, TASK_STATUS_LABEL, TICKET_PRIORITY_LABEL } from './constants'
 import { ROLE_LABEL } from './permissions'
 
 export const ACTION_LABEL: Record<string, string> = {
@@ -25,6 +25,8 @@ export const ACTION_LABEL: Record<string, string> = {
   'hk_task.create': 'Added housekeeping task',
   'hk_task.update': 'Updated housekeeping task',
   'housekeeping.daily_run': 'Daily stay-over cleans',
+  'ticket.create': 'Reported a repair',
+  'ticket.update': 'Changed a repair',
   'guest.update': 'Edited guest profile',
   'guest.merge': 'Merged another profile into this one',
   'guest.reveal_pii': "Viewed guest's ID number",
@@ -50,6 +52,7 @@ export const ACTION_FILTERS: { value: string; label: string }[] = [
   { value: 'room.', label: 'Rooms' },
   { value: 'room_block.', label: 'Room blocks' },
   { value: 'hk_task.', label: 'Housekeeping tasks' },
+  { value: 'ticket.', label: 'Repairs' },
   { value: 'guest.', label: 'Guest profiles' },
   { value: 'guest.reveal_pii', label: 'ID number views' },
   { value: 'message.', label: 'Messages' },
@@ -100,6 +103,11 @@ const FIELD_LABEL: Record<string, string> = {
   date: 'Date',
   rooms: 'Rooms (ids)',
   is_read: 'Read',
+  title: 'Problem',
+  details: 'Details',
+  priority: 'Priority',
+  block_id: 'Room block #',
+  resolution: 'What was done',
 }
 
 export function actionLabel(action: string): string {
@@ -107,7 +115,7 @@ export function actionLabel(action: string): string {
 }
 
 export function targetLabel(e: Pick<AuditEntry, 'entity' | 'entity_id'>): string {
-  const name = { booking: 'Booking', room: 'Room', guest: 'Guest', user: 'Account', hk_task: 'Task', housekeeping: 'Housekeeping', room_block: 'Room block', message: 'Message' }[e.entity] ?? e.entity
+  const name = { booking: 'Booking', room: 'Room', guest: 'Guest', user: 'Account', hk_task: 'Task', housekeeping: 'Housekeeping', room_block: 'Room block', ticket: 'Repair', message: 'Message' }[e.entity] ?? e.entity
   return e.entity_id != null ? `${name} #${e.entity_id}` : name
 }
 
@@ -120,6 +128,7 @@ function show(v: unknown, key?: string): string {
       hk_status: HK_STATUS_LABEL,
       availability: AVAILABILITY_LABEL,
       method: PAYMENT_METHOD_LABEL,
+      priority: TICKET_PRIORITY_LABEL,
       kind: { ...TASK_KIND_LABEL, ...AVAILABILITY_LABEL },
     }
     const label = key ? labels[key]?.[v] : undefined

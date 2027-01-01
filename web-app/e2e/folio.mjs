@@ -92,7 +92,8 @@ try {
   await balance(m, 'To give back', 35.5)
   check('refund and removed charge add up', true)
   await m.getByRole('list', { name: 'Change history' }).getByText('Recorded refund').waitFor()
-  check('the history names them', await m.getByText('Removed charge').count() > 0)
+  await m.getByRole('list', { name: 'Change history' }).getByText('Removed charge').first().waitFor()
+  check('the history names them', true)
   if (out) {
     await m.getByTestId('folio').scrollIntoViewIfNeeded()
     await boss.page.screenshot({ path: `${out}/folio.png` })

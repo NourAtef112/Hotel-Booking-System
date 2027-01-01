@@ -121,6 +121,38 @@ async def _validate(session: AsyncSession, room_id: int, start: date, end: date,
     return reason
 
 
+async def add_block(session: AsyncSession, payload: RoomBlockCreate, actor: User, request: Request) -> RoomBlock:
+    """Check and add a block (not committed). Maintenance tickets close rooms with it too."""
+    reason = await _validate(session, payload.room_id, payload.start_date, payload.end_date, payload.reason)
+    block = RoomBlock(room_id=payload.room_id, start_date=payload.start_date, end_date=payload.end_date,
+                      kind=payload.kind, reason=reason, created_by=actor.id)
+    session.add(block)
+    try:
+        await session.flush()
+    except IntegrityError as exc:
+        await session.rollback()
+        raise errors.from_integrity_error(exc)
+    audit.record(session, actor_id=actor.id, action="room_block.create", entity="room_block", entity_id=block.id,
+                 after=_snapshot(block), request=request)
+    return block
+
+
+async def end_block(session: AsyncSession, block: RoomBlock, actor: User, request: Request) -> None:
+    """The room is ready early: end a running block today, drop one that hasn't started (not committed)."""
+    today = await local_today(session)
+    if block.end_date <= today:
+        return
+    before = _snapshot(block)
+    if block.start_date >= today:
+        audit.record(session, actor_id=actor.id, action="room_block.delete", entity="room_block", entity_id=block.id,
+                     before=before, request=request)
+        await session.delete(block)
+    else:
+        block.end_date = today
+        audit.record(session, actor_id=actor.id, action="room_block.update", entity="room_block", entity_id=block.id,
+                     before=before, after=_snapshot(block), request=request)
+
+
 async def _commit(session: AsyncSession) -> None:
     try:
         await session.commit()
@@ -154,13 +186,7 @@ async def create_block(
     actor: User = Depends(require(Perm.ROOMS_AVAILABILITY)),
     session: AsyncSession = Depends(get_db),
 ) -> RoomBlockOut:
-    reason = await _validate(session, payload.room_id, payload.start_date, payload.end_date, payload.reason)
-    block = RoomBlock(room_id=payload.room_id, start_date=payload.start_date, end_date=payload.end_date,
-                      kind=payload.kind, reason=reason, created_by=actor.id)
-    session.add(block)
-    await session.flush()
-    audit.record(session, actor_id=actor.id, action="room_block.create", entity="room_block", entity_id=block.id,
-                 after=_snapshot(block), request=request)
+    block = await add_block(session, payload, actor, request)
     await _commit(session)
     return _out(await _load(session, block.id))
 
