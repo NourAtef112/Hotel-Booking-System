@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDebounced } from '../hooks/useDebounced'
 import { useNavigate } from 'react-router-dom'
+import { useDialog } from '../hooks/useDialog'
 import { useSearch } from '../hooks/useAdminApi'
 import { AVAILABILITY_LABEL, BOOKING_STATUS_LABEL, guestLink, HK_STATUS_LABEL, roomTypeLabel } from '../lib/constants'
 import { ROLE_LABEL } from '../lib/permissions'
@@ -80,6 +81,7 @@ export default function CommandPalette({ open, onClose, pages }: { open: boolean
     list.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [active])
 
+  const panel = useDialog<HTMLDivElement>(open, onClose)
   if (!open) return null
 
   const go = (o: Option | undefined) => {
@@ -101,7 +103,7 @@ export default function CommandPalette({ open, onClose, pages }: { open: boolean
   return (
     <div className="fixed inset-0 z-[150] flex items-start justify-center pt-[12vh] px-4 bg-black/60 backdrop-blur-sm"
       onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label="Search" className="w-full max-w-xl glass-strong rounded-2xl border border-white/[0.10] bg-panel shadow-2xl overflow-hidden">
+      <div ref={panel} role="dialog" aria-modal="true" aria-label="Search" className="w-full max-w-xl glass-strong rounded-2xl border border-white/[0.10] bg-panel shadow-2xl overflow-hidden">
         <div className="flex items-center gap-3 px-4 border-b border-white/[0.08]">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-white/35 shrink-0">
             <circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" />

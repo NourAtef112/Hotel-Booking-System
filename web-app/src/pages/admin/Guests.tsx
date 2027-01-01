@@ -5,21 +5,12 @@ import CustomSelect from '../../components/CustomSelect'
 import GuestFlags from '../../components/GuestFlags'
 import GuestProfile from '../../components/GuestProfile'
 import { useAdminRooms, useGuestsPage } from '../../hooks/useAdminApi'
+import { fmtEGP, initials } from '../../lib/format'
 import { getErrorMessage } from '../../lib/apiClient'
 import { GUEST_FLAGS, GUEST_FLAG_LABEL } from '../../lib/constants'
 import type { GuestDetail, GuestShow, GuestSort, GuestSummary, Room } from '../../types/admin'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function initials(name: string) {
-  return name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()
-}
-
-function fmtEGP(n: number) {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M EGP`
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K EGP`
-  return `${Math.round(n).toLocaleString('en-EG')} EGP`
-}
 
 const PAGE_SIZE = 25
 
