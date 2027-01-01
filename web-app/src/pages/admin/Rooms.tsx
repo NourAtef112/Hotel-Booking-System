@@ -1,26 +1,39 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import CustomSelect from '../../components/CustomSelect'
-import { useAdminBookings, useAdminRooms, useCreateRoom, useDeleteRoom, useUpdateRoom } from '../../hooks/useAdminApi'
-import type { Booking, Room, RoomCreate, RoomType, RoomUpdate } from '../../types/admin'
-
-const ROOM_TYPES: RoomType[] = ['single', 'double', 'suite', 'vip_suite']
+import { useCan } from '../../contexts/AuthContext'
+import HistoryList from '../../components/HistoryList'
+import { useAdminRooms, useCreateRoom, useDeleteRoom, useRoomActivity, useUpdateRoom } from '../../hooks/useAdminApi'
+import {
+  BOOKING_STATUS_BADGE as STATUS_BADGE, BOOKING_STATUS_LABEL, ROOM_TYPE_LABEL, ROOM_TYPE_OPTIONS, ROOM_TYPES, roomTypeColor, roomTypeText,
+  AVAILABILITY_LABEL, HK_STATUS_BADGE, HK_STATUS_LABEL,
+} from '../../lib/constants'
+import type { Room, RoomCreate, RoomType, RoomUpdate } from '../../types/admin'
 
 const TYPE_CONFIG: Record<RoomType, { label: string; dot: string; className: string }> = {
-  single:  { label: 'Single',  dot: 'bg-blue-400',   className: 'bg-blue-500/10 text-blue-400 border-blue-500/20' },
-  double:  { label: 'Double',  dot: 'bg-purple-400', className: 'bg-purple-500/10 text-purple-400 border-purple-500/20' },
-  suite:   { label: 'Suite',   dot: 'bg-amber-400',  className: 'bg-amber-500/10 text-amber-400 border-amber-500/20' },
-  vip_suite: { label: 'VIP Suite',  dot: 'bg-emerald-400',className: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' },
+  single:  { label: ROOM_TYPE_LABEL.single,  dot: 'bg-blue-400',   className: 'bg-blue-500/10 text-blue-400 border-blue-500/20' },
+  double:  { label: ROOM_TYPE_LABEL.double,  dot: 'bg-purple-400', className: 'bg-purple-500/10 text-purple-400 border-purple-500/20' },
+  suite:   { label: ROOM_TYPE_LABEL.suite,   dot: 'bg-amber-400',  className: 'bg-amber-500/10 text-amber-400 border-amber-500/20' },
+  vip_suite: { label: ROOM_TYPE_LABEL.vip_suite,  dot: 'bg-emerald-400',className: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' },
 }
 
-const TYPE_COLOR: Record<string, string> = {
-  single: '#60a5fa', double: '#a78bfa', suite: '#fbbf24', vip_suite: '#34d399',
-}
 
-const STATUS_BADGE: Record<string, string> = {
-  pending:   'bg-amber-500/10 text-amber-400 border-amber-500/20',
-  confirmed: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-  cancelled: 'bg-red-500/10 text-red-400 border-red-500/20',
-  completed: 'bg-white/5 text-white/40 border-white/10',
+/** Cleaning status, or "Out of order" when the room is out of service (from housekeeping). */
+function RoomStateBadge({ room }: { room: Room }) {
+  if (room.availability && room.availability !== 'in_service') {
+    return (
+      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-red-500/10 text-red-300 border-red-500/25"
+        title={room.availability_reason ?? undefined}>
+        {AVAILABILITY_LABEL[room.availability]}
+      </span>
+    )
+  }
+  if (!room.hk_status) return null
+  return (
+    <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${HK_STATUS_BADGE[room.hk_status]}`}>
+      {HK_STATUS_LABEL[room.hk_status]}
+    </span>
+  )
 }
 
 function fmtEGP(n: number) {
@@ -55,18 +68,18 @@ const inputClass =
 
 function RoomDetailModal({
   room,
-  bookings,
   onClose,
   onEdit,
   onDelete,
 }: {
   room: Room
-  bookings: Booking[]
   onClose: () => void
   onEdit: () => void
   onDelete: () => void
 }) {
   const [visible, setVisible] = useState(false)
+  const canManage = useCan('rooms.manage')
+  const canAudit = useCan('audit.view')
 
   useEffect(() => {
     const raf = requestAnimationFrame(() => setVisible(true))
@@ -79,27 +92,11 @@ function RoomDetailModal({
   }
 
   const tc = TYPE_CONFIG[room.type as RoomType] ?? TYPE_CONFIG.single
-  const typeColor = TYPE_COLOR[room.type] ?? '#B30000'
-  const today = new Date().toISOString().split('T')[0]
-
-  const roomBookings = bookings.filter(b => b.room_id === room.id)
-
-  const upcoming = roomBookings
-    .filter(b => b.end_date > today && (b.status === 'pending' || b.status === 'confirmed'))
-    .sort((a, b) => a.start_date.localeCompare(b.start_date))
-
-  const past = roomBookings
-    .filter(b => b.end_date <= today || b.status === 'completed' || b.status === 'cancelled')
-    .sort((a, b) => b.start_date.localeCompare(a.start_date))
-    .slice(0, 5)
-
-  const occupiedToday = roomBookings.find(
-    b => b.start_date <= today && b.end_date > today && (b.status === 'confirmed' || b.status === 'pending'),
-  )
-
-  const totalRevenue = roomBookings
-    .filter(b => b.status === 'confirmed' || b.status === 'completed')
-    .reduce((sum, b) => sum + nights(b.start_date, b.end_date) * room.price_per_night, 0)
+  const typeColor = roomTypeColor(room.type)
+  const { data: activity, isLoading, isError } = useRoomActivity(room.id)
+  const upcoming = activity?.upcoming ?? []
+  const past = activity?.recent ?? []
+  const occupiedToday = activity?.occupied_today ?? false
 
   return (
     <>
@@ -126,7 +123,7 @@ function RoomDetailModal({
                 style={{ backgroundColor: `${typeColor}18`, border: `1px solid ${typeColor}30` }}
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-                  style={{ color: typeColor }}>
+                  style={{ color: roomTypeText(room.type) }}>
                   <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
                   <polyline points="9 22 9 12 15 12 15 22" />
                 </svg>
@@ -134,6 +131,7 @@ function RoomDetailModal({
               <div>
                 <div className="flex items-center gap-2.5">
                   <h2 className="text-lg font-bold text-white">Room {room.room_number}</h2>
+                  <RoomStateBadge room={room} />
                   <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${tc.className}`}>
                     <span className="w-1 h-1 rounded-full bg-current" />
                     {tc.label}
@@ -169,16 +167,16 @@ function RoomDetailModal({
                 <p className={`text-xs font-semibold ${
                   occupiedToday ? 'text-red-400' : upcoming.length > 0 ? 'text-amber-400' : 'text-emerald-400'
                 }`}>
-                  {occupiedToday ? 'Occupied' : upcoming.length > 0 ? 'Booked Soon' : 'Available'}
+                  {!activity ? '—' : occupiedToday ? 'Occupied' : upcoming.length > 0 ? 'Booked Soon' : 'Available'}
                 </p>
                 <p className="text-[10px] text-white/30 mt-0.5">Today</p>
               </div>
               <div className="p-3.5 rounded-xl border border-white/[0.06] bg-white/[0.03] text-center">
-                <p className="text-xl font-bold text-white">{roomBookings.length}</p>
+                <p className="text-xl font-bold text-white">{activity ? activity.total : '—'}</p>
                 <p className="text-[10px] text-white/30 mt-0.5">Total bookings</p>
               </div>
               <div className="p-3.5 rounded-xl border border-white/[0.06] bg-white/[0.03] text-center">
-                <p className="text-sm font-bold text-white leading-tight">{fmtEGP(totalRevenue)}</p>
+                <p className="text-sm font-bold text-white leading-tight">{activity ? fmtEGP(activity.revenue) : '—'}</p>
                 <p className="text-[10px] text-white/30 mt-0.5">Revenue</p>
               </div>
             </div>
@@ -193,7 +191,11 @@ function RoomDetailModal({
                   </span>
                 )}
               </div>
-              {upcoming.length === 0 ? (
+              {isLoading ? (
+                <div className="h-16 rounded-xl bg-white/[0.03] animate-pulse" />
+              ) : isError ? (
+                <p className="text-xs text-red-400" role="alert">Could not load this room&apos;s bookings.</p>
+              ) : upcoming.length === 0 ? (
                 <div className="flex items-center justify-center py-7 rounded-xl border border-dashed border-white/[0.08] bg-white/[0.01]">
                   <p className="text-xs text-white/25">No upcoming reservations</p>
                 </div>
@@ -215,9 +217,9 @@ function RoomDetailModal({
                             {n} night{n !== 1 ? 's' : ''}
                           </p>
                         </div>
-                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ${STATUS_BADGE[b.status] ?? ''}`}>
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ${STATUS_BADGE[b.status]}`}>
                           <span className="w-1 h-1 rounded-full bg-current" />
-                          {b.status.charAt(0).toUpperCase() + b.status.slice(1)}
+                          {BOOKING_STATUS_LABEL[b.status]}
                         </span>
                       </div>
                     )
@@ -243,13 +245,20 @@ function RoomDetailModal({
                           <p className="text-xs font-medium text-white/60 truncate">{b.guest_name}</p>
                           <p className="text-[11px] text-white/25">{b.start_date} · {n}n</p>
                         </div>
-                        <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full border ${STATUS_BADGE[b.status] ?? ''}`}>
-                          {b.status.charAt(0).toUpperCase() + b.status.slice(1)}
+                        <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full border ${STATUS_BADGE[b.status]}`}>
+                          {BOOKING_STATUS_LABEL[b.status]}
                         </span>
                       </div>
                     )
                   })}
                 </div>
+              </div>
+            )}
+
+            {canAudit && (
+              <div>
+                <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">History</p>
+                <HistoryList entity="room" entityId={room.id} />
               </div>
             )}
           </div>
@@ -264,13 +273,13 @@ function RoomDetailModal({
             </button>
             <button
               onClick={() => { setVisible(false); setTimeout(() => { onClose(); onEdit() }, 280) }}
-              className="flex-1 py-2.5 text-sm font-semibold text-white/80 bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.10] rounded-xl transition-all"
+              className={`${canManage ? 'flex-1' : 'hidden'} py-2.5 text-sm font-semibold text-white/80 bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.10] rounded-xl transition-all`}
             >
               Edit Room
             </button>
             <button
               onClick={() => { setVisible(false); setTimeout(() => { onClose(); onDelete() }, 280) }}
-              className="px-5 py-2.5 text-sm font-semibold text-red-400 bg-red-500/[0.08] hover:bg-red-500/20 border border-red-500/[0.15] rounded-xl transition-all"
+              className={`${canManage ? '' : 'hidden'} px-5 py-2.5 text-sm font-semibold text-red-400 bg-red-500/[0.08] hover:bg-red-500/20 border border-red-500/[0.15] rounded-xl transition-all`}
             >
               Remove
             </button>
@@ -394,7 +403,7 @@ function EditModal({
           </InputField>
           <InputField label="Room Type">
             <CustomSelect value={form.type ?? 'single'} onChange={(v) => setForm({ ...form, type: v as RoomType })}
-              options={ROOM_TYPES.map((t) => ({ value: t, label: t.charAt(0).toUpperCase() + t.slice(1) }))} />
+              options={ROOM_TYPE_OPTIONS} />
           </InputField>
           <InputField label="Price per Night (EGP)" error={errors.price_per_night}>
             <input type="number" min={1} step="0.01" value={form.price_per_night || ''} onChange={(e) => setForm({ ...form, price_per_night: parseFloat(e.target.value) || 0 })}
@@ -433,11 +442,22 @@ export default function Rooms() {
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
 
-  const { data: rooms = [] } = useAdminRooms()
-  const { data: bookings = [] } = useAdminBookings()
+  const { data: rooms = [], isLoading: roomsLoading } = useAdminRooms()
+
+  // /admin/rooms?open=5 (from search) opens that room's details.
+  const [params, setParams] = useSearchParams()
+  const openId = Number(params.get('open'))
+  useEffect(() => {
+    if (!openId || roomsLoading) return
+    const room = rooms.find((r) => r.id === openId)
+    if (room) setSelectedRoom(room)
+    setParams((p) => { p.delete('open'); return p }, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId, roomsLoading])
   const createRoom  = useCreateRoom()
   const updateRoom  = useUpdateRoom()
   const deleteRoom  = useDeleteRoom()
+  const canManage = useCan('rooms.manage')
 
   const filtered = rooms.filter((r) => {
     const matchSearch = r.room_number.toLowerCase().includes(search.toLowerCase())
@@ -484,7 +504,7 @@ export default function Rooms() {
           <h1 className="text-2xl font-semibold text-white tracking-tight">Rooms</h1>
         </div>
         <button onClick={() => setAddOpen(true)}
-          className="flex items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary-dark text-white text-sm font-medium rounded-xl transition-all shadow-glow-sm hover:shadow-glow-red">
+          className={`${canManage ? 'flex' : 'hidden'} items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary-dark text-white text-sm font-medium rounded-xl transition-all shadow-glow-sm hover:shadow-glow-red`}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
             <path d="M12 5v14M5 12h14"/>
           </svg>
@@ -508,7 +528,7 @@ export default function Rooms() {
                 <div className="w-px h-8 bg-white/[0.07]" />
                 <div className="text-center">
                   <p className={`text-lg font-semibold ${tc.className.split(' ')[1]}`}>{count}</p>
-                  <p className="text-[10px] text-white/30 uppercase tracking-wider">{t}</p>
+                  <p className="text-[10px] text-white/30 uppercase tracking-wider">{ROOM_TYPE_LABEL[t]}</p>
                 </div>
               </div>
             )
@@ -527,7 +547,7 @@ export default function Rooms() {
             className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl pl-9 pr-4 py-2.5 text-sm text-white placeholder-white/20 focus:outline-none focus:border-primary/50 focus:bg-white/[0.06] transition-all" />
         </div>
         <CustomSelect value={typeFilter} onChange={setTypeFilter}
-          options={[{ value: '', label: 'All Types' }, ...ROOM_TYPES.map((t) => ({ value: t, label: t.charAt(0).toUpperCase() + t.slice(1) }))]}
+          options={[{ value: '', label: 'All Types' }, ...ROOM_TYPE_OPTIONS]}
           className="w-40" />
       </div>
 
@@ -584,6 +604,7 @@ export default function Rooms() {
                           <span className="text-sm font-semibold text-white group-hover:text-primary/90 transition-colors">
                             {room.room_number}
                           </span>
+                          <RoomStateBadge room={room} />
                         </div>
                       </td>
                       <td className="px-5 py-4">
@@ -599,7 +620,7 @@ export default function Rooms() {
                         <span className="text-white/30 ml-1 text-xs">EGP / night</span>
                       </td>
                       <td className="px-5 py-4" onClick={e => e.stopPropagation()}>
-                        <div className="flex items-center gap-1.5">
+                        <div className={canManage ? 'flex items-center gap-1.5' : 'hidden'}>
                           <button
                             onClick={() => setEditingRoom(room)}
                             disabled={room.id < 0}
@@ -656,7 +677,7 @@ export default function Rooms() {
             </InputField>
             <InputField label="Room Type">
               <CustomSelect value={form.type} onChange={(v) => setForm({ ...form, type: v as RoomType })}
-                options={ROOM_TYPES.map((t) => ({ value: t, label: t.charAt(0).toUpperCase() + t.slice(1) }))} />
+                options={ROOM_TYPE_OPTIONS} />
             </InputField>
             <InputField label="Price per Night (EGP)" error={errors.price_per_night}>
               <input type="number" min={1} step="0.01" value={form.price_per_night || ''} onChange={(e) => setForm({ ...form, price_per_night: parseFloat(e.target.value) || 0 })}
@@ -688,7 +709,6 @@ export default function Rooms() {
       {selectedRoom && (
         <RoomDetailModal
           room={selectedRoom}
-          bookings={bookings}
           onClose={() => setSelectedRoom(null)}
           onEdit={() => setEditingRoom(selectedRoom)}
           onDelete={() => setDeletingRoom(selectedRoom)}

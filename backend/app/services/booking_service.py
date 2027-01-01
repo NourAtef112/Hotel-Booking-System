@@ -20,17 +20,28 @@ if TYPE_CHECKING:
 
 
 # ── Booking state machine ─────────────────────────────────────────────────────
-# pending   → confirmed | rejected | cancelled
-# confirmed → completed (guest checked out) | cancelled
-# rejected  → cancelled
-# cancelled, completed → terminal
+# pending    → confirmed | rejected | cancelled
+# confirmed  → checked_in | no_show | completed | cancelled
+# checked_in → checked_out
+# rejected   → cancelled
+# cancelled, completed, checked_out, no_show → terminal
+#
+# checked_in / checked_out / no_show are front-desk moves with their own rules
+# (dates, room still occupied); they go through the front-desk endpoints only.
 _ALLOWED_TRANSITIONS: dict[str, set[str]] = {
-    "pending":   {"confirmed", "rejected", "cancelled"},
-    "confirmed": {"completed", "cancelled"},
-    "rejected":  {"cancelled"},
-    "cancelled": set(),
-    "completed": set(),
+    "pending":     {"confirmed", "rejected", "cancelled"},
+    "confirmed":   {"checked_in", "no_show", "completed", "cancelled"},
+    "checked_in":  {"checked_out"},
+    "rejected":    {"cancelled"},
+    "cancelled":   set(),
+    "completed":   set(),
+    "checked_out": set(),
+    "no_show":     set(),
 }
+
+# Statuses that hold the room (mirrors the bookings_no_overlap constraint).
+ACTIVE_STATUSES: tuple[str, ...] = ("pending", "confirmed", "checked_in")
+FRONT_DESK_STATUSES: frozenset[str] = frozenset({"checked_in", "checked_out", "no_show"})
 
 
 def can_transition(from_status: str, to_status: str) -> bool:
@@ -85,7 +96,7 @@ class BookingService:
         # Step 3: loop — law feeh ay overlap → bye raise BookingOverlapError
         # da el qalb beta3 el system — law overlap, msh ha-confirm 7aga
         for booking in existing:
-            if booking.status in ("pending", "confirmed") and ranges_overlap(
+            if booking.status in ACTIVE_STATUSES and ranges_overlap(
                 booking.start_date, booking.end_date, start_date, end_date
             ):
                 label = getattr(room, "room_number", room_id)

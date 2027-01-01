@@ -12,6 +12,10 @@ class BookingStatus(str, Enum):
     CONFIRMED = "confirmed"
     CANCELLED = "cancelled"
     REJECTED = "rejected"
+    COMPLETED = "completed"
+    CHECKED_IN = "checked_in"
+    CHECKED_OUT = "checked_out"
+    NO_SHOW = "no_show"
 
 
 class BookingCreate(BaseModel):

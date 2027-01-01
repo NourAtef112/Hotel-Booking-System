@@ -1,3 +1,3 @@
-from app.models.models import Base, User, Room, Booking, ContactMessage
+from app.models.models import AuditLog, Base, User, Room, Guest, Booking, ContactMessage
 
-__all__ = ["Base", "User", "Room", "Booking", "ContactMessage"]
+__all__ = ["AuditLog", "Base", "User", "Room", "Guest", "Booking", "ContactMessage"]

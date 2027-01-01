@@ -198,6 +198,25 @@ cd backend
 python -m pytest tests/ -v
 ```
 
+This runs the fast suite (in-memory fakes). The tests in `tests/db/` are skipped unless `TEST_DATABASE_URL` is set.
+
+### Real-database tests (`tests/db/`)
+
+These run against a real PostgreSQL database built by `alembic upgrade head`. They cover migrations (including a full downgrade/upgrade round trip and a check that the models and migrations still agree), database constraints such as the no-overlap rule for bookings, and the `/api/admin` endpoints end to end.
+
+```bash
+docker compose up -d db          # Postgres on localhost:5555
+cd backend
+TEST_DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5555/university_housing_test \
+  python -m pytest -m db
+```
+
+Or run `make test-db` from the repo root.
+
+- **The database is dropped and recreated on every run.** Its name must contain `test`, and the harness refuses to run otherwise.
+- **Each test is rolled back afterwards.** Code under test can call `commit()`; it only releases a savepoint inside the test's transaction.
+- **Writing a new test:** use the `db_session`, `db_client`, `admin_user` and `admin_headers` fixtures from `tests/db/conftest.py`, and the factories in `tests/db/factories.py`.
+
 ---
 
 ## Common Errors & Fixes

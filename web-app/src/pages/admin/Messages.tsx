@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
+import { useAuth } from '../../contexts/AuthContext'
 import { useAdminMessages, useSetMessageRead } from '../../hooks/useAdminApi'
+import { hasPerm } from '../../lib/permissions'
 import type { ContactMessage } from '../../types/admin'
 
 // Messages sent from the guest site's contact form
@@ -11,18 +13,20 @@ function when(iso: string) {
 }
 
 function MessageCard({ message }: { message: ContactMessage }) {
+  const { me } = useAuth()
+  const canManage = hasPerm(me, 'messages.manage')
   const setRead = useSetMessageRead()
   const [open, setOpen] = useState(!message.is_read)
 
   function toggle() {
     setOpen((o) => !o)
-    if (!message.is_read) setRead.mutate({ id: message.id, isRead: true })
+    if (canManage && !message.is_read) setRead.mutate({ id: message.id, isRead: true })
   }
 
   return (
     <div
       className="glass rounded-2xl overflow-hidden"
-      style={{ border: message.is_read ? '1px solid rgba(255,255,255,0.06)' : '1px solid rgba(207,33,49,0.45)' }}
+      style={{ border: message.is_read ? '1px solid rgb(var(--ink) / 0.06)' : '1px solid rgba(207,33,49,0.45)' }}
     >
       <button type="button" onClick={toggle} className="w-full flex items-center gap-4 px-5 py-4 text-left hover:bg-white/[0.04] transition-colors">
         {!message.is_read && <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" aria-label="Unread" />}
@@ -38,13 +42,15 @@ function MessageCard({ message }: { message: ContactMessage }) {
           <div className="flex flex-wrap items-center gap-4 text-xs">
             <a className="text-red-400 hover:underline" href={`mailto:${message.email}`}>{message.email}</a>
             {message.phone && <a className="text-white/60 hover:underline" href={`tel:${message.phone.replace(/\s+/g, '')}`}>{message.phone}</a>}
-            <button
-              type="button"
-              className="ml-auto text-white/40 hover:text-white/70"
-              onClick={() => setRead.mutate({ id: message.id, isRead: !message.is_read })}
-            >
-              Mark as {message.is_read ? 'unread' : 'read'}
-            </button>
+            {canManage && (
+              <button
+                type="button"
+                className="ml-auto text-white/40 hover:text-white/70"
+                onClick={() => setRead.mutate({ id: message.id, isRead: !message.is_read })}
+              >
+                Mark as {message.is_read ? 'unread' : 'read'}
+              </button>
+            )}
           </div>
         </div>
       )}

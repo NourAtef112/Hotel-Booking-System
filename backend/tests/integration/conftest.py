@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import pytest
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from datetime import date, datetime
 from fastapi.testclient import TestClient
 
@@ -34,6 +35,8 @@ class FakeAsyncSession:
     async def refresh(self, obj): pass
     def add(self, obj): pass
     async def flush(self): pass
+    async def execute(self, *_, **__):  # no rows; what queries find is tested in tests/db
+        return SimpleNamespace(scalar_one_or_none=lambda: None)
 
 
 async def fake_get_db():
@@ -112,6 +115,9 @@ class AsyncMockBookingRepository:
             and b.start_date < check_out
             and check_in < b.end_date
         ]
+
+    async def get_blocks(self, room_id: int, check_in: date, check_out: date):
+        return []
 
     async def create_booking(self, data: dict):
         return self._mock.create_booking(data)

@@ -15,14 +15,17 @@ Architecture rules:
 
 from __future__ import annotations
 
-from typing import List, Optional
+from datetime import date
+from typing import List, Optional, Sequence
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.booking import Booking
+from app.models.models import Guest, User
 from app.models.room import Room
+from app.repositories.booking_search import booking_conditions
 
 
 # ---------------------------------------------------------------------------
@@ -37,7 +40,7 @@ class AdminRepository:
     Usage (inside a FastAPI route):
         async def my_route(db: AsyncSession = Depends(get_db)):
             repo = AdminRepository(db)
-            bookings = await repo.get_all_bookings()
+            bookings, total = await repo.list_bookings(page=1)
     """
 
     def __init__(self, db: AsyncSession) -> None:
@@ -53,27 +56,63 @@ class AdminRepository:
         result = await self.db.execute(stmt)
         return list(result.scalars().all())
 
-    async def get_all_bookings(
-        self, skip: int = 0, limit: int = 100
-    ) -> List[Booking]:
-        """
-        Return a paginated list of all bookings in the system.
+    async def get_room(self, room_id: int) -> Optional[Room]:
+        result = await self.db.execute(select(Room).where(Room.id == room_id))
+        return result.scalar_one_or_none()
 
-        Args:
-            skip:  Number of records to skip (offset for pagination).
-            limit: Maximum number of records to return (capped at 100).
+    async def list_bookings(
+        self,
+        *,
+        statuses: Sequence[str] = (),
+        room_id: int | None = None,
+        q: str | None = None,
+        date_from: date | None = None,
+        date_to: date | None = None,
+        sort: str = "created",
+        descending: bool = True,
+        page: int = 1,
+        page_size: int = 25,
+    ) -> tuple[list[Booking], int]:
+        """One page of bookings matching every filter given, and how many match in all.
 
-        Returns:
-            List of Booking ORM objects.
+        date_from / date_to bound the arrival date, both included.
         """
-        stmt = (
-            select(Booking)
-            .options(selectinload(Booking.user))  # eagerly load user to avoid lazy-load error
-            .offset(skip)
-            .limit(limit)
-        )
-        result = await self.db.execute(stmt)
-        return list(result.scalars().all())
+        conds = []
+        if statuses:
+            conds.append(Booking.status.in_(statuses))
+        if room_id is not None:
+            conds.append(Booking.room_id == room_id)
+        if date_from is not None:
+            conds.append(Booking.check_in >= date_from)
+        if date_to is not None:
+            conds.append(Booking.check_in <= date_to)
+        if term := (q or "").strip():
+            conds.append(or_(*booking_conditions(term)))
+
+        def joined(stmt):
+            return (
+                stmt.join(Room, Room.id == Booking.room_id)
+                .outerjoin(Guest, Guest.id == Booking.guest_id)
+                .outerjoin(User, User.id == Booking.user_id)
+                .where(*conds)
+            )
+
+        key = {
+            "created": Booking.created_at,
+            "check_in": Booking.check_in,
+            "check_out": Booking.check_out,
+            "guest": func.lower(func.coalesce(Guest.full_name, User.full_name)),
+        }[sort]
+        order = (key.desc(), Booking.id.desc()) if descending else (key.asc(), Booking.id.asc())
+        rows = (await self.db.execute(
+            joined(select(Booking))
+            .options(selectinload(Booking.user), selectinload(Booking.guest))  # async can't lazy-load
+            .order_by(*order)
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )).scalars().all()
+        total = (await self.db.execute(joined(select(func.count(Booking.id)).select_from(Booking)))).scalar_one()
+        return list(rows), total
 
     # ------------------------------------------------------------------
     # CREATE — Room
@@ -110,7 +149,7 @@ class AdminRepository:
         result = await self.db.execute(
             select(Booking)
             .where(Booking.id == booking_id)
-            .options(selectinload(Booking.user))
+            .options(selectinload(Booking.user), selectinload(Booking.guest))
             .execution_options(populate_existing=True)
         )
         return result.scalar_one_or_none()
@@ -130,8 +169,7 @@ class AdminRepository:
         return await self.get_booking_with_user(booking_id)
 
     async def update_booking(self, booking_id: int, fields: dict) -> Optional[Booking]:
-        """Update editable fields (dates, guest name) on an existing booking."""
-        from datetime import date as _date
+        """Update editable fields (dates, room, price) on an existing booking."""
         result = await self.db.execute(select(Booking).where(Booking.id == booking_id))
         booking = result.scalar_one_or_none()
         if booking is None:
@@ -140,6 +178,10 @@ class AdminRepository:
             booking.check_in = fields["check_in"]
         if "check_out" in fields:
             booking.check_out = fields["check_out"]
+        if "room_id" in fields:
+            booking.room_id = fields["room_id"]
+        if "total_price" in fields:
+            booking.total_price = fields["total_price"]
         if "special_requests" in fields:
             booking.special_requests = fields["special_requests"]
         await self.db.flush()

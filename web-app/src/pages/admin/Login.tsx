@@ -1,11 +1,28 @@
-import { FormEvent, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { saveToken } from '../../lib/auth'
+import { FormEvent, useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { clearToken, getToken, isTokenExpired, safeNextPath, saveToken, type LogoutReason } from '../../lib/auth'
+import { isStaff, landingPath } from '../../lib/permissions'
 
 const API = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 
+const REASON_NOTICE: Record<LogoutReason, string> = {
+  expired: 'Your session has expired. Please sign in again.',
+  not_staff: 'That account does not have staff access to the dashboard.',
+  disabled: 'This account has been deactivated. Ask a manager if you need access.',
+}
+
 export default function Login() {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [params] = useSearchParams()
+  const reason = params.get('reason') as LogoutReason | null
+  const notice = reason ? REASON_NOTICE[reason] : undefined
+
+  // Drop a stored token that can no longer be used (expired or malformed).
+  useEffect(() => {
+    if (getToken() && isTokenExpired()) clearToken()
+  }, [])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -24,7 +41,9 @@ export default function Login() {
       })
 
       if (!loginRes.ok) {
-        setError('Invalid email or password')
+        const body = await loginRes.json().catch(() => null)
+        const message: string | undefined = body?.detail?.message
+        setError(message && /deactivated/i.test(message) ? message : 'Invalid email or password')
         return
       }
 
@@ -41,13 +60,14 @@ export default function Login() {
 
       const user = await meRes.json()
 
-      if (user.role !== 'admin') {
+      if (!isStaff(user)) {
         setError('You do not have staff access')
         return
       }
 
       saveToken(access_token)
-      navigate('/admin/overview', { replace: true })
+      queryClient.clear()
+      navigate(safeNextPath(params.get('next')) ?? landingPath(user), { replace: true })
     } catch {
       setError('Connection error. Please try again.')
     } finally {
@@ -57,13 +77,19 @@ export default function Login() {
 
   return (
     <div className="min-h-screen bg-[#f5f0eb] flex items-center justify-center px-4">
-      <div className="bg-white rounded-2xl shadow-md p-8 w-full max-w-md">
+      <div className="bg-[#ffffff] rounded-2xl shadow-md p-8 w-full max-w-md">
         <div className="flex items-center gap-3 mb-6">
           <img src="/ejust_logo.png" alt="E-JUST" className="h-10 w-10 rounded-lg" />
           <span className="font-semibold text-lg text-gray-800">E-JUST Admin Portal</span>
         </div>
 
         <h1 className="text-2xl font-bold text-gray-900 mb-6">Staff Login</h1>
+
+        {notice && !error && (
+          <p role="status" className="mb-4 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+            {notice}
+          </p>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -91,7 +117,7 @@ export default function Login() {
           </div>
 
           {error && (
-            <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>
+            <p role="alert" className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>
           )}
 
           <button

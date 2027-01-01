@@ -49,7 +49,7 @@ async def find_overlapping(
     result = await session.execute(
         select(Booking).where(
             Booking.room_id == room_id,
-            Booking.status.in_(["pending", "confirmed"]),
+            Booking.status.in_(["pending", "confirmed", "checked_in"]),
             Booking.check_in < check_out,
             Booking.check_out > check_in,
         )
@@ -98,6 +98,7 @@ class BookingData:
     phone_number:     Optional[str] = None
     university_id:    Optional[str] = None
     national_id:      Optional[str] = None
+    created_by:       Optional[int] = None
 
 
 # ── Abstract interface (Protocol — no inheritance required) ────────────────────

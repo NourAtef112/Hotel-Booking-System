@@ -1,20 +1,31 @@
 """contact messages from the guest site
 
-Revision ID: e6f7a8b9c0d1
-Revises: d5e6f7a8b9c0
+Revision ID: f3a4b5c6d7e8
+Revises: e2f3a4b5c6d7
 Create Date: 2026-12-13
 
+This migration was first written as e6f7a8b9c0d1, the ID the guests-table
+migration already has. A database that ran that first version has this table
+but not the guests table, and Alembic can't tell. To repair one, keeping its
+messages:
+
+    alembic stamp d5e6f7a8b9c0
+    alembic upgrade head
+
+which is why an existing contact_messages table is left as it is.
 """
 from alembic import op
 import sqlalchemy as sa
 
-revision = "e6f7a8b9c0d1"
-down_revision = "d5e6f7a8b9c0"
+revision = "f3a4b5c6d7e8"
+down_revision = "e2f3a4b5c6d7"
 branch_labels = None
 depends_on = None
 
 
 def upgrade() -> None:
+    if sa.inspect(op.get_bind()).has_table("contact_messages"):
+        return
     op.create_table(
         "contact_messages",
         sa.Column("id", sa.Integer(), primary_key=True),

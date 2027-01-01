@@ -30,7 +30,7 @@ const TYPE_CONFIG: Record<
   },
   booking_completed: {
     accentClass: 'text-white/50 bg-white/[0.06] border-white/[0.10]',
-    barColor: 'rgba(255,255,255,0.35)',
+    barColor: 'rgb(var(--ink) / 0.35)',
     icon: (
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
         <polyline points="20 6 9 17 4 12" />
@@ -45,6 +45,47 @@ const TYPE_CONFIG: Record<
         <circle cx="12" cy="12" r="10" />
         <line x1="15" y1="9" x2="9" y2="15" />
         <line x1="9" y1="9" x2="15" y2="15" />
+      </svg>
+    ),
+  },
+  needs_cleaning: {
+    accentClass: 'text-amber-300 bg-amber-500/10 border-amber-500/20',
+    barColor: '#fcd34d',
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M3 21h18M6 21V10l6-6 6 6v11" />
+        <path d="M10 21v-5h4v5" />
+      </svg>
+    ),
+  },
+  room_out: {
+    accentClass: 'text-red-300 bg-red-500/10 border-red-500/20',
+    barColor: '#f87171',
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <circle cx="12" cy="12" r="9" />
+        <line x1="5.6" y1="5.6" x2="18.4" y2="18.4" />
+      </svg>
+    ),
+  },
+  task: {
+    accentClass: 'text-sky-300 bg-sky-500/10 border-sky-500/20',
+    barColor: '#7dd3fc',
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M9 11l3 3 8-8" />
+        <path d="M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h9" />
+      </svg>
+    ),
+  },
+  error: {
+    accentClass: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
+    barColor: '#fbbf24',
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+        <line x1="12" y1="9" x2="12" y2="13" />
+        <line x1="12" y1="17" x2="12.01" y2="17" />
       </svg>
     ),
   },

@@ -152,7 +152,7 @@ export default function ScrollArea({ children, className = '' }: Props) {
             height: displayHeight,
             background: hovered
               ? 'rgba(179, 0, 0, 0.65)'
-              : 'rgba(255, 255, 255, 0.22)',
+              : 'rgb(var(--ink) / 0.22)',
             pointerEvents: 'auto',
             transition: snapping
               ? `${springTransition}, background 0.2s`

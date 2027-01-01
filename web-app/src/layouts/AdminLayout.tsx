@@ -1,14 +1,22 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import CommandPalette, { isMac } from '../components/CommandPalette'
 import NotificationBell from '../components/NotificationBell'
+import { useNotifications } from '../contexts/NotificationContext'
 import ScrollArea from '../components/ScrollArea'
+import SessionExpiryBanner from '../components/SessionExpiryBanner'
 import ToastContainer from '../components/ToastContainer'
+import { useAuth } from '../contexts/AuthContext'
 import { useTheme, type ThemeMode } from '../contexts/ThemeContext'
 import { clearToken } from '../lib/auth'
+import { ROLE_LABEL } from '../lib/permissions'
+import type { Perm } from '../types/staff'
 
 const navItems = [
   {
     to: '/admin/overview',
+    perms: ['bookings.view', 'rooms.view'] as Perm[],
     label: 'Overview',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -20,7 +28,19 @@ const navItems = [
     ),
   },
   {
+    to: '/admin/front-desk',
+    perms: ['bookings.view', 'rooms.view'] as Perm[],
+    label: 'Front Desk',
+    icon: (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <path d="M3 21h18M5 21V10h14v11M9 21v-5h6v5" />
+        <path d="M12 3v3M8.5 6.5h7a3.5 3.5 0 0 1-7 0Z" />
+      </svg>
+    ),
+  },
+  {
     to: '/admin/bookings',
+    perms: ['bookings.view', 'rooms.view'] as Perm[],
     label: 'Bookings',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -31,6 +51,7 @@ const navItems = [
   },
   {
     to: '/admin/rooms',
+    perms: ['bookings.view', 'rooms.view'] as Perm[],
     label: 'Rooms',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -41,6 +62,7 @@ const navItems = [
   },
   {
     to: '/admin/calendar',
+    perms: ['bookings.view', 'rooms.view'] as Perm[],
     label: 'Calendar',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -52,6 +74,7 @@ const navItems = [
   },
   {
     to: '/admin/guests',
+    perms: ['guests.view', 'rooms.view'] as Perm[],
     label: 'Guests',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -63,6 +86,7 @@ const navItems = [
   },
   {
     to: '/admin/housekeeping',
+    perms: ['bookings.view', 'rooms.view'] as Perm[],
     label: 'Housekeeping',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -72,11 +96,45 @@ const navItems = [
   },
   {
     to: '/admin/messages',
+    perms: ['messages.view'] as Perm[],
     label: 'Messages',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
         <path d="M4 4h16a2 2 0 012 2v12a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2z" />
         <polyline points="22 6 12 13 2 6" />
+      </svg>
+    ),
+  },
+  {
+    to: '/admin/reports',
+    perms: ['reports.view'] as Perm[],
+    label: 'Reports',
+    icon: (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <path d="M3 3v18h18" />
+        <path d="M8 17v-5M13 17V8M18 17v-7" />
+      </svg>
+    ),
+  },
+  {
+    to: '/admin/staff',
+    perms: ['staff.manage'] as Perm[],
+    label: 'Staff',
+    icon: (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        <path d="M9 12l2 2 4-4" />
+      </svg>
+    ),
+  },
+  {
+    to: '/admin/audit',
+    perms: ['audit.view'] as Perm[],
+    label: 'Audit Log',
+    icon: (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+        <path d="M14 2v6h6M8 13h8M8 17h5" />
       </svg>
     ),
   },
@@ -149,15 +207,34 @@ function ThemeToggle() {
 export default function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const { me, can } = useAuth()
+  const { live } = useNotifications()
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const pages = useMemo(() => navItems.filter(({ perms }) => perms.every(can)).map(({ to, label }) => ({ to, label })), [can])
+
+  // Ctrl/Cmd+K opens search from anywhere (toggles when already open).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setPaletteOpen((o) => !o)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   function handleLogout() {
     clearToken()
+    queryClient.clear() // the next person to sign in must not see this one's cached data
     navigate('/login')
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#080808]">
+    <div className="app-shell flex h-screen overflow-hidden bg-[#080808]">
       <ToastContainer />
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} pages={pages} />
       {/* Background glows */}
       <div className="pointer-events-none fixed inset-0 z-0">
         <div className="absolute top-0 right-0 w-[700px] h-[500px] bg-radial-red" />
@@ -196,11 +273,11 @@ export default function AdminLayout() {
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 px-3 py-5 space-y-1">
+        <nav className="flex-1 min-h-0 overflow-y-auto scroll-area-viewport px-3 py-4 space-y-0.5">
           <p className="px-3 mb-3 text-[10px] uppercase tracking-widest text-white/25 font-medium">
             Navigation
           </p>
-          {navItems.map(({ to, label, icon }) => (
+          {navItems.filter(({ perms }) => perms.every(can)).map(({ to, label, icon }) => (
             <NavLink
               key={to}
               to={to}
@@ -232,11 +309,12 @@ export default function AdminLayout() {
           <ThemeToggle />
           <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl mb-2">
             <div className="w-8 h-8 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center text-primary text-xs font-bold">
-              A
+              {(me.full_name || me.email).charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0">
-              <p className="text-white text-sm font-medium leading-none">Admin</p>
-              <p className="text-white/30 text-xs mt-0.5 truncate">admin@ejust.edu.eg</p>
+              <p className="text-white text-sm font-medium leading-none truncate">{me.full_name}</p>
+              <p className="text-white/30 text-xs mt-0.5 truncate">{me.email}</p>
+              <p className="text-primary/70 text-[10px] mt-0.5 uppercase tracking-wider" data-testid="my-role">{ROLE_LABEL[me.role]}</p>
             </div>
           </div>
           <button
@@ -265,12 +343,23 @@ export default function AdminLayout() {
             </svg>
           </button>
 
+          {/* Search */}
+          <button onClick={() => setPaletteOpen(true)} data-testid="open-search"
+            className="flex items-center gap-2 px-3 py-1.5 rounded-xl glass border-white/[0.08] text-xs text-white/40 hover:text-white/70 w-full max-w-xs">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg>
+            <span className="flex-1 text-left">Search…</span>
+            <kbd className="hidden sm:inline text-[10px] border border-white/[0.12] rounded px-1.5 py-px">{isMac ? '⌘' : 'Ctrl'} K</kbd>
+          </button>
+
           <div className="flex-1" />
 
-          {/* Status badge */}
-          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full glass border-white/[0.08] text-xs text-white/50">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            Live
+          {/* Live connection */}
+          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full glass border-white/[0.08] text-xs text-white/50"
+            data-testid="live-status" data-status={live}
+            title={live === 'live' ? 'Changes by other staff appear here at once'
+              : live === 'connecting' ? 'Connecting for live updates…' : 'Live updates are off; refreshing every minute'}>
+            <span className={`w-1.5 h-1.5 rounded-full ${live === 'live' ? 'bg-emerald-400 animate-pulse' : live === 'connecting' ? 'bg-amber-400' : 'bg-white/30'}`} />
+            {live === 'live' ? 'Live' : live === 'connecting' ? 'Connecting…' : 'Offline'}
           </div>
 
           <NotificationBell />
@@ -280,6 +369,8 @@ export default function AdminLayout() {
             A
           </div>
         </header>
+
+        <SessionExpiryBanner />
 
         {/* Page content */}
         <ScrollArea className="flex-1 min-h-0">

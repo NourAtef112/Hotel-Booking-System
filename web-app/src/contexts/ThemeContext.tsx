@@ -32,6 +32,18 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   }, [mode])
 
+  // Paper is white: print in the light theme, then go back.
+  useEffect(() => {
+    const before = () => document.documentElement.classList.remove('dark')
+    const after = () => applyTheme(mode)
+    window.addEventListener('beforeprint', before)
+    window.addEventListener('afterprint', after)
+    return () => {
+      window.removeEventListener('beforeprint', before)
+      window.removeEventListener('afterprint', after)
+    }
+  }, [mode])
+
   const setMode = (m: ThemeMode) => setModeState(m)
 
   return (

@@ -14,9 +14,13 @@ async def find_all(
     room_type: Optional[str] = None,
     page: int = 1,
     page_size: int = 10,
+    exclude_ids: Optional[set] = None,
 ) -> dict:
     """Retrieve a paginated list of rooms with optional filters."""
     query = select(Room)
+
+    if exclude_ids:
+        query = query.where(Room.id.notin_(exclude_ids))
 
     if status is not None:
         query = query.where(Room.status == status)

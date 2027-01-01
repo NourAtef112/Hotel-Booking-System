@@ -1,7 +1,9 @@
 import type ExcelJS from 'exceljs'
+import { BOOKING_STATUS_LABEL, roomTypeLabel } from './constants'
+import type { BookingStatus } from '../types/admin'
 
 // ── Colour palette (ARGB) ─────────────────────────────────────────────────
-const C = {
+export const C = {
   brandRed:    'FFB30000',
   darkBg:      'FF181818',
   sectionBg:   'FF2A2A2A',
@@ -13,30 +15,35 @@ const C = {
   confirmedBg: 'FFD1FAE5', confirmedFg: 'FF065F46',
   pendingBg:   'FFFEF3C7', pendingFg:   'FF92400E',
   cancelledBg: 'FFFEE2E2', cancelledFg: 'FF991B1B',
+  rejectedBg:  'FFFFE4E6', rejectedFg:  'FF9F1239',
   completedBg: 'FFF3F4F6', completedFg: 'FF374151',
+  checkedInBg: 'FFE0F2FE', checkedInFg: 'FF075985',
+  noShowBg:    'FFFFEDD5', noShowFg:    'FF9A3412',
 } as const
 
-const STATUS_BG: Record<string, string> = {
-  confirmed: C.confirmedBg, pending: C.pendingBg,
+const STATUS_BG: Record<BookingStatus, string> = {
+  confirmed: C.confirmedBg, pending: C.pendingBg, rejected: C.rejectedBg,
   cancelled: C.cancelledBg, completed: C.completedBg,
+  checked_in: C.checkedInBg, checked_out: C.completedBg, no_show: C.noShowBg,
 }
-const STATUS_FG: Record<string, string> = {
-  confirmed: C.confirmedFg, pending: C.pendingFg,
+const STATUS_FG: Record<BookingStatus, string> = {
+  confirmed: C.confirmedFg, pending: C.pendingFg, rejected: C.rejectedFg,
   cancelled: C.cancelledFg, completed: C.completedFg,
+  checked_in: C.checkedInFg, checked_out: C.completedFg, no_show: C.noShowFg,
 }
 
 // ── Low-level helpers ─────────────────────────────────────────────────────
 
-function fill(cell: ExcelJS.Cell, argb: string) {
+export function fill(cell: ExcelJS.Cell, argb: string) {
   cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb } }
 }
 
-function thinBorder(cell: ExcelJS.Cell) {
+export function thinBorder(cell: ExcelJS.Cell) {
   const side = { style: 'thin' as const, color: { argb: C.border } }
   cell.border = { top: side, bottom: side, left: side, right: side }
 }
 
-function styleHeaderRow(row: ExcelJS.Row, bgArgb: string, fgArgb: string, size = 10) {
+export function styleHeaderRow(row: ExcelJS.Row, bgArgb: string, fgArgb: string, size = 10) {
   row.height = 30
   row.eachCell({ includeEmpty: true }, (cell) => {
     fill(cell, bgArgb)
@@ -46,7 +53,7 @@ function styleHeaderRow(row: ExcelJS.Row, bgArgb: string, fgArgb: string, size =
   })
 }
 
-function addTitleBlock(ws: ExcelJS.Worksheet, title: string, subtitle: string, note: string, cols: number) {
+export function addTitleBlock(ws: ExcelJS.Worksheet, title: string, subtitle: string, note: string, cols: number) {
   // Row 1 — brand-red hero
   const r1 = ws.addRow([title])
   ws.mergeCells(r1.number, 1, r1.number, cols)
@@ -74,7 +81,7 @@ function addTitleBlock(ws: ExcelJS.Worksheet, title: string, subtitle: string, n
   ws.addRow([]) // spacer
 }
 
-function addSectionHead(ws: ExcelJS.Worksheet, label: string, cols: number) {
+export function addSectionHead(ws: ExcelJS.Worksheet, label: string, cols: number) {
   const r = ws.addRow([label])
   ws.mergeCells(r.number, 1, r.number, cols)
   fill(r.getCell(1), C.sectionBg)
@@ -83,7 +90,15 @@ function addSectionHead(ws: ExcelJS.Worksheet, label: string, cols: number) {
   r.height = 22
 }
 
-async function download(wb: ExcelJS.Workbook, filename: string) {
+export async function newWorkbook(): Promise<ExcelJS.Workbook> {
+  const Excel = (await import('exceljs')).default
+  const wb = new Excel.Workbook()
+  wb.creator = 'E-JUST Admin Portal'
+  wb.created = new Date()
+  return wb
+}
+
+export async function download(wb: ExcelJS.Workbook, filename: string) {
   const buf = await wb.xlsx.writeBuffer()
   const blob = new Blob([buf], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -102,16 +117,13 @@ async function download(wb: ExcelJS.Workbook, filename: string) {
 
 export async function exportBookingsExcel(
   bookings: {
-    id: number; guest_name: string; guest_email?: string; guest_phone?: string
-    room_id: number; start_date: string; end_date: string; status: string
+    id: number; guest_name: string; guest_email?: string | null; guest_phone?: string | null
+    room_id: number; start_date: string; end_date: string; status: string; total_price?: number | null
   }[],
   roomMap: Map<number, { room_number: string; type: string; price_per_night: number }>,
   filename: string,
 ) {
-  const ExcelJS = (await import('exceljs')).default
-  const wb = new ExcelJS.Workbook()
-  wb.creator = 'E-JUST Admin Portal'
-  wb.created = new Date()
+  const wb = await newWorkbook()
 
   const ws = wb.addWorksheet('Reservations', {
     pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1 },
@@ -133,7 +145,7 @@ export async function exportBookingsExcel(
     const nights = Math.max(0, Math.round(
       (new Date(b.end_date + 'T00:00:00').getTime() - new Date(b.start_date + 'T00:00:00').getTime()) / 86_400_000,
     ))
-    const cost = room ? nights * room.price_per_night : null
+    const cost = b.total_price ?? null
     const stripe = idx % 2 === 1
 
     const row = ws.addRow([
@@ -142,12 +154,12 @@ export async function exportBookingsExcel(
       b.guest_email ?? '',
       b.guest_phone ?? '',
       room ? room.room_number : `#${b.room_id}`,
-      room ? room.type.charAt(0).toUpperCase() + room.type.slice(1) : '',
+      room ? roomTypeLabel(room.type) : '',
       b.start_date,
       b.end_date,
       nights,
-      b.status.charAt(0).toUpperCase() + b.status.slice(1),
-      room ? room.price_per_night : '',
+      BOOKING_STATUS_LABEL[b.status as BookingStatus] ?? b.status,
+      cost !== null && nights > 0 ? Math.round(cost / nights) : '',
       cost !== null ? Math.round(cost) : '',
     ])
 
@@ -175,7 +187,7 @@ export async function exportBookingsExcel(
       }
       // Status pill colour
       if (col === 10) {
-        const s = b.status
+        const s = b.status as BookingStatus
         fill(cell, STATUS_BG[s] ?? C.stripeBg)
         cell.font = { bold: true, size: 10, color: { argb: STATUS_FG[s] ?? 'FF000000' } }
         cell.alignment = { vertical: 'middle', horizontal: 'center' }
@@ -211,13 +223,10 @@ export async function exportOverviewExcel(
   revenue: { confirmed: number; pending: number },
   monthly: { label: string; count: number; revenue: number }[],
   revenueByType: [string, number][],
-  occupancy: number,
+  period: { label: string; occupancy: number; revenue: number; adr: number; revpar: number },
   filename: string,
 ) {
-  const ExcelJS = (await import('exceljs')).default
-  const wb = new ExcelJS.Workbook()
-  wb.creator = 'E-JUST Admin Portal'
-  wb.created = new Date()
+  const wb = await newWorkbook()
 
   const ws = wb.addWorksheet('Overview Report')
   const today = new Date().toISOString().split('T')[0]
@@ -249,9 +258,24 @@ export async function exportOverviewExcel(
     ['Total Bookings', counts.total],
     ['Confirmed', counts.confirmed],
     ['Pending', counts.pending],
+    ['Checked in', counts.checked_in ?? 0],
+    ['Checked out', counts.checked_out ?? 0],
+    ['No-show', counts.no_show ?? 0],
+    ['Rejected', counts.rejected ?? 0],
     ['Cancelled', counts.cancelled],
     ['Completed', counts.completed],
-    ['Occupancy Rate', `${occupancy}%`],
+  ])
+  ws.addRow([])
+
+  // ── Performance in the chosen period
+  addSectionHead(ws, `  PERFORMANCE: ${period.label.toUpperCase()}`, COLS)
+  const ph = ws.addRow(['Metric', 'Value', ''])
+  styleHeaderRow(ph, C.sectionBg, C.sectionText, 9)
+  kv([
+    ['Occupancy', `${period.occupancy}%`],
+    ['Revenue (EGP)', Math.round(period.revenue)],
+    ['Average daily rate (EGP)', Math.round(period.adr)],
+    ['Revenue per available room-night (EGP)', Math.round(period.revpar)],
   ])
   ws.addRow([])
 
@@ -300,7 +324,7 @@ export async function exportOverviewExcel(
   const th = ws.addRow(['Room Type', 'Revenue (EGP)', ''])
   styleHeaderRow(th, C.sectionBg, C.sectionText, 9)
   revenueByType.forEach(([type, amt], i) => {
-    const r = ws.addRow([type.charAt(0).toUpperCase() + type.slice(1), Math.round(amt), ''])
+    const r = ws.addRow([roomTypeLabel(type), Math.round(amt), ''])
     r.height = 21
     const bg = i % 2 === 0 ? C.white : C.stripeBg
     r.eachCell({ includeEmpty: true }, (c) => { fill(c, bg); thinBorder(c) })
@@ -320,10 +344,7 @@ export async function exportMonthlyChartExcel(
   monthly: { label: string; count: number; revenue: number }[],
   filename: string,
 ) {
-  const ExcelJS = (await import('exceljs')).default
-  const wb = new ExcelJS.Workbook()
-  wb.creator = 'E-JUST Admin Portal'
-  wb.created = new Date()
+  const wb = await newWorkbook()
   const ws = wb.addWorksheet('Monthly Bookings')
   const today = new Date().toISOString().split('T')[0]
   const COLS = 3
@@ -360,10 +381,7 @@ export async function exportRevenueTrendExcel(
   revenueByType: [string, number][],
   filename: string,
 ) {
-  const ExcelJS = (await import('exceljs')).default
-  const wb = new ExcelJS.Workbook()
-  wb.creator = 'E-JUST Admin Portal'
-  wb.created = new Date()
+  const wb = await newWorkbook()
   const ws = wb.addWorksheet('Revenue Trend')
   const today = new Date().toISOString().split('T')[0]
   const COLS = 2
@@ -389,7 +407,7 @@ export async function exportRevenueTrendExcel(
   const h2 = ws.addRow(['Room Type', 'Revenue (EGP)'])
   styleHeaderRow(h2, C.brandRed, C.white, 10)
   revenueByType.forEach(([type, amt], i) => {
-    const r = ws.addRow([type.charAt(0).toUpperCase() + type.slice(1), Math.round(amt)])
+    const r = ws.addRow([roomTypeLabel(type), Math.round(amt)])
     r.height = 22
     r.eachCell({ includeEmpty: true }, (c) => { fill(c, i % 2 === 0 ? C.white : C.stripeBg); thinBorder(c) })
     r.getCell(1).font = { bold: true, size: 10 }

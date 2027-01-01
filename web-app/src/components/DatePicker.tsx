@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useAnchoredPanel } from '../hooks/useAnchoredPanel'
 
 const DAYS_SHORT = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
 const MONTHS = [
@@ -11,7 +13,13 @@ interface DatePickerProps {
   onChange: (value: string) => void
   placeholder?: string
   min?: string
+  max?: string
   className?: string
+  /** What the date is, for screen readers (when there is no visible label). */
+  ariaLabel?: string
+  /** false when the date is required: no Clear button. */
+  clearable?: boolean
+  size?: 'md' | 'sm'
 }
 
 function parseLocal(str: string): Date | null {
@@ -36,15 +44,21 @@ export default function DatePicker({
   onChange,
   placeholder = 'Select date',
   min,
+  max,
   className = '',
+  ariaLabel,
+  clearable = true,
+  size = 'md',
 }: DatePickerProps) {
-  const ref = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
-  const [openUp, setOpenUp] = useState(false)
+  const { anchor, panel, style } = useAnchoredPanel(open, () => setOpen(false), 420)
+  const sm = size === 'sm'
 
   const today = new Date()
   const selected = parseLocal(value)
   const minDate = parseLocal(min ?? '')
+  const maxDate = parseLocal(max ?? '')
 
   const [viewYear, setViewYear] = useState(selected?.getFullYear() ?? today.getFullYear())
   const [viewMonth, setViewMonth] = useState(selected?.getMonth() ?? today.getMonth())
@@ -56,13 +70,11 @@ export default function DatePicker({
     }
   }, [value])
 
-  useEffect(() => {
-    function onMouseDown(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', onMouseDown)
-    return () => document.removeEventListener('mousedown', onMouseDown)
-  }, [])
+  function pick(date: string) {
+    onChange(date)
+    setOpen(false)
+    trigger.current?.focus({ preventScroll: true })
+  }
 
   function prevMonth() {
     if (viewMonth === 0) { setViewMonth(11); setViewYear(y => y - 1) }
@@ -84,8 +96,8 @@ export default function DatePicker({
   while (cells.length % 7 !== 0) cells.push(null)
 
   function isDisabled(day: number) {
-    if (!minDate) return false
-    return new Date(viewYear, viewMonth, day) < minDate
+    const date = new Date(viewYear, viewMonth, day)
+    return (!!minDate && date < minDate) || (!!maxDate && date > maxDate)
   }
   function isSelected(day: number) {
     return !!selected &&
@@ -100,24 +112,30 @@ export default function DatePicker({
   }
 
   return (
-    <div ref={ref} className={`relative ${className}`}>
+    <div ref={anchor} className={`relative ${className}`}
+      onKeyDown={(e) => {
+        if (!open || e.key !== 'Escape') return
+        e.stopPropagation() // closes the calendar, not the dialog behind it
+        setOpen(false)
+        trigger.current?.focus({ preventScroll: true })
+      }}>
       {/* Trigger button */}
       <button
+        ref={trigger}
         type="button"
-        onClick={() => {
-          if (ref.current) {
-            const rect = ref.current.getBoundingClientRect()
-            setOpenUp(window.innerHeight - rect.bottom < 320)
-          }
-          setOpen(p => !p)
-        }}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={ariaLabel ? `${ariaLabel}: ${value ? formatDisplay(value) : 'not set'}` : undefined}
+        onClick={() => setOpen(p => !p)}
         className={`
-          flex items-center gap-2.5 w-full
-          bg-white/[0.04] border rounded-xl px-4 py-2.5
-          text-sm transition-all duration-200 text-left
+          flex items-center w-full h-full
+          border transition-all duration-200 text-left whitespace-nowrap
+          focus:outline-none focus-visible:border-primary/50
+          disabled:opacity-50 disabled:cursor-not-allowed
+          ${sm ? 'gap-2 rounded-lg px-3 py-1.5 text-xs' : 'gap-2.5 rounded-xl px-4 py-2.5 text-sm'}
           ${open
             ? 'border-primary/50 bg-white/[0.06]'
-            : 'border-white/[0.08] hover:border-white/[0.15] hover:bg-white/[0.06]'
+            : 'border-white/[0.08] bg-white/[0.04] enabled:hover:border-white/[0.15] enabled:hover:bg-white/[0.06]'
           }
         `}
       >
@@ -129,35 +147,21 @@ export default function DatePicker({
           <rect x="3" y="4" width="18" height="18" rx="2"/>
           <path d="M16 2v4M8 2v4M3 10h18"/>
         </svg>
-        <span className={value ? 'text-white' : 'text-white/25'}>
+        <span className={value ? 'text-white' : 'text-white/40'}>
           {value ? formatDisplay(value) : placeholder}
         </span>
       </button>
 
       {/* Calendar panel */}
-      <div
-        className={`
-          absolute z-50 left-0
-          dropdown-panel rounded-2xl
-          p-4 w-[17rem]
-          transition-all duration-200
-          ${openUp
-            ? 'bottom-full mb-2 origin-bottom'
-            : 'top-full mt-2 origin-top'
-          }
-          ${open
-            ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto'
-            : openUp
-              ? 'opacity-0 scale-95 translate-y-2 pointer-events-none'
-              : 'opacity-0 scale-95 -translate-y-2 pointer-events-none'
-          }
-        `}
-      >
+      {open && createPortal(
+      <div ref={panel} role="dialog" aria-label={ariaLabel ?? placeholder} style={style}
+        className="z-[200] dropdown-panel rounded-2xl p-4 w-[17rem] overflow-y-auto">
         {/* Month / year navigation */}
         <div className="flex items-center justify-between mb-4">
           <button
             type="button"
             onClick={prevMonth}
+            aria-label="Previous month"
             className="w-7 h-7 rounded-lg flex items-center justify-center text-white/30 hover:text-white hover:bg-white/[0.07] transition-all"
           >
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -172,6 +176,7 @@ export default function DatePicker({
           <button
             type="button"
             onClick={nextMonth}
+            aria-label="Next month"
             className="w-7 h-7 rounded-lg flex items-center justify-center text-white/30 hover:text-white hover:bg-white/[0.07] transition-all"
           >
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -206,7 +211,7 @@ export default function DatePicker({
                 key={i}
                 type="button"
                 disabled={disabled}
-                onClick={() => { onChange(toYMD(viewYear, viewMonth, day)); setOpen(false) }}
+                onClick={() => pick(toYMD(viewYear, viewMonth, day))}
                 className={`
                   h-8 w-full rounded-lg text-xs font-medium transition-all duration-100
                   ${disabled
@@ -229,18 +234,20 @@ export default function DatePicker({
         <div className={`
           flex items-center justify-between
           transition-all duration-200
-          ${value ? 'mt-3 pt-3 border-t border-white/[0.08] opacity-100' : 'h-0 overflow-hidden opacity-0'}
+          ${value && clearable ? 'mt-3 pt-3 border-t border-white/[0.08] opacity-100' : 'h-0 overflow-hidden opacity-0'}
         `}>
           <span className="text-xs text-white/30">{formatDisplay(value)}</span>
           <button
             type="button"
-            onClick={() => { onChange(''); setOpen(false) }}
+            onClick={() => pick('')}
             className="text-xs text-white/25 hover:text-red-400 transition-colors"
           >
             Clear
           </button>
         </div>
-      </div>
+      </div>,
+      document.body,
+      )}
     </div>
   )
 }

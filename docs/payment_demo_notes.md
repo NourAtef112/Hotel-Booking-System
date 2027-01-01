@@ -27,7 +27,7 @@ Frontend                Backend                       Paymob
    |                       |    ?hmac=<sha512_signature>  |
    |                       |    { success, order, ... }   |
    |                       |-- verify HMAC               |
-   |                       |-- update booking status     |
+   |                       |-- record the payment        |
 ```
 
 ### Key implementation details
@@ -36,7 +36,7 @@ Frontend                Backend                       Paymob
 - **Authorization**: `Token <secret_key>` header — never exposed to the frontend.
 - **HMAC verification** on webhook: sha512 over a fixed field concatenation order (`amount_cents + created_at + currency + id + integration_id + order.id + pending + success`). Uses `hmac.compare_digest()` to prevent timing attacks.
 - **Clean Architecture**: `PaymobService` lives in the service layer — no FastAPI imports, fully testable with `respx` mocks.
-- **Webhook updates booking status**: `confirmed` on `success=true`, `failed` on `success=false`.
+- **Webhook records the payment** on the booking's folio (`payments` table), once per Paymob transaction. The booking status is unchanged: the housing office confirms bookings.
 
 ---
 
