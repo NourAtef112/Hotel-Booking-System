@@ -45,7 +45,8 @@ export default function Login() {
       if (!loginRes.ok) {
         const body = await loginRes.json().catch(() => null)
         const message: string | undefined = body?.detail?.message
-        setError(message && /deactivated/i.test(message) ? trServer(message) : tr('Invalid email or password'))
+        // Anything more useful than "wrong password": a deactivated account, or too many tries.
+        setError(message && (loginRes.status === 429 || /deactivated/i.test(message)) ? trServer(message) : tr('Invalid email or password'))
         return
       }
 

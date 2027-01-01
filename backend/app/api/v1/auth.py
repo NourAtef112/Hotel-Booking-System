@@ -8,8 +8,8 @@ from app.core.exceptions import (
     AuthenticationError,
     DuplicateEmailError,
     EmailConflictError,
-    InvalidResetTokenError,
     InvalidTokenError,
+    TooManyAttemptsError,
 )
 from app.core.firebase import verify_firebase_token_async
 from app.core.permissions import Perm, is_staff, permissions_for
@@ -17,20 +17,16 @@ from app.repositories import user_repository
 from app.schemas.auth import (
     FirebaseLoginRequest,
     FirebaseLoginResponse,
-    ForgotPasswordRequest,
-    ForgotPasswordResponse,
     LoginRequest,
     LogoutResponse,
     RegisterRequest,
     RegisterResponse,
-    ResetPasswordRequest,
-    ResetPasswordResponse,
     TokenResponse,
     UpdateProfileRequest,
 )
 from app.schemas.common import ErrorResponse
 from app.schemas.user import MePublic, UserPublic
-from app.services import audit_service, auth_service
+from app.services import audit_service, auth_service, login_guard, revoked_tokens
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -56,7 +52,7 @@ async def get_current_user(
 
 
 async def _resolve_user(token: str, session: AsyncSession):
-    if auth_service.is_token_blacklisted(token):
+    if await revoked_tokens.is_revoked(session, token):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail={"error_code": "INVALID_TOKEN", "message": "Token has been revoked"},
@@ -196,6 +192,7 @@ async def register(
     responses={
         401: {"model": ErrorResponse, "description": "Invalid credentials"},
         422: {"model": ErrorResponse, "description": "Validation error"},
+        429: {"model": ErrorResponse, "description": "Too many wrong passwords"},
     },
 )
 async def login(
@@ -203,6 +200,15 @@ async def login(
     request: Request,
     session: AsyncSession = Depends(get_db),
 ) -> TokenResponse:
+    ip = audit_service.client_ip(request)
+    try:
+        attempt_id = await login_guard.start(session, body.email, ip)
+    except TooManyAttemptsError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=exc.to_dict(),
+            headers={"Retry-After": str(exc.retry_after)},
+        )
     try:
         token = await auth_service.login(session, email=body.email, password=body.password)
     except AuthenticationError as exc:
@@ -212,6 +218,7 @@ async def login(
             detail=exc.to_dict(),
             headers={"WWW-Authenticate": "Bearer"},
         )
+    await login_guard.succeeded(session, attempt_id, body.email, ip)
     await _audit_login(session, request, body.email, ok=True)
     return token
 
@@ -254,41 +261,10 @@ async def get_me(current_user=Depends(get_current_user)) -> MePublic:
 async def logout(
     token: str = Depends(oauth2_scheme),
     current_user=Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
 ) -> LogoutResponse:
-    auth_service.blacklist_token(token)
+    await revoked_tokens.revoke(session, token)
     return LogoutResponse()
-
-
-@router.post(
-    "/forgot-password",
-    response_model=ForgotPasswordResponse,
-    status_code=200,
-)
-async def forgot_password(
-    body: ForgotPasswordRequest,
-    session: AsyncSession = Depends(get_db),
-) -> ForgotPasswordResponse:
-    reset_token = await auth_service.forgot_password(session, body.email)
-    return ForgotPasswordResponse(reset_token=reset_token)
-
-
-@router.post(
-    "/reset-password",
-    response_model=ResetPasswordResponse,
-    status_code=200,
-    responses={
-        400: {"model": ErrorResponse, "description": "Invalid or expired reset token"},
-    },
-)
-async def reset_password(
-    body: ResetPasswordRequest,
-    session: AsyncSession = Depends(get_db),
-) -> ResetPasswordResponse:
-    try:
-        await auth_service.reset_password(session, body.token, body.new_password)
-        return ResetPasswordResponse()
-    except InvalidResetTokenError as exc:
-        raise HTTPException(status_code=400, detail=exc.to_dict())
 
 
 @router.patch(

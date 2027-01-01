@@ -85,6 +85,18 @@ export function getErrorCode(err: unknown): string | undefined {
   return data?.detail?.error_code ?? data?.error_code
 }
 
+/** Tell the server to stop accepting the current token, so a copy of it is useless after signing out. */
+export function revokeToken() {
+  const token = getToken()
+  if (!token) return
+  // Plain fetch: a 401 here (already expired) needs no handling. keepalive lets it finish if the tab closes.
+  fetch(`${http.defaults.baseURL}/api/v1/auth/logout`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    keepalive: true,
+  }).catch(() => {})
+}
+
 // Every /api/admin route requires a staff JWT.
 http.interceptors.request.use((config) => {
   const token = getToken()

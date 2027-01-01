@@ -26,6 +26,7 @@ from app.core.database import get_db
 from app.core.permissions import ADMIN_ONLY_ROLES, ROLE_PERMISSIONS, STAFF_ROLES, Perm
 from app.models.models import User
 from app.services import audit_service as audit
+from app.services import login_guard
 from app.schemas.staff import (
     RoleInfo,
     StaffCreate,
@@ -182,6 +183,7 @@ async def reset_staff_password(
     _check_admin_rule(actor, target.role)
     temporary = _temporary_password()
     target.hashed_password = security.hash_password(temporary)
+    await login_guard.clear(session, target.email)   # they can use the new password at once
     audit.record(session, actor_id=actor.id, action="staff.reset_password", entity="user", entity_id=target.id,
                  request=request)
     await session.commit()

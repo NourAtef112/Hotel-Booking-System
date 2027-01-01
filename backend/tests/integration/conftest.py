@@ -167,14 +167,20 @@ def patch_user_repo(monkeypatch, user_store):
 
 
 @pytest.fixture(autouse=True)
-def clear_auth_stores():
-    """Clear module-level auth stores between tests to prevent state leakage."""
-    from app.services import auth_service
-    auth_service._token_blacklist.clear()
-    auth_service._reset_tokens.clear()
-    yield
-    auth_service._token_blacklist.clear()
-    auth_service._reset_tokens.clear()
+def fake_auth_tables(monkeypatch):
+    """Signed-out tokens in memory and no sign-in limit; the real ones are tested in tests/db."""
+    from app.services import login_guard, revoked_tokens
+    revoked: set[str] = set()
+
+    async def revoke(session, token): revoked.add(token)
+    async def is_revoked(session, token): return token in revoked
+    async def start(session, email, ip): return 0
+    async def succeeded(session, attempt_id, email, ip): pass
+
+    monkeypatch.setattr(revoked_tokens, "revoke", revoke)
+    monkeypatch.setattr(revoked_tokens, "is_revoked", is_revoked)
+    monkeypatch.setattr(login_guard, "start", start)
+    monkeypatch.setattr(login_guard, "succeeded", succeeded)
 
 
 @pytest.fixture
