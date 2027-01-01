@@ -133,7 +133,7 @@ export default function ScrollArea({ children, className = '' }: Props) {
 
       {/* Custom scrollbar track + thumb */}
       <div
-        className="absolute right-1.5 top-3 bottom-3 w-[5px] pointer-events-none"
+        className="absolute end-1.5 top-3 bottom-3 w-[5px] pointer-events-none"
         style={{ opacity: visible || hovered ? 1 : 0, transition: 'opacity 0.4s ease' }}
       >
         {/* Track */}
@@ -141,7 +141,7 @@ export default function ScrollArea({ children, className = '' }: Props) {
 
         {/* Thumb */}
         <div
-          className="absolute left-0 right-0 rounded-full cursor-grab active:cursor-grabbing"
+          className="absolute start-0 end-0 rounded-full cursor-grab active:cursor-grabbing"
           onMouseEnter={() => setHovered(true)}
           onMouseLeave={() => setHovered(false)}
           onPointerDown={onThumbPointerDown}

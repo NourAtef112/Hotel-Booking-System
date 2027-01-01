@@ -6,6 +6,7 @@ import { useNotifications } from '../../contexts/NotificationContext'
 import { adminApi, getErrorMessage } from '../../lib/apiClient'
 import { ROLE_DESCRIPTION, ROLE_LABEL, STAFF_ROLES } from '../../lib/permissions'
 import type { StaffMember, StaffRole } from '../../types/staff'
+import { tr } from '../../lib/i18n'
 
 const STAFF_KEY = ['admin', 'staff'] as const
 
@@ -20,7 +21,7 @@ function PasswordNotice({ who, password, onDone }: { who: string; password: stri
   return (
     <div className="glass rounded-2xl p-5 border border-amber-500/20 space-y-3" role="status">
       <p className="text-sm text-white">
-        Temporary password for <span className="font-semibold">{who}</span>
+        {tr('Temporary password for')}{' '}<span className="font-semibold">{who}</span>
       </p>
       <div className="flex items-center gap-2">
         <code className="flex-1 px-3 py-2 rounded-lg bg-white/[0.05] border border-white/[0.08] text-amber-300 font-mono text-sm" data-testid="temp-password">
@@ -31,13 +32,13 @@ function PasswordNotice({ who, password, onDone }: { who: string; password: stri
           onClick={() => navigator.clipboard?.writeText(password).then(() => setCopied(true))}
           className="px-3 py-2 rounded-lg text-xs text-white/60 bg-white/[0.05] hover:bg-white/[0.10] transition-all"
         >
-          {copied ? 'Copied' : 'Copy'}
+          {copied ? tr('Copied') : tr('Copy')}
         </button>
       </div>
       <p className="text-[11px] text-white/35">
-        It is shown only once. Give it to them in person; they should change it after signing in.
+        {tr('It is shown only once. Give it to them in person; they should change it after signing in.')}
       </p>
-      <button type="button" onClick={onDone} className="text-xs text-primary/80 hover:text-primary">Done</button>
+      <button type="button" onClick={onDone} className="text-xs text-primary/80 hover:text-primary">{tr('Done')}</button>
     </div>
   )
 }
@@ -67,26 +68,26 @@ function AddStaff({ roles, onCreated, onCancel }: {
   }
 
   return (
-    <form onSubmit={submit} className="glass rounded-2xl p-5 space-y-4" aria-label="Add staff member">
+    <form onSubmit={submit} className="glass rounded-2xl p-5 space-y-4" aria-label={tr('Add staff member')}>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <input className={inputCls} placeholder="Full name" value={fullName} required maxLength={255}
-          onChange={(e) => setFullName(e.target.value)} aria-label="Full name" />
+        <input className={inputCls} placeholder={tr('Full name')} value={fullName} required maxLength={255}
+          onChange={(e) => setFullName(e.target.value)} aria-label={tr('Full name')} />
         <input className={inputCls} placeholder="name@ejust.edu.eg" type="email" value={email} required
-          onChange={(e) => setEmail(e.target.value)} aria-label="Email" />
-        <CustomSelect value={role} onChange={(v) => setRole(v as StaffRole)} options={roleOptions(roles)} ariaLabel="Role" />
+          onChange={(e) => setEmail(e.target.value)} aria-label={tr('Email')} />
+        <CustomSelect value={role} onChange={(v) => setRole(v as StaffRole)} options={roleOptions(roles)} ariaLabel={tr('Role')} />
       </div>
       <p className="text-[11px] text-white/35">{ROLE_DESCRIPTION[role]}</p>
       {create.isError && (
-        <p className="text-xs text-red-400" role="alert">{getErrorMessage(create.error, 'Could not add this account.')}</p>
+        <p className="text-xs text-red-400" role="alert">{getErrorMessage(create.error, tr('Could not add this account.'))}</p>
       )}
       <div className="flex gap-2 justify-end">
         <button type="button" onClick={onCancel}
           className="px-4 py-2 rounded-xl text-sm text-white/50 bg-white/[0.04] hover:bg-white/[0.07] transition-all">
-          Cancel
+          {tr('Cancel')}
         </button>
         <button type="submit" disabled={create.isPending}
           className="px-4 py-2 rounded-xl text-sm font-medium bg-primary hover:bg-primary-dark text-white disabled:opacity-50 transition-all">
-          {create.isPending ? 'Adding…' : 'Add account'}
+          {create.isPending ? tr('Adding…') : tr('Add account')}
         </button>
       </div>
     </form>
@@ -108,7 +109,7 @@ export default function Staff() {
 
   const isAdmin = me.role === 'admin'
   const assignable = STAFF_ROLES.filter((r) => r !== 'admin' || isAdmin)
-  const onError = (err: unknown) => showError('Staff change failed', getErrorMessage(err))
+  const onError = (err: unknown) => showError(tr('Staff change failed'), getErrorMessage(err))
   const refresh = () => qc.invalidateQueries({ queryKey: STAFF_KEY })
 
   const changeRole = useMutation({
@@ -128,14 +129,14 @@ export default function Staff() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[11px] uppercase tracking-widest text-white/30 font-medium mb-1">Management</p>
-          <h1 className="text-2xl font-semibold text-white tracking-tight">Staff</h1>
+          <p className="text-[11px] uppercase tracking-widest text-white/30 font-medium mb-1">{tr('Management')}</p>
+          <h1 className="text-2xl font-semibold text-white tracking-tight">{tr('Staff')}</h1>
         </div>
         {!adding && (
           <button onClick={() => { setAdding(true); setNotice(null) }}
             className="flex items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary-dark text-white text-sm font-medium rounded-xl transition-all shadow-glow-sm hover:shadow-glow-red">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 5v14M5 12h14" /></svg>
-            Add Staff
+            {tr('Add Staff')}
           </button>
         )}
       </div>
@@ -155,16 +156,16 @@ export default function Staff() {
       {isLoading ? (
         <div className="glass rounded-2xl h-48 animate-pulse" />
       ) : isError ? (
-        <p className="text-sm text-red-400" role="alert">{getErrorMessage(error, 'Could not load staff.')}</p>
+        <p className="text-sm text-red-400" role="alert">{getErrorMessage(error, tr('Could not load staff.'))}</p>
       ) : (
         <div className="glass rounded-2xl overflow-hidden">
           <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm">
             <thead>
-              <tr className="text-left text-[10px] uppercase tracking-widest text-white/30 border-b border-white/[0.06]">
-                <th className="px-5 py-3 font-medium">Name</th>
-                <th className="px-5 py-3 font-medium">Role</th>
-                <th className="px-5 py-3 font-medium">Status</th>
-                <th className="px-5 py-3 font-medium text-right">Actions</th>
+              <tr className="text-start text-[10px] uppercase tracking-widest text-white/30 border-b border-white/[0.06]">
+                <th className="px-5 py-3 font-medium">{tr('Name')}</th>
+                <th className="px-5 py-3 font-medium">{tr('Role')}</th>
+                <th className="px-5 py-3 font-medium">{tr('Status')}</th>
+                <th className="px-5 py-3 font-medium text-end">{tr('Actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -174,7 +175,7 @@ export default function Staff() {
                 return (
                   <tr key={m.id} className={`border-b border-white/[0.04] ${m.is_active ? '' : 'opacity-50'}`} data-testid={`staff-${m.email}`}>
                     <td className="px-5 py-3">
-                      <p className="text-white font-medium">{m.full_name}{self && <span className="ml-2 text-[10px] text-white/30">(you)</span>}</p>
+                      <p className="text-white font-medium">{m.full_name}{self && <span className="ms-2 text-[10px] text-white/30">{tr('(you)')}</span>}</p>
                       <p className="text-[11px] text-white/35">{m.email}</p>
                     </td>
                     <td className="px-5 py-3">
@@ -183,8 +184,8 @@ export default function Staff() {
                         className="w-36"
                         value={m.role}
                         disabled={self || locked || changeRole.isPending}
-                        ariaLabel={`Role for ${m.full_name}`}
-                        title={self ? "You can't change your own role" : locked ? 'Only an admin can change admin accounts' : ROLE_DESCRIPTION[m.role]}
+                        ariaLabel={tr('Role for {0}', m.full_name)}
+                        title={self ? tr('You can\'t change your own role') : locked ? tr('Only an admin can change admin accounts') : ROLE_DESCRIPTION[m.role]}
                         onChange={(v) => changeRole.mutate({ id: m.id, role: v as StaffRole })}
                         options={roleOptions(locked ? [m.role] : assignable)}
                       />
@@ -195,7 +196,7 @@ export default function Staff() {
                           ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
                           : 'bg-white/[0.04] text-white/40 border-white/[0.08]'
                       }`}>
-                        {m.is_active ? 'Active' : 'Deactivated'}
+                        {m.is_active ? tr('Active') : tr('Deactivated')}
                       </span>
                     </td>
                     <td className="px-5 py-3">
@@ -205,7 +206,7 @@ export default function Staff() {
                           onClick={() => resetPassword.mutate(m)}
                           className="px-3 py-1.5 rounded-lg text-[11px] font-medium text-white/50 bg-white/[0.05] border border-white/[0.08] hover:bg-white/[0.10] disabled:opacity-30 transition-all"
                         >
-                          Reset password
+                          {tr('Reset password')}
                         </button>
                         <button
                           disabled={self || locked || setActive.isPending}
@@ -216,7 +217,7 @@ export default function Staff() {
                               : 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20 hover:bg-emerald-500/20'
                           }`}
                         >
-                          {m.is_active ? 'Deactivate' : 'Activate'}
+                          {m.is_active ? tr('Deactivate') : tr('Activate')}
                         </button>
                       </div>
                     </td>
@@ -229,7 +230,7 @@ export default function Staff() {
       )}
 
       <div className="glass rounded-2xl p-5">
-        <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-3">What each role can do</p>
+        <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-3">{tr('What each role can do')}</p>
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
           {STAFF_ROLES.map((r) => (
             <div key={r} className="flex gap-2 text-xs">

@@ -259,6 +259,18 @@ html:not(.dark) * { scrollbar-color: rgba(0, 0, 0, 0.15) transparent; }
   .app-shell th { font-size: 9px; letter-spacing: 0.04em; }
 }
 
+/* ── Arabic: right to left ── */
+:root { --off-side: 110%; }
+[dir="rtl"] { --off-side: -110%; }
+/* Letter spacing breaks the joins between Arabic letters. */
+[dir="rtl"] * { letter-spacing: 0 !important; }
+/* Drawings, and values that are always written left to right. */
+[dir="rtl"] svg,
+[dir="rtl"] .font-mono { direction: ltr; }
+[dir="rtl"] .font-mono { unicode-bidi: isolate; }
+[dir="rtl"] input[type="email"],
+[dir="rtl"] input[type="tel"]:not(:placeholder-shown) { direction: ltr; text-align: right; }
+
 /* ── Keyframe animations ── */
 @keyframes slideUp {
   from { opacity: 0; transform: translateY(28px); }
@@ -294,12 +306,12 @@ html:not(.dark) * { scrollbar-color: rgba(0, 0, 0, 0.15) transparent; }
   100% { background-position: 400% center; }
 }
 @keyframes slideInRight {
-  from { opacity: 0; transform: translateX(110%) scale(0.94); }
+  from { opacity: 0; transform: translateX(var(--off-side)) scale(0.94); }
   to   { opacity: 1; transform: translateX(0)   scale(1); }
 }
 @keyframes slideOutRight {
   from { opacity: 1; transform: translateX(0)   scale(1); }
-  to   { opacity: 0; transform: translateX(110%) scale(0.94); }
+  to   { opacity: 0; transform: translateX(var(--off-side)) scale(0.94); }
 }
 @keyframes shrinkX {
   from { transform: scaleX(1); }

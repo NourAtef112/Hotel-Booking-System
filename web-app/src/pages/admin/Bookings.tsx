@@ -6,7 +6,7 @@ import ExportButton from '../../components/ExportButton'
 import { exportBookingsExcel } from '../../lib/exportExcel'
 import { useAdminRooms, useBookingsPage, useUpdateBookingStatus } from '../../hooks/useAdminApi'
 import { useDebounced } from '../../hooks/useDebounced'
-import { isoDay } from '../../lib/dates'
+import { cairoNow, isoDay } from '../../lib/dates'
 import { adminApi, getErrorMessage } from '../../lib/apiClient'
 import { useNotifications } from '../../contexts/NotificationContext'
 import { useCan } from '../../contexts/AuthContext'
@@ -19,13 +19,14 @@ import type { Booking, BookingQuery, BookingSort, BookingStatus } from '../../ty
 import { ErrorState } from '../../components/ui'
 import BookingDialog from './bookings/BookingDialog'
 import NewBookingDialog from './bookings/NewBookingDialog'
+import { tr } from '../../lib/i18n'
 
 // ─── Skeleton ─────────────────────────────────────────────────
 
 function SkeletonRow() {
   return (
     <tr>
-      <td className="pl-5 pr-2 py-4 w-10">
+      <td className="ps-5 pe-2 py-4 w-10">
         <div className="w-3.5 h-3.5 bg-white/[0.06] rounded animate-pulse" />
       </td>
       {Array.from({ length: 7 }).map((_, i) => (
@@ -43,10 +44,10 @@ const PAGE_SIZE = 15
 const EXPORT_PAGE = 200
 
 const SORT_OPTIONS: { value: string; label: string }[] = [
-  { value: 'created:desc', label: 'Newest first' },
-  { value: 'check_in:asc', label: 'Check-in, earliest' },
-  { value: 'check_in:desc', label: 'Check-in, latest' },
-  { value: 'guest:asc', label: 'Guest name, A–Z' },
+  { value: 'created:desc', label: tr('Newest first') },
+  { value: 'check_in:asc', label: tr('Check-in, earliest') },
+  { value: 'check_in:desc', label: tr('Check-in, latest') },
+  { value: 'guest:asc', label: tr('Guest name, A–Z') },
 ]
 
 /** Every booking matching the filters, not just the page on screen. */
@@ -105,7 +106,7 @@ export default function Bookings() {
     const done = (b: Booking | null) => {
       if (cancelled) return
       if (b) setSelectedBooking(b)
-      else showError('Booking not found', `Booking #${openId} could not be opened.`)
+      else showError(tr('Booking not found'), tr('Booking #{0} could not be opened.', openId))
       setParams((p) => { p.delete('open'); return p }, { replace: true })
     }
     const listed = data?.items.find((b) => b.id === openId)
@@ -120,9 +121,9 @@ export default function Bookings() {
 
   async function exportBookings() {
     try {
-      await exportBookingsExcel(await fetchAllBookings(filters), roomMap, `ejust-reservations-${isoDay(new Date())}`)
+      await exportBookingsExcel(await fetchAllBookings(filters), roomMap, `ejust-reservations-${isoDay(cairoNow())}`)
     } catch (err) {
-      showError('Not exported', getErrorMessage(err))
+      showError(tr('Not exported'), getErrorMessage(err))
       throw err
     }
   }
@@ -169,8 +170,8 @@ export default function Bookings() {
     await Promise.allSettled(eligible.map((b) => updateStatus.mutateAsync({ id: b.id, status: target })))
     if (skipped > 0) {
       showError(
-        `${skipped} of ${chosen.length} skipped`,
-        `${skipped === 1 ? 'That booking' : 'Those bookings'} can't be changed to ${STATUS_CONFIG[target].label.toLowerCase()} from ${skipped === 1 ? 'its' : 'their'} current status.`,
+        tr('{0} of {1} skipped', skipped, chosen.length),
+        tr('{0} can\'t be changed to {1} from {2} current status.', skipped === 1 ? tr('That booking') : tr('Those bookings'), STATUS_CONFIG[target].label.toLowerCase(), skipped === 1 ? tr('its') : tr('their')),
       )
     }
     setSelected(new Map())
@@ -180,7 +181,7 @@ export default function Bookings() {
   const bulkCancel = () => bulkSetStatus('cancelled')
 
   async function exportSelected() {
-    await exportBookingsExcel(currentSelection(), roomMap, `ejust-selected-${isoDay(new Date())}`)
+    await exportBookingsExcel(currentSelection(), roomMap, `ejust-selected-${isoDay(cairoNow())}`)
   }
 
   return (
@@ -188,8 +189,8 @@ export default function Bookings() {
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[11px] uppercase tracking-widest text-white/30 font-medium mb-1">Management</p>
-          <h1 className="text-2xl font-semibold text-white tracking-tight">Bookings</h1>
+          <p className="text-[11px] uppercase tracking-widest text-white/30 font-medium mb-1">{tr('Management')}</p>
+          <h1 className="text-2xl font-semibold text-white tracking-tight">{tr('Bookings')}</h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -197,27 +198,27 @@ export default function Bookings() {
             <div className="flex items-center gap-4 glass px-4 py-2 rounded-xl">
               <div className="text-center">
                 <p className="text-lg font-semibold text-white">{allBookings}</p>
-                <p className="text-[10px] text-white/30 uppercase tracking-wider">Total</p>
+                <p className="text-[10px] text-white/30 uppercase tracking-wider">{tr('Total')}</p>
               </div>
               <div className="w-px h-8 bg-white/[0.07]" />
               <div className="text-center">
                 <p className="text-lg font-semibold text-emerald-400">
                   {data.counts.confirmed ?? 0}
                 </p>
-                <p className="text-[10px] text-white/30 uppercase tracking-wider">Confirmed</p>
+                <p className="text-[10px] text-white/30 uppercase tracking-wider">{tr('Confirmed')}</p>
               </div>
               <div className="w-px h-8 bg-white/[0.07]" />
               <div className="text-center">
                 <p className="text-lg font-semibold text-amber-400">
                   {data.counts.pending ?? 0}
                 </p>
-                <p className="text-[10px] text-white/30 uppercase tracking-wider">Pending</p>
+                <p className="text-[10px] text-white/30 uppercase tracking-wider">{tr('Pending')}</p>
               </div>
             </div>
           )}
 
           {total > 0 && (
-            <ExportButton label="Export Excel" onClick={exportBookings} />
+            <ExportButton label={tr('Export Excel')} onClick={exportBookings} />
           )}
           <button
             onClick={() => setModalOpen(true)}
@@ -226,24 +227,24 @@ export default function Bookings() {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <path d="M12 5v14M5 12h14" />
             </svg>
-            New Booking
+            {tr('New Booking')}
           </button>
         </div>
       </div>
 
-      {isError && <ErrorState onRetry={() => refetch()}>{getErrorMessage(error, 'Could not load bookings.')}</ErrorState>}
+      {isError && <ErrorState onRetry={() => refetch()}>{getErrorMessage(error, tr('Could not load bookings.'))}</ErrorState>}
 
       {/* Search & filter */}
       <div className="flex flex-wrap gap-3">
         {/* Guest name search */}
         <div className="relative flex-1 min-w-[200px] max-w-xs">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/25 pointer-events-none">
+            className="absolute start-3.5 top-1/2 -translate-y-1/2 text-white/25 pointer-events-none">
             <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" />
           </svg>
-          <input type="text" placeholder="Guest, phone, room or #id…" aria-label="Search bookings" value={search}
+          <input type="text" placeholder={tr('Guest, phone, room or #id…')} aria-label={tr('Search bookings')} value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl pl-9 pr-4 py-2.5 text-sm text-white placeholder-white/20 focus:outline-none focus:border-primary/50 focus:bg-white/[0.06] transition-all"
+            className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl ps-9 pe-4 py-2.5 text-sm text-white placeholder-white/20 focus:outline-none focus:border-primary/50 focus:bg-white/[0.06] transition-all"
           />
         </div>
 
@@ -256,21 +257,21 @@ export default function Bookings() {
           <DatePicker
             value={dateFrom}
             onChange={(val) => { setDateFrom(val); setPage(1) }}
-            placeholder="From date"
+            placeholder={tr('From date')}
             className="w-40"
           />
-          <span className="text-white/20 text-xs">to</span>
+          <span className="text-white/20 text-xs">{tr('to')}</span>
           <DatePicker
             value={dateTo}
             onChange={(val) => { setDateTo(val); setPage(1) }}
-            placeholder="To date"
+            placeholder={tr('To date')}
             min={dateFrom || undefined}
             className="w-40"
           />
           {(dateFrom || dateTo) && (
             <button onClick={() => { setDateFrom(''); setDateTo(''); setPage(1) }}
               className="w-7 h-7 flex items-center justify-center rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-white/30 hover:text-white/60 transition-all border border-white/[0.06]"
-              title="Clear dates">
+              title={tr('Clear dates')}>
               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                 <path d="M18 6L6 18M6 6l12 12"/>
               </svg>
@@ -282,34 +283,34 @@ export default function Bookings() {
       {/* Bulk action bar */}
       {selected.size > 0 && (
         <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-primary/[0.07] border border-primary/20">
-          <span className="text-sm font-medium text-primary">{selected.size} selected</span>
+          <span className="text-sm font-medium text-primary">{tr('{0} selected', selected.size)}</span>
           <div className="w-px h-5 bg-white/[0.10]" />
           <button
             onClick={bulkConfirm}
             className={`${canStatus ? 'flex' : 'hidden'} items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 hover:bg-emerald-500/20 transition-all`}
           >
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-            Confirm All
+            {tr('Confirm All')}
           </button>
           <button
             onClick={bulkCancel}
             className={`${canStatus ? 'flex' : 'hidden'} items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-red-400 bg-red-500/10 border border-red-500/20 hover:bg-red-500/20 transition-all`}
           >
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-            Cancel All
+            {tr('Cancel All')}
           </button>
           <button
             onClick={exportSelected}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white/50 bg-white/[0.05] border border-white/[0.09] hover:bg-white/[0.10] transition-all"
           >
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-            Export Selected
+            {tr('Export Selected')}
           </button>
           <button
             onClick={() => setSelected(new Map())}
-            className="ml-auto text-xs text-white/30 hover:text-white/60 transition-colors"
+            className="ms-auto text-xs text-white/30 hover:text-white/60 transition-colors"
           >
-            Clear selection
+            {tr('Clear selection')}
           </button>
         </div>
       )}
@@ -317,9 +318,9 @@ export default function Bookings() {
       {/* Table */}
       <div className="glass rounded-2xl overflow-hidden shadow-glass">
         <div className="px-5 py-4 border-b border-white/[0.06] flex items-center justify-between">
-          <span className="text-sm font-medium text-white/60">All Reservations</span>
+          <span className="text-sm font-medium text-white/60">{tr('All Reservations')}</span>
           <span className="text-xs text-white/25">
-            {data ? (total < allBookings ? `${total} filtered · ${allBookings} total` : `${total} records`) : '—'}
+            {data ? (total < allBookings ? tr('{0} filtered · {1} total', total, allBookings) : tr('{0} records', total)) : '—'}
           </span>
         </div>
 
@@ -328,7 +329,7 @@ export default function Bookings() {
             <thead>
               <tr className="border-b border-white/[0.05]">
                 {/* Select-all checkbox */}
-                <th className="pl-5 pr-2 py-3 w-10">
+                <th className="ps-5 pe-2 py-3 w-10">
                   <input
                     type="checkbox"
                     checked={allPageSelected}
@@ -337,8 +338,8 @@ export default function Bookings() {
                     className="w-3.5 h-3.5 rounded accent-primary cursor-pointer"
                   />
                 </th>
-                {['ID', 'Guest Name', 'Room', 'Check-in', 'Check-out', 'Status', 'Actions'].map((h) => (
-                  <th key={h} className="px-5 py-3 text-left text-[11px] font-medium text-white/30 uppercase tracking-wider whitespace-nowrap">
+                {[tr('ID'), tr('Guest Name'), tr('Room'), tr('Check-in'), tr('Check-out'), tr('Status'), tr('Actions')].map((h) => (
+                  <th key={h} className="px-5 py-3 text-start text-[11px] font-medium text-white/30 uppercase tracking-wider whitespace-nowrap">
                     {h}
                   </th>
                 ))}
@@ -360,9 +361,9 @@ export default function Bookings() {
                     <tr
                       key={booking.id}
                       onClick={() => setSelectedBooking(booking)}
-                      className={`hover:bg-white/[0.025] transition-colors cursor-pointer ${isSelected ? 'bg-primary/[0.04] border-l-2 border-primary/30' : selected.has(booking.id) ? 'bg-white/[0.02]' : ''}`}
+                      className={`hover:bg-white/[0.025] transition-colors cursor-pointer ${isSelected ? 'bg-primary/[0.04] border-s-2 border-primary/30' : selected.has(booking.id) ? 'bg-white/[0.02]' : ''}`}
                     >
-                      <td className="pl-5 pr-2 py-3.5 w-10" onClick={(e) => e.stopPropagation()}>
+                      <td className="ps-5 pe-2 py-3.5 w-10" onClick={(e) => e.stopPropagation()}>
                         <input
                           type="checkbox"
                           checked={selected.has(booking.id)}
@@ -386,7 +387,7 @@ export default function Bookings() {
                       </td>
                       <td className="px-5 py-3.5">
                         <div className="text-sm text-white/70 font-medium">
-                          {room ? `Room ${room.room_number}` : `Room ${booking.room_id}`}
+                          {room ? tr('Room {0}', room.room_number) : tr('Room {0}', booking.room_id)}
                         </div>
                         {room && <div className="text-[11px] text-white/30 ">{roomTypeLabel(room.type)}</div>}
                       </td>
@@ -403,13 +404,13 @@ export default function Bookings() {
                           {/* View details */}
                           <button
                             onClick={() => setSelectedBooking(booking)}
-                            title="View details"
+                            title={tr('View details')}
                             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-white/40 bg-white/[0.04] border border-white/[0.07] hover:bg-white/[0.08] hover:text-white/70 transition-all"
                           >
                             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                               <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
                             </svg>
-                            View
+                            {tr('View')}
                           </button>
 
                           {/* Quick actions: only transitions the backend allows */}
@@ -424,7 +425,7 @@ export default function Bookings() {
                               ) : (
                                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>
                               )}
-                              Confirm
+                              {tr('Confirm')}
                             </button>
                           )}
 
@@ -436,7 +437,7 @@ export default function Bookings() {
                               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-white/50 bg-white/[0.05] border border-white/[0.09] hover:bg-white/[0.10] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                             >
                               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-                              Complete
+                              {tr('Complete')}
                             </button>
                           )}
 
@@ -448,7 +449,7 @@ export default function Bookings() {
                               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-red-400 bg-red-500/10 border border-red-500/20 hover:bg-red-500/20 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                             >
                               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-                              Cancel
+                              {tr('Cancel')}
                             </button>
                           )}
 
@@ -456,7 +457,7 @@ export default function Bookings() {
                           {booking.status === 'completed' && (
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-white/25 bg-white/[0.03] border border-white/[0.05]">
                               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                              Done
+                              {tr('Done')}
                             </span>
                           )}
                         </div>
@@ -472,12 +473,12 @@ export default function Bookings() {
                         <rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" />
                       </svg>
                       <p className="text-sm text-white/25">
-                        {search || statusFilter || dateFrom || dateTo ? 'No bookings match your filters' : 'No bookings found'}
+                        {search || statusFilter || dateFrom || dateTo ? tr('No bookings match your filters') : tr('No bookings found')}
                       </p>
                       {(search || statusFilter || dateFrom || dateTo) && (
                         <button onClick={() => { setSearch(''); setStatusFilter(''); setDateFrom(''); setDateTo(''); setPage(1) }}
                           className="text-xs text-primary/70 hover:text-primary transition-colors">
-                          Clear all filters
+                          {tr('Clear all filters')}
                         </button>
                       )}
                     </div>
@@ -493,16 +494,16 @@ export default function Bookings() {
       {!isLoading && total > PAGE_SIZE && (
         <div className="flex items-center justify-between px-1">
           <p className="text-xs text-white/30">
-            Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of {total}
+            {tr('Showing {0}–{1} of {2}', (page - 1) * PAGE_SIZE + 1, Math.min(page * PAGE_SIZE, total), total)}
           </p>
-          <nav aria-label="Pages" className="flex items-center gap-1">
+          <nav aria-label={tr('Pages')} className="flex items-center gap-1">
             <button
-              aria-label="Previous page"
+              aria-label={tr('Previous page')}
               disabled={page === 1}
               onClick={() => setPage(page - 1)}
               className="w-8 h-8 flex items-center justify-center rounded-lg bg-white/[0.04] border border-white/[0.07] text-white/40 hover:bg-white/[0.08] hover:text-white/70 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
             >
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+              <svg className="rtl:-scale-x-100" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="15 18 9 12 15 6"/></svg>
             </button>
             {Array.from({ length: totalPages }, (_, i) => i + 1)
               .filter(p => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
@@ -529,12 +530,12 @@ export default function Bookings() {
                 )
               )}
             <button
-              aria-label="Next page"
+              aria-label={tr('Next page')}
               disabled={page === totalPages}
               onClick={() => setPage(page + 1)}
               className="w-8 h-8 flex items-center justify-center rounded-lg bg-white/[0.04] border border-white/[0.07] text-white/40 hover:bg-white/[0.08] hover:text-white/70 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
             >
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+              <svg className="rtl:-scale-x-100" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="9 18 15 12 9 6"/></svg>
             </button>
           </nav>
         </div>

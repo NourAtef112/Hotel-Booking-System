@@ -9,19 +9,20 @@ import {
   useRoomBlocks,
 } from '../../hooks/useAdminApi'
 import { getErrorMessage } from '../../lib/apiClient'
-import { addDays, fmtDay as fmt, isoDay, toUtc } from '../../lib/dates'
+import { cairoNow, addDays, fmtDay as fmt, isoDay, toUtc } from '../../lib/dates'
 import {
   AVAILABILITY_LABEL, BOOKING_STATUS_BADGE, BOOKING_STATUS_LABEL, HK_STATUS_BADGE, HK_STATUS_LABEL, isActive,
   isReady, roomTypeColor, roomTypeLabel,
 } from '../../lib/constants'
 import type { Booking, BookingStatus, Room } from '../../types/admin'
 import type { RoomBlock, RoomBlockKind } from '../../types/housekeeping'
+import { ltr, tr } from '../../lib/i18n'
 
 // ─── Dates (ISO strings; arithmetic in UTC so DST never shifts a day) ─────────
 
 const DAY_MS = 86_400_000
 const diffDays = (from: string, to: string) => Math.round((toUtc(to) - toUtc(from)) / DAY_MS)
-const localToday = () => isoDay(new Date())
+const localToday = () => isoDay(cairoNow())
 
 // ─── Layout ───────────────────────────────────────────────────────────────────
 
@@ -68,9 +69,9 @@ const roomOptions = (rooms: Room[]) => rooms.map((r) => ({ value: String(r.id), 
 function Buttons({ busy, label, onClose }: { busy: boolean; label: string; onClose: () => void }) {
   return (
     <div className="flex justify-end gap-2 pt-1">
-      <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-xs font-semibold text-white/60 border border-white/[0.10] hover:bg-white/[0.06]">Cancel</button>
+      <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-xs font-semibold text-white/60 border border-white/[0.10] hover:bg-white/[0.06]">{tr('Cancel')}</button>
       <button type="submit" disabled={busy} className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-primary/80 border border-primary hover:bg-primary disabled:opacity-50">
-        {busy ? 'Saving…' : label}
+        {busy ? tr('Saving…') : label}
       </button>
     </div>
   )
@@ -85,18 +86,18 @@ function NewOnChart({ rooms, initial, canBook, canBlock, onClose }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={panel} role="dialog" aria-modal="true" aria-label={what === 'booking' ? 'New booking' : 'Block room'} className="dropdown-panel focus:outline-none rounded-2xl w-full max-w-md p-5 space-y-3">
+      <div ref={panel} role="dialog" aria-modal="true" aria-label={what === 'booking' ? tr('New booking') : tr('Block room')} className="dropdown-panel focus:outline-none rounded-2xl w-full max-w-md p-5 space-y-3">
         {canBook && canBlock ? (
           <div className="flex gap-1 p-1 rounded-xl bg-white/[0.04] w-fit" role="tablist">
             {(['booking', 'block'] as const).map((w) => (
               <button key={w} type="button" role="tab" aria-selected={what === w} onClick={() => setWhat(w)}
                 className={`px-3 py-1 rounded-lg text-xs font-semibold ${what === w ? 'bg-primary/80 text-white' : 'text-white/50 hover:text-white/80'}`}>
-                {w === 'booking' ? 'Booking' : 'Block room'}
+                {w === 'booking' ? tr('Booking') : tr('Block room')}
               </button>
             ))}
           </div>
         ) : (
-          <h2 className="text-base font-semibold text-white">{what === 'booking' ? 'New booking' : 'Block room'}</h2>
+          <h2 className="text-base font-semibold text-white">{what === 'booking' ? tr('New booking') : tr('Block room')}</h2>
         )}
         {what === 'booking'
           ? <QuickBook rooms={rooms} initial={initial} onClose={onClose} />
@@ -113,8 +114,8 @@ function BlockForm({ rooms, initial, onClose }: { rooms: Room[]; initial: Place;
   const nights = diffDays(form.start_date, form.end_date)
 
   const submit = () => {
-    if (!form.reason.trim()) { setError('Say why the room is blocked.'); return }
-    if (nights < 1) { setError('The room must be back after the block starts.'); return }
+    if (!form.reason.trim()) { setError(tr('Say why the room is blocked.')); return }
+    if (nights < 1) { setError(tr('The room must be back after the block starts.')); return }
     setError(null)
     change.mutate({ kind: 'create', data: { ...form, reason: form.reason.trim() } },
       { onSuccess: onClose, onError: (err) => setError(getErrorMessage(err)) })
@@ -123,28 +124,28 @@ function BlockForm({ rooms, initial, onClose }: { rooms: Room[]; initial: Place;
   return (
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); submit() }}>
       <div>
-        <p className={LABEL}>Room</p>
-        <CustomSelect ariaLabel="Room" value={String(form.room_id)} options={roomOptions(rooms)} onChange={(v) => setForm({ ...form, room_id: Number(v) })} />
+        <p className={LABEL}>{tr('Room')}</p>
+        <CustomSelect ariaLabel={tr('Room')} value={String(form.room_id)} options={roomOptions(rooms)} onChange={(v) => setForm({ ...form, room_id: Number(v) })} />
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <p className={LABEL}>From</p>
-          <DatePicker ariaLabel="From" clearable={false} value={form.start_date} onChange={(v) => setForm({ ...form, start_date: v })} />
+          <p className={LABEL}>{tr('From')}</p>
+          <DatePicker ariaLabel={tr('From')} clearable={false} value={form.start_date} onChange={(v) => setForm({ ...form, start_date: v })} />
         </div>
         <div>
-          <p className={LABEL}>Back on</p>
-          <DatePicker ariaLabel="Back on" clearable={false} value={form.end_date} min={form.start_date} onChange={(v) => setForm({ ...form, end_date: v })} />
+          <p className={LABEL}>{tr('Back on')}</p>
+          <DatePicker ariaLabel={tr('Back on')} clearable={false} value={form.end_date} min={form.start_date} onChange={(v) => setForm({ ...form, end_date: v })} />
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <CustomSelect ariaLabel="Kind" value={form.kind} onChange={(v) => setForm({ ...form, kind: v as RoomBlockKind })}
+        <CustomSelect ariaLabel={tr('Kind')} value={form.kind} onChange={(v) => setForm({ ...form, kind: v as RoomBlockKind })}
           options={(['out_of_order', 'out_of_service'] as const).map((k) => ({ value: k, label: AVAILABILITY_LABEL[k] }))} />
-        <input autoFocus className={FIELD} placeholder="Reason (e.g. Painting)" aria-label="Reason" maxLength={300}
+        <input autoFocus className={FIELD} placeholder={tr('Reason (e.g. Painting)')} aria-label={tr('Reason')} maxLength={300}
           value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
       </div>
-      <p className="text-xs text-white/35">{nights > 0 ? `Closed for ${nights} night${nights === 1 ? '' : 's'}` : '—'}</p>
+      <p className="text-xs text-white/35">{nights > 0 ? tr('Closed for {0} night{1}', nights, nights === 1 ? '' : 's') : '—'}</p>
       {error && <p className="text-xs text-red-400" role="alert">{error}</p>}
-      <Buttons busy={change.isPending} label="Block room" onClose={onClose} />
+      <Buttons busy={change.isPending} label={tr('Block room')} onClose={onClose} />
     </form>
   )
 }
@@ -157,8 +158,8 @@ function QuickBook({ rooms, initial, onClose }: { rooms: Room[]; initial: Place;
   const field = FIELD
 
   const submit = () => {
-    if (!form.guest_name.trim()) { setError('Enter the guest name.'); return }
-    if (nights < 1) { setError('Check-out must be after check-in.'); return }
+    if (!form.guest_name.trim()) { setError(tr('Enter the guest name.')); return }
+    if (nights < 1) { setError(tr('Check-out must be after check-in.')); return }
     setError(null)
     create.mutate(
       { ...form, guest_name: form.guest_name.trim(), guest_phone: form.guest_phone.trim() || undefined, guest_email: form.guest_email.trim() || undefined },
@@ -169,27 +170,27 @@ function QuickBook({ rooms, initial, onClose }: { rooms: Room[]; initial: Place;
   return (
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); submit() }}>
         <div>
-          <p className={LABEL}>Room</p>
-          <CustomSelect ariaLabel="Room" value={String(form.room_id)} options={roomOptions(rooms)} onChange={(v) => setForm({ ...form, room_id: Number(v) })} />
+          <p className={LABEL}>{tr('Room')}</p>
+          <CustomSelect ariaLabel={tr('Room')} value={String(form.room_id)} options={roomOptions(rooms)} onChange={(v) => setForm({ ...form, room_id: Number(v) })} />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <p className={LABEL}>Check-in</p>
-            <DatePicker ariaLabel="Check-in" clearable={false} value={form.start_date} onChange={(v) => setForm({ ...form, start_date: v })} />
+            <p className={LABEL}>{tr('Check-in')}</p>
+            <DatePicker ariaLabel={tr('Check-in')} clearable={false} value={form.start_date} onChange={(v) => setForm({ ...form, start_date: v })} />
           </div>
           <div>
-            <p className={LABEL}>Check-out</p>
-            <DatePicker ariaLabel="Check-out" clearable={false} value={form.end_date} min={form.start_date} onChange={(v) => setForm({ ...form, end_date: v })} />
+            <p className={LABEL}>{tr('Check-out')}</p>
+            <DatePicker ariaLabel={tr('Check-out')} clearable={false} value={form.end_date} min={form.start_date} onChange={(v) => setForm({ ...form, end_date: v })} />
           </div>
         </div>
-        <input autoFocus className={field} placeholder="Guest name" aria-label="Guest name" value={form.guest_name} onChange={(e) => setForm({ ...form, guest_name: e.target.value })} />
+        <input autoFocus className={field} placeholder={tr('Guest name')} aria-label={tr('Guest name')} value={form.guest_name} onChange={(e) => setForm({ ...form, guest_name: e.target.value })} />
         <div className="grid grid-cols-2 gap-2">
-          <input className={field} placeholder="Phone" aria-label="Phone" value={form.guest_phone} onChange={(e) => setForm({ ...form, guest_phone: e.target.value })} />
-          <input className={field} placeholder="Email" aria-label="Email" type="email" value={form.guest_email} onChange={(e) => setForm({ ...form, guest_email: e.target.value })} />
+          <input className={field} placeholder={tr('Phone')} aria-label={tr('Phone')} value={form.guest_phone} onChange={(e) => setForm({ ...form, guest_phone: e.target.value })} />
+          <input className={field} placeholder={tr('Email')} aria-label={tr('Email')} type="email" value={form.guest_email} onChange={(e) => setForm({ ...form, guest_email: e.target.value })} />
         </div>
-        <p className="text-xs text-white/35">{nights > 0 ? `${nights} night${nights === 1 ? '' : 's'}` : '—'}</p>
+        <p className="text-xs text-white/35">{nights > 0 ? tr('{0} night{1}', nights, nights === 1 ? '' : 's') : '—'}</p>
         {error && <p className="text-xs text-red-400" role="alert">{error}</p>}
-        <Buttons busy={create.isPending} label="Create booking" onClose={onClose} />
+        <Buttons busy={create.isPending} label={tr('Create booking')} onClose={onClose} />
       </form>
   )
 }
@@ -259,9 +260,9 @@ export default function Calendar() {
 
   function overlaps(b: Booking, p: Place): string | null {
     if (bookings.some((o) => o.id !== b.id && isActive(o.status) && o.room_id === p.roomId && o.start_date < p.end && o.end_date > p.start)) {
-      return 'overlaps another booking'
+      return tr('overlaps another booking')
     }
-    if (blocks.some((k) => k.room_id === p.roomId && k.start_date < p.end && k.end_date > p.start)) return 'the room is blocked'
+    if (blocks.some((k) => k.room_id === p.roomId && k.start_date < p.end && k.end_date > p.start)) return tr('the room is blocked')
     return null
   }
 
@@ -361,25 +362,26 @@ export default function Calendar() {
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[11px] uppercase tracking-widest text-white/30 font-medium mb-1">Occupancy</p>
-          <h1 className="text-2xl font-semibold text-white tracking-tight">Room Calendar</h1>
+          <p className="text-[11px] uppercase tracking-widest text-white/30 font-medium mb-1">{tr('Occupancy')}</p>
+          <h1 className="text-2xl font-semibold text-white tracking-tight">{tr('Room Calendar')}</h1>
           <p className="text-xs text-white/40 mt-1" data-testid="tc-range">
-            {fmt(start, { day: 'numeric', month: 'short' })} – {fmt(addDays(end, -1), { day: 'numeric', month: 'short', year: 'numeric' })}
-            {' · '}{occupancy}% occupied{isFetching && !loading ? ' · refreshing…' : ''}
+            {tr('{0} – {1} · {2}% occupied{3}', fmt(start, { day: 'numeric', month: 'short' }), fmt(addDays(end, -1), { day: 'numeric', month: 'short', year: 'numeric' }), occupancy, isFetching && !loading ? tr(' · refreshing…') : '')}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1 glass px-1.5 py-1.5 rounded-xl">
-            <button aria-label="Earlier" onClick={() => setStart(addDays(start, -7))} className="px-2.5 py-1 rounded-lg text-white/60 hover:bg-white/[0.08]">←</button>
-            <button onClick={() => setStart(addDays(today, -2))} className="px-2.5 py-1 rounded-lg text-xs font-medium text-white/70 hover:bg-white/[0.08]">Today</button>
-            <button aria-label="Later" onClick={() => setStart(addDays(start, 7))} className="px-2.5 py-1 rounded-lg text-white/60 hover:bg-white/[0.08]">→</button>
-            <DatePicker ariaLabel="Go to date" size="sm" className="ml-1" clearable={false} value={start} onChange={setStart} />
+            <div dir="ltr" className="flex items-center gap-1">
+            <button aria-label={tr('Earlier')} onClick={() => setStart(addDays(start, -7))} className="px-2.5 py-1 rounded-lg text-white/60 hover:bg-white/[0.08]">←</button>
+            <button onClick={() => setStart(addDays(today, -2))} className="px-2.5 py-1 rounded-lg text-xs font-medium text-white/70 hover:bg-white/[0.08]">{tr('Today')}</button>
+            <button aria-label={tr('Later')} onClick={() => setStart(addDays(start, 7))} className="px-2.5 py-1 rounded-lg text-white/60 hover:bg-white/[0.08]">→</button>
+            </div>
+            <DatePicker ariaLabel={tr('Go to date')} size="sm" className="ms-1" clearable={false} value={start} onChange={setStart} />
           </div>
-          <div className="flex items-center gap-1 glass px-1.5 py-1.5 rounded-xl" role="tablist" aria-label="Days shown">
+          <div className="flex items-center gap-1 glass px-1.5 py-1.5 rounded-xl" role="tablist" aria-label={tr('Days shown')}>
             {SPANS.map((s, i) => (
               <button key={s.days} role="tab" aria-selected={spanIdx === i} onClick={() => setSpanIdx(i)}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-medium ${spanIdx === i ? 'bg-primary/80 text-white' : 'text-white/50 hover:text-white/80'}`}>
-                {s.days} days
+                {tr('{0} days', s.days)}
               </button>
             ))}
           </div>
@@ -394,13 +396,13 @@ export default function Calendar() {
             {BOOKING_STATUS_LABEL[s]}
           </span>
         ))}
-        <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-red-400" />Needs cleaning</span>
-        <span className="flex items-center gap-1.5"><span className="w-3 h-2.5 rounded-sm tc-ooo" />Out of order / blocked</span>
+        <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-red-400" />{tr('Needs cleaning')}</span>
+        <span className="flex items-center gap-1.5"><span className="w-3 h-2.5 rounded-sm tc-ooo" />{tr('Out of order / blocked')}</span>
         {(canEdit || canSelect) && (
           <span className="text-white/30">
-            {canEdit ? 'Drag a booking to move it, drag its ends to change dates. ' : ''}
-            {canCreate && canBlock ? 'Drag across empty days to book or block a room.'
-              : canCreate ? 'Drag across empty days to book.' : canBlock ? 'Drag across empty days to block a room.' : ''}
+            {canEdit ? tr('Drag a booking to move it, drag its ends to change dates. ') : ''}
+            {canCreate && canBlock ? tr('Drag across empty days to book or block a room.')
+              : canCreate ? tr('Drag across empty days to book.') : canBlock ? tr('Drag across empty days to block a room.') : ''}
           </span>
         )}
       </div>
@@ -409,19 +411,19 @@ export default function Calendar() {
       {loading ? (
         <div className="glass rounded-2xl h-96 animate-pulse" />
       ) : rooms.length === 0 ? (
-        <div className="glass rounded-2xl py-20 text-center text-sm text-white/30">No rooms yet.</div>
+        <div className="glass rounded-2xl py-20 text-center text-sm text-white/30">{tr('No rooms yet.')}</div>
       ) : (
-        <div ref={scroller} className="glass rounded-2xl overflow-auto max-h-[calc(100vh-15rem)] w-fit max-w-full select-none" data-testid="tape-chart">
+        <div ref={scroller} dir="ltr" className="glass rounded-2xl overflow-auto max-h-[calc(100vh-15rem)] w-fit max-w-full select-none" data-testid="tape-chart">
           <div className="relative" style={{ width }}>
             {/* Day header */}
             <div className="sticky top-0 z-30 flex bg-panel/95 backdrop-blur border-b border-white/[0.08]" style={{ height: HEAD_H }}>
-              <div className="sticky left-0 z-10 shrink-0 bg-panel border-r border-white/[0.08] px-3 flex items-end pb-2 text-[10px] uppercase tracking-widest text-white/30"
-                style={{ width: ROOM_W }}>Room</div>
+              <div className="sticky start-0 z-10 shrink-0 bg-panel border-e border-white/[0.08] px-3 flex items-end pb-2 text-[10px] uppercase tracking-widest text-white/30"
+                style={{ width: ROOM_W }}>{tr('Room')}</div>
               {days.map((d, i) => {
                 const dow = new Date(toUtc(d)).getUTCDay()
                 const first = d.endsWith('-01') || i === 0
                 return (
-                  <div key={d} className={`shrink-0 flex flex-col items-center justify-end pb-1.5 border-r border-white/[0.04] ${i === todayIdx ? 'bg-primary/15' : dow === 5 || dow === 6 ? 'bg-white/[0.025]' : ''}`}
+                  <div key={d} className={`shrink-0 flex flex-col items-center justify-end pb-1.5 border-e border-white/[0.04] ${i === todayIdx ? 'bg-primary/15' : dow === 5 || dow === 6 ? 'bg-white/[0.025]' : ''}`}
                     style={{ width: W }}>
                     {first && W >= 40 && <span className="text-[9px] text-white/35 uppercase">{fmt(d, { month: 'short' })}</span>}
                     {W >= 40 && <span className="text-[9px] text-white/30">{fmt(d, { weekday: 'short' })}</span>}
@@ -439,16 +441,16 @@ export default function Calendar() {
               return (
                 <div key={room.id} className="flex border-b border-white/[0.05]" style={{ height: ROW_H }} data-testid={`tc-row-${room.room_number}`}>
                   {/* Room label */}
-                  <div className="sticky left-0 z-20 shrink-0 bg-panel border-r border-white/[0.08] px-3 flex items-center gap-2" style={{ width: ROOM_W }}>
+                  <div className="sticky start-0 z-20 shrink-0 bg-panel border-e border-white/[0.08] px-3 flex items-center gap-2" style={{ width: ROOM_W }}>
                     <span className="w-1.5 h-6 rounded-full shrink-0" style={{ background: roomTypeColor(room.type) }} />
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-white leading-none">{room.room_number}</p>
                       <p className="text-[10px] text-white/35 mt-0.5 truncate">{roomTypeLabel(room.type)}</p>
                     </div>
                     {out ? (
-                      <span className="ml-auto text-[9px] font-semibold px-1.5 py-px rounded border bg-red-500/10 text-red-300 border-red-500/25" title={room.availability_reason ?? ''}>OOO</span>
+                      <span className="ms-auto text-[9px] font-semibold px-1.5 py-px rounded border bg-red-500/10 text-red-300 border-red-500/25" title={room.availability_reason ?? ''}>{tr('OOO')}</span>
                     ) : room.hk_status && !isReady(room.hk_status) && (
-                      <span className={`ml-auto text-[9px] font-semibold px-1.5 py-px rounded border ${HK_STATUS_BADGE[room.hk_status]}`}>{HK_STATUS_LABEL[room.hk_status]}</span>
+                      <span className={`ms-auto text-[9px] font-semibold px-1.5 py-px rounded border ${HK_STATUS_BADGE[room.hk_status]}`}>{HK_STATUS_LABEL[room.hk_status]}</span>
                     )}
                   </div>
 
@@ -460,13 +462,13 @@ export default function Calendar() {
                     <div className="absolute inset-0 flex pointer-events-none">
                       {days.map((d, i) => {
                         const dow = new Date(toUtc(d)).getUTCDay()
-                        return <div key={d} className={`shrink-0 h-full border-r border-white/[0.04] ${i === todayIdx ? 'bg-primary/[0.08]' : dow === 5 || dow === 6 ? 'bg-white/[0.02]' : ''}`} style={{ width: W }} />
+                        return <div key={d} className={`shrink-0 h-full border-e border-white/[0.04] ${i === todayIdx ? 'bg-primary/[0.08]' : dow === 5 || dow === 6 ? 'bg-white/[0.02]' : ''}`} style={{ width: W }} />
                       })}
                     </div>
 
                     {/* Out of order from today on (it's the room's current state) */}
                     {out && todayIdx < span && (
-                      <div className="absolute inset-y-0 right-0 tc-ooo flex items-center px-2 pointer-events-none"
+                      <div className="absolute inset-y-0 end-0 tc-ooo flex items-center px-2 pointer-events-none"
                         style={{ left: Math.max(0, todayIdx) * W }} data-testid="tc-ooo">
                         <span className="text-[10px] font-semibold text-red-200/80 truncate">
                           {AVAILABILITY_LABEL[room.availability!]}{room.availability_reason ? ` · ${room.availability_reason}` : ''}
@@ -477,7 +479,7 @@ export default function Calendar() {
                     {/* Needs cleaning today */}
                     {!out && room.hk_status && !isReady(room.hk_status) && todayIdx >= 0 && todayIdx < span && (
                       <span className="absolute top-1 w-2 h-2 rounded-full bg-red-400 pointer-events-none" style={{ left: todayIdx * W + 4 }}
-                        title={`Room is ${HK_STATUS_LABEL[room.hk_status].toLowerCase()}`} />
+                        title={tr('Room is {0}', HK_STATUS_LABEL[room.hk_status].toLowerCase())} />
                     )}
 
                     {/* Planned blocks */}
@@ -488,7 +490,7 @@ export default function Calendar() {
                       const right = Math.min(span * W, (z + 0.5) * W)
                       return (
                         <div key={`k${k.id}`} role="button" tabIndex={0} data-testid={`tc-block-${k.id}`}
-                          aria-label={`Blocked: ${k.reason}, ${k.start_date} to ${k.end_date}`}
+                          aria-label={tr('Blocked: {0}, {1} to {2}', k.reason, k.start_date, k.end_date)}
                           title={`${AVAILABILITY_LABEL[k.kind]} · ${k.reason}`}
                           className="absolute top-1.5 bottom-1.5 z-10 rounded-lg border border-red-500/40 tc-ooo flex items-center overflow-hidden cursor-pointer"
                           style={{ left, width: Math.max(6, right - left - 2) }}
@@ -523,8 +525,8 @@ export default function Calendar() {
                       const nights = diffDays(p.start, p.end)
                       return (
                         <div key={b.id} role="button" tabIndex={0} data-testid={`tc-bar-${b.id}`}
-                          aria-label={`${b.guest_name}, ${BOOKING_STATUS_LABEL[b.status]}, ${p.start} to ${p.end}`}
-                          title={`${b.guest_name} · ${nights} night${nights === 1 ? '' : 's'}${clash ? ` · ${clash}` : ''}`}
+                          aria-label={tr('{0}, {1}, {2} to {3}', b.guest_name, BOOKING_STATUS_LABEL[b.status], p.start, p.end)}
+                          title={tr('{0} · {1} night{2}{3}', b.guest_name, nights, nights === 1 ? '' : 's', clash ? ` · ${clash}` : '')}
                           className={`absolute top-1.5 bottom-1.5 rounded-lg border flex items-center overflow-hidden text-[11px] font-medium transition-shadow
                             ${rights.move ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}
                             ${dragging ? 'z-20 shadow-2xl ring-2 ring-white/40' : 'z-10'} ${saving ? 'opacity-70 animate-pulse' : ''}
@@ -535,14 +537,14 @@ export default function Calendar() {
                           onPointerUp={(e) => onBarUp(e, b)}
                           onKeyDown={(e) => { if (e.key === 'Enter') { const r = e.currentTarget.getBoundingClientRect(); setPopup({ booking: b, x: r.left + 20, y: r.bottom }) } }}>
                           {rights.start && a >= 0 && (
-                            <span className="absolute left-0 inset-y-0 w-2 cursor-ew-resize hover:bg-white/20" data-testid="tc-handle-start"
+                            <span className="absolute start-0 inset-y-0 w-2 cursor-ew-resize hover:bg-white/20" data-testid="tc-handle-start"
                               onPointerDown={(e) => onBarDown(e, b, 'start')} onPointerMove={(e) => onBarMove(e, b)} onPointerUp={(e) => onBarUp(e, b)} />
                           )}
                           <span className="px-2.5 truncate pointer-events-none">
-                            {a < 0 ? '‹ ' : ''}{b.guest_name}{W >= 40 && nights > 1 ? <span className="opacity-60"> · {nights}n</span> : null}
+                            {a < 0 ? '‹ ' : ''}{b.guest_name}{W >= 40 && nights > 1 ? <span className="opacity-60"> · {tr('{0}n', nights)}</span> : null}
                           </span>
                           {rights.end && z <= span && (
-                            <span className="absolute right-0 inset-y-0 w-2 cursor-ew-resize hover:bg-white/20" data-testid="tc-handle-end"
+                            <span className="absolute end-0 inset-y-0 w-2 cursor-ew-resize hover:bg-white/20" data-testid="tc-handle-end"
                               onPointerDown={(e) => onBarDown(e, b, 'end')} onPointerMove={(e) => onBarMove(e, b)} onPointerUp={(e) => onBarUp(e, b)} />
                           )}
                         </div>
@@ -564,7 +566,7 @@ export default function Calendar() {
       {/* Booking details */}
       {popup && (
         <div className="fixed inset-0 z-40" onPointerDown={() => setPopup(null)}>
-          <div role="dialog" aria-label="Booking details" className="absolute dropdown-panel rounded-xl p-4 w-64 space-y-2"
+          <div role="dialog" aria-label={tr('Booking details')} className="absolute dropdown-panel rounded-xl p-4 w-64 space-y-2"
             style={{ left: Math.min(popup.x, window.innerWidth - 272), top: Math.min(popup.y + 8, window.innerHeight - 200) }}
             onPointerDown={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-2">
@@ -574,15 +576,14 @@ export default function Calendar() {
               </span>
             </div>
             <p className="text-xs text-white/50">
-              Room {rooms.find((r) => r.id === popup.booking.room_id)?.room_number ?? popup.booking.room_id} · #{popup.booking.id}
+              {tr('Room {0} · #{1}', rooms.find((r) => r.id === popup.booking.room_id)?.room_number ?? popup.booking.room_id, popup.booking.id)}
             </p>
             <p className="text-xs text-white/70">
-              {fmt(popup.booking.start_date, { weekday: 'short', day: 'numeric', month: 'short' })} → {fmt(popup.booking.end_date, { weekday: 'short', day: 'numeric', month: 'short' })}
-              {' · '}{diffDays(popup.booking.start_date, popup.booking.end_date)} nights
+              {tr('{0} → {1} · {2} nights', fmt(popup.booking.start_date, { weekday: 'short', day: 'numeric', month: 'short' }), fmt(popup.booking.end_date, { weekday: 'short', day: 'numeric', month: 'short' }), diffDays(popup.booking.start_date, popup.booking.end_date))}
             </p>
-            {popup.booking.guest_phone && <p className="text-xs text-white/50">{popup.booking.guest_phone}</p>}
+            {popup.booking.guest_phone && <p className="text-xs text-white/50">{ltr(popup.booking.guest_phone)}</p>}
             {!dragRights(popup.booking, canEdit).end && canEdit && (
-              <p className="text-[10px] text-white/30">This stay is over, so it can't be moved.</p>
+              <p className="text-[10px] text-white/30">{tr('This stay is over, so it can\'t be moved.')}</p>
             )}
           </div>
         </div>
@@ -591,7 +592,7 @@ export default function Calendar() {
       {/* Block details */}
       {blockPopup && (
         <div className="fixed inset-0 z-40" onPointerDown={() => setBlockPopup(null)}>
-          <div role="dialog" aria-label="Block details" className="absolute dropdown-panel rounded-xl p-4 w-64 space-y-2"
+          <div role="dialog" aria-label={tr('Block details')} className="absolute dropdown-panel rounded-xl p-4 w-64 space-y-2"
             style={{ left: Math.min(blockPopup.x, window.innerWidth - 272), top: Math.min(blockPopup.y + 8, window.innerHeight - 220) }}
             onPointerDown={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-2">
@@ -600,16 +601,16 @@ export default function Calendar() {
                 {AVAILABILITY_LABEL[blockPopup.block.kind]}
               </span>
             </div>
-            <p className="text-xs text-white/50">Room {blockPopup.block.room_number}</p>
+            <p className="text-xs text-white/50">{tr('Room {0}', blockPopup.block.room_number)}</p>
             <p className="text-xs text-white/70">
-              {fmt(blockPopup.block.start_date, { weekday: 'short', day: 'numeric', month: 'short' })} → back {fmt(blockPopup.block.end_date, { weekday: 'short', day: 'numeric', month: 'short' })}
+              {tr('{0} → back {1}', fmt(blockPopup.block.start_date, { weekday: 'short', day: 'numeric', month: 'short' }), fmt(blockPopup.block.end_date, { weekday: 'short', day: 'numeric', month: 'short' }))}
             </p>
-            {blockPopup.block.created_by_name && <p className="text-[10px] text-white/35">Added by {blockPopup.block.created_by_name}</p>}
+            {blockPopup.block.created_by_name && <p className="text-[10px] text-white/35">{tr('Added by {0}', blockPopup.block.created_by_name)}</p>}
             {blockPopup.error && <p className="text-xs text-red-400" role="alert">{blockPopup.error}</p>}
             {canBlock && (
               <button onClick={() => removeBlock(blockPopup.block)} disabled={blockChange.isPending}
                 className="w-full mt-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-red-300 border border-red-500/30 hover:bg-red-500/10 disabled:opacity-50">
-                {blockChange.isPending ? 'Removing…' : 'Remove block'}
+                {blockChange.isPending ? tr('Removing…') : tr('Remove block')}
               </button>
             )}
           </div>

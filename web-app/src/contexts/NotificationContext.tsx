@@ -5,6 +5,7 @@ import { connectLive, type LiveStatus } from '../lib/liveEvents'
 import { ME_KEY } from './AuthContext'
 import type { Booking, Room } from '../types/admin'
 import type { AppNotification, NotificationFeed, NotificationType } from '../types/notifications'
+import { tr, trServer } from '../lib/i18n'
 
 /**
  * Notifications and live updates.
@@ -57,14 +58,14 @@ const ALWAYS: QueryKey[] = [['admin', 'audit'], NOTES_KEY]
 
 /** The notification for a booking that just reached `b.status`, if that status is worth one. */
 function statusNotice(b: Booking): [NotificationType, string, string] | null {
-  const who = `Booking #${b.id} (${b.guest_name})`
+  const who = tr('Booking #{0} ({1})', b.id, b.guest_name)
   switch (b.status) {
-    case 'confirmed': return ['booking_confirmed', 'Booking Confirmed', `${who} confirmed`]
-    case 'checked_in': return ['booking_confirmed', 'Guest Checked In', `${who} checked in`]
-    case 'checked_out': return ['booking_completed', 'Guest Checked Out', `${who} checked out`]
-    case 'completed': return ['booking_completed', 'Payment Received', `${who} marked as completed`]
-    case 'no_show': return ['booking_cancelled', 'No-show', `${who} did not arrive`]
-    case 'cancelled': return ['booking_cancelled', 'Booking Cancelled', `${who} cancelled`]
+    case 'confirmed': return ['booking_confirmed', tr('Booking Confirmed'), tr('{0} confirmed', who)]
+    case 'checked_in': return ['booking_confirmed', tr('Guest Checked In'), tr('{0} checked in', who)]
+    case 'checked_out': return ['booking_completed', tr('Guest Checked Out'), tr('{0} checked out', who)]
+    case 'completed': return ['booking_completed', tr('Payment Received'), tr('{0} marked as completed', who)]
+    case 'no_show': return ['booking_cancelled', tr('No-show'), tr('{0} did not arrive', who)]
+    case 'cancelled': return ['booking_cancelled', tr('Booking Cancelled'), tr('{0} cancelled', who)]
     default: return null
   }
 }
@@ -74,8 +75,8 @@ function fromFeed(i: NotificationFeed['items'][number]): AppNotification {
     id: String(i.id),
     serverId: i.id,
     type: (KNOWN_KINDS as string[]).includes(i.kind) ? (i.kind as NotificationType) : 'new_booking',
-    title: i.title,
-    message: i.body,
+    title: trServer(i.title),
+    message: trServer(i.body),
     timestamp: new Date(i.at),
     read: i.read,
     link: i.link,
@@ -113,7 +114,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
   // 403 on a specific action (the session is still fine): tell the user why.
   useEffect(() => {
-    const onForbidden = (e: Event) => showError('Not allowed', (e as ForbiddenEvent).detail.message)
+    const onForbidden = (e: Event) => showError(tr('Not allowed'), (e as ForbiddenEvent).detail.message && trServer((e as ForbiddenEvent).detail.message as string))
     apiEvents.addEventListener('forbidden', onForbidden)
     return () => apiEvents.removeEventListener('forbidden', onForbidden)
   }, [showError])
@@ -200,14 +201,14 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
   // ── Confirmations for the user's own actions ──
   const notifyNewBooking = useCallback((b: Booking) => {
-    toast({ type: 'new_booking', title: 'Booking created', message: `Booking #${b.id} for ${b.guest_name}`, read: true })
+    toast({ type: 'new_booking', title: tr('Booking created'), message: tr('Booking #{0} for {1}', b.id, b.guest_name), read: true })
   }, [toast])
   const notifyStatusChange = useCallback((b: Booking) => {
     const notice = statusNotice(b)
     if (notice) toast({ type: notice[0], title: notice[1], message: notice[2], read: true })
   }, [toast])
   const notifyNewRoom = useCallback((r: Room) => {
-    toast({ type: 'new_room', title: 'Room added', message: `Room ${r.room_number} (${r.type})`, read: true })
+    toast({ type: 'new_room', title: tr('Room added'), message: tr('Room {0} ({1})', r.room_number, r.type), read: true })
   }, [toast])
 
   return (

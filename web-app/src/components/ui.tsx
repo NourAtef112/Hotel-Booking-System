@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useDialog } from '../hooks/useDialog'
+import { tr } from '../lib/i18n'
 
 /** The building blocks every page shares. */
 
@@ -48,7 +49,7 @@ export function Modal({ title, sub, onClose, footer, wide, children }: {
             <h2 className="text-base font-semibold text-white">{title}</h2>
             {sub && <p className="text-xs text-white/40 mt-0.5">{sub}</p>}
           </div>
-          <button type="button" onClick={onClose} aria-label="Close"
+          <button type="button" onClick={onClose} aria-label={tr('Close')}
             className="w-8 h-8 shrink-0 rounded-lg bg-white/[0.05] hover:bg-white/[0.09] flex items-center justify-center text-white/40 hover:text-white transition-all">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M18 6L6 18M6 6l12 12" /></svg>
           </button>
@@ -69,7 +70,7 @@ export function ErrorState({ children, onRetry }: { children: ReactNode; onRetry
         <circle cx="12" cy="12" r="10" /><path d="M12 8v4M12 16h.01" />
       </svg>
       <span className="flex-1">{children}</span>
-      {onRetry && <Button small onClick={onRetry}>Try again</Button>}
+      {onRetry && <Button small onClick={onRetry}>{tr('Try again')}</Button>}
     </div>
   )
 }

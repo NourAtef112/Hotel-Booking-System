@@ -9,6 +9,7 @@ import { BOOKING_STATUS_CONFIG as STATUS_CONFIG, GUEST_FLAGS, GUEST_FLAG_BADGE, 
 import type { GuestDetail, GuestDuplicate, GuestFlag, GuestPII, GuestSummary, GuestUpdate, Room } from '../types/admin'
 import HistoryList from './HistoryList'
 import PhoneInput from './PhoneInput'
+import { locale, ltr, tr } from '../lib/i18n'
 
 const FIELD = 'w-full bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2 text-sm text-white placeholder-white/25 focus:outline-none focus:border-primary/50 transition-all'
 const BTN = 'px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all disabled:opacity-40 disabled:cursor-not-allowed'
@@ -17,7 +18,8 @@ const MAIN = `${BTN} text-white bg-primary border-primary hover:bg-primary-dark`
 const CAPTION = 'text-[10px] uppercase tracking-widest text-white/30 font-medium'
 const PANEL = 'p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.08]'
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+const nightsText = (n: number) => tr('{0} night{1}', n, n === 1 ? '' : 's')
+const staysText = (n: number) => tr('{0} stay{1}', n, n === 1 ? '' : 's')
 
 function Box({ label, action, children }: { label: string; action?: ReactNode; children: ReactNode }) {
   return (
@@ -55,22 +57,22 @@ function Identity({ guest }: { guest: GuestSummary }) {
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-      <Box label="University ID"><p className="text-xs text-white/70 font-mono">{guest.university_id || '—'}</p></Box>
-      <Box label="National ID" action={canReveal && guest.national_id_masked && (
+      <Box label={tr('University ID')}><p className="text-xs text-white/70 font-mono">{guest.university_id || '—'}</p></Box>
+      <Box label={tr('National ID')} action={canReveal && guest.national_id_masked && (
         pii ? (
-          <button type="button" onClick={() => setPii(null)} className="text-[10px] text-white/40 hover:text-white/70 transition-colors">Hide</button>
+          <button type="button" onClick={() => setPii(null)} className="text-[10px] text-white/40 hover:text-white/70 transition-colors">{tr('Hide')}</button>
         ) : (
           <button type="button" onClick={reveal} disabled={revealing}
             className="text-[10px] text-primary/80 hover:text-primary disabled:opacity-50 transition-colors">
-            {revealing ? 'Revealing…' : 'Reveal'}
+            {revealing ? tr('Revealing…') : tr('Reveal')}
           </button>
         )
       )}>
         <p className="text-xs text-white/70 font-mono" data-testid="national-id">{pii ? (pii.national_id || '—') : (guest.national_id_masked || '—')}</p>
-        {pii && <p className="text-[10px] text-amber-400/70 mt-1">Viewing is recorded.</p>}
+        {pii && <p className="text-[10px] text-amber-400/70 mt-1">{tr('Viewing is recorded.')}</p>}
         <Failed error={error} />
       </Box>
-      <Box label="Nationality"><p className="text-xs text-white/70">{guest.nationality || '—'}</p></Box>
+      <Box label={tr('Nationality')}><p className="text-xs text-white/70">{guest.nationality || '—'}</p></Box>
     </div>
   )
 }
@@ -101,13 +103,13 @@ function Flags({ guest }: { guest: GuestDetail }) {
     <div className="space-y-3">
       {banned && (
         <p className="px-3.5 py-2.5 rounded-xl text-xs text-red-300 bg-red-500/10 border border-red-500/25" data-testid="do-not-rent">
-          <span className="font-semibold">Do not rent:</span> {guest.do_not_rent_reason}
-          <span className="block mt-0.5 text-red-300/80">Staff can't book, confirm or check in this guest until a manager removes this.</span>
+          <span className="font-semibold">{tr('Do not rent:')}</span> {guest.do_not_rent_reason}
+          <span className="block mt-0.5 text-red-300/80">{tr('Staff can\'t book, confirm or check in this guest until a manager removes this.')}</span>
         </p>
       )}
       {shown.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Flags">
-          <span className={`${CAPTION} mr-1`}>Flags</span>
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={tr('Flags')}>
+          <span className={`${CAPTION} me-1`}>{tr('Flags')}</span>
           {shown.map((f) => (
             <button key={f} type="button" aria-pressed={has(f)} disabled={change.isPending} onClick={() => click(f)}
               className={`${BTN} ${has(f) ? GUEST_FLAG_BADGE[f] : 'text-white/50 border-white/[0.10] hover:bg-white/[0.06]'}`}>
@@ -117,17 +119,17 @@ function Flags({ guest }: { guest: GuestDetail }) {
         </div>
       )}
       {banForm && (
-        <form aria-label="Do not rent" className={`${PANEL} space-y-3`}
+        <form aria-label={tr('Do not rent')} className={`${PANEL} space-y-3`}
           onSubmit={(e) => { e.preventDefault(); set('do_not_rent', true, reason.trim()) }}>
-          <label className="block text-[11px] text-white/50">Why shouldn't this guest be given a room?
-            <input required autoFocus maxLength={300} pattern=".*\S.*" title="Give a reason" value={reason}
+          <label className="block text-[11px] text-white/50">{tr('Why shouldn\'t this guest be given a room?')}
+            <input required autoFocus maxLength={300} pattern=".*\S.*" title={tr('Give a reason')} value={reason}
               onChange={(e) => setReason(e.target.value)} className={`${FIELD} mt-1`} />
           </label>
-          <p className="text-[11px] text-white/50">Only staff see this. The website doesn't tell the guest.</p>
+          <p className="text-[11px] text-white/50">{tr('Only staff see this. The website doesn\'t tell the guest.')}</p>
           <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" className={QUIET} onClick={() => setBanForm(false)}>Cancel</button>
-            {banned && <button type="button" className={QUIET} disabled={change.isPending} onClick={() => set('do_not_rent', false)}>Allow this guest again</button>}
-            <button type="submit" className={MAIN} disabled={change.isPending}>{banned ? 'Save reason' : 'Mark do not rent'}</button>
+            <button type="button" className={QUIET} onClick={() => setBanForm(false)}>{tr('Cancel')}</button>
+            {banned && <button type="button" className={QUIET} disabled={change.isPending} onClick={() => set('do_not_rent', false)}>{tr('Allow this guest again')}</button>}
+            <button type="submit" className={MAIN} disabled={change.isPending}>{banned ? tr('Save reason') : tr('Mark do not rent')}</button>
           </div>
         </form>
       )}
@@ -163,24 +165,24 @@ function EditForm({ guest, onDone, onSaved }: { guest: GuestDetail; onDone: () =
   )
 
   return (
-    <form onSubmit={save} aria-label="Edit guest" className={`${PANEL} space-y-3`}>
+    <form onSubmit={save} aria-label={tr('Edit guest')} className={`${PANEL} space-y-3`}>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {text('full_name', 'Name', 255, { required: true, autoFocus: true })}
-        {text('email', 'Email', 255, { type: 'email', pattern: '[^@\\s]+@[^@\\s]+\\.[^@\\s]+', title: 'e.g. name@example.com' })}
-        <div className="text-[11px] text-white/50">Phone
+        {text('full_name', tr('Name'), 255, { required: true, autoFocus: true })}
+        {text('email', tr('Email'), 255, { type: 'email', pattern: '[^@\\s]+@[^@\\s]+\\.[^@\\s]+', title: 'e.g. name@example.com' })}
+        <div className="text-[11px] text-white/50">{tr('Phone')}
           <div className="mt-1"><PhoneInput value={form.phone} onChange={put('phone')} /></div>
         </div>
-        {text('nationality', 'Nationality', 100)}
-        {text('university_id', 'University ID', 50)}
-        {text('national_id', 'National ID', 50, { placeholder: guest.national_id_masked ? `${guest.national_id_masked} (blank keeps it)` : '', autoComplete: 'off' })}
+        {text('nationality', tr('Nationality'), 100)}
+        {text('university_id', tr('University ID'), 50)}
+        {text('national_id', tr('National ID'), 50, { placeholder: guest.national_id_masked ? tr('{0} (blank keeps it)', guest.national_id_masked) : '', autoComplete: 'off' })}
       </div>
-      <label className="block text-[11px] text-white/50">Notes (only staff see them)
+      <label className="block text-[11px] text-white/50">{tr('Notes (only staff see them)')}
         <textarea rows={3} maxLength={5000} value={form.notes} onChange={(e) => put('notes')(e.target.value)} className={`${FIELD} mt-1 resize-y`} />
       </label>
       <Failed error={change.error} />
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={onDone} className={QUIET}>Cancel</button>
-        <button type="submit" disabled={change.isPending} className={MAIN}>{change.isPending ? 'Saving…' : 'Save profile'}</button>
+        <button type="button" onClick={onDone} className={QUIET}>{tr('Cancel')}</button>
+        <button type="submit" disabled={change.isPending} className={MAIN}>{change.isPending ? tr('Saving…') : tr('Save profile')}</button>
       </div>
     </form>
   )
@@ -189,7 +191,7 @@ function EditForm({ guest, onDone, onSaved }: { guest: GuestDetail; onDone: () =
 // ─── Duplicates and merging ───────────────────────────────────────────────────
 
 const SAME_LABEL: Record<GuestDuplicate['same'][number], string> = {
-  email: 'email', phone: 'phone', national_id: 'national ID', university_id: 'university ID', name: 'name',
+  email: tr('email'), phone: tr('phone'), national_id: tr('national ID'), university_id: tr('university ID'), name: tr('name'),
 }
 
 function OtherProfile({ other, why, onPick }: { other: GuestSummary; why?: string; onPick?: () => void }) {
@@ -198,11 +200,11 @@ function OtherProfile({ other, why, onPick }: { other: GuestSummary; why?: strin
       <div className="min-w-0 flex-1">
         <p className="text-sm text-white/85 truncate">{other.full_name} <span className="text-[11px] text-white/40">#{other.id}</span></p>
         <p className="text-[11px] text-white/40 truncate">
-          {[other.email, other.phone, other.university_id, other.national_id_masked, plural(other.stays, 'stay')].filter(Boolean).join(' · ')}
+          {[other.email, ltr(other.phone), other.university_id, other.national_id_masked, staysText(other.stays)].filter(Boolean).join(' · ')}
         </p>
         {why && <p className="text-[11px] text-amber-300">{why}</p>}
       </div>
-      {onPick && <button type="button" className={QUIET} aria-label={`Merge ${other.full_name} #${other.id}`} onClick={onPick}>Merge…</button>}
+      {onPick && <button type="button" className={QUIET} aria-label={tr('Merge {0} #{1}', other.full_name, other.id)} onClick={onPick}>{tr('Merge…')}</button>}
     </li>
   )
 }
@@ -211,8 +213,8 @@ function SearchResults({ q, skip, onPick }: { q: string; skip: number; onPick: (
   const { data, error } = useGuestsPage({ q, sort: 'name', order: 'asc', page: 1, page_size: 6 })
   if (error) return <Failed error={error} />
   const found = data?.items.filter((g) => g.id !== skip) ?? []
-  if (data && found.length === 0) return <p className="text-[11px] text-white/40">No other profile found.</p>
-  return <ul className="rounded-xl border border-white/[0.06]" aria-label="Found profiles">{found.map((g) => <OtherProfile key={g.id} other={g} onPick={() => onPick(g)} />)}</ul>
+  if (data && found.length === 0) return <p className="text-[11px] text-white/40">{tr('No other profile found.')}</p>
+  return <ul className="rounded-xl border border-white/[0.06]" aria-label={tr('Found profiles')}>{found.map((g) => <OtherProfile key={g.id} other={g} onPick={() => onPick(g)} />)}</ul>
 }
 
 function Duplicates({ guest, searching, onDone, onMerged }: {
@@ -234,20 +236,20 @@ function Duplicates({ guest, searching, onDone, onMerged }: {
 
   if (picked) {
     return (
-      <div role="group" aria-label="Merge profiles" className={`${PANEL} space-y-3`}>
+      <div role="group" aria-label={tr('Merge profiles')} className={`${PANEL} space-y-3`}>
         <p className="text-xs text-white/80">
-          Move everything from <b>{picked.full_name} #{picked.id}</b> to <b>{guest.full_name} #{guest.id}</b>, then delete #{picked.id}?
+          {tr('Move everything from')}{' '}<b>{picked.full_name} #{picked.id}</b>{' '}{tr('to')}{' '}<b>{guest.full_name} #{guest.id}</b>{tr(', then delete #{0}?', picked.id)}
         </p>
         <p className="text-[11px] text-white/50">
-          Bookings, notes and flags move over. Where the two differ, the details of #{guest.id} stay. This can't be undone.
+          {tr('Bookings, notes and flags move over. Where the two differ, the details of #{0} stay. This can\'t be undone.', guest.id)}
         </p>
         {differentIds
           ? <p role="alert" className="text-xs text-amber-300">{getErrorMessage(change.error)}</p>
           : <Failed error={change.error} />}
         <div className="flex justify-end gap-2">
-          <button type="button" className={QUIET} onClick={() => pick(null)}>Cancel</button>
+          <button type="button" className={QUIET} onClick={() => pick(null)}>{tr('Cancel')}</button>
           <button type="button" className={MAIN} disabled={change.isPending} onClick={merge}>
-            {change.isPending ? 'Merging…' : differentIds ? 'Merge anyway' : 'Merge profiles'}
+            {change.isPending ? tr('Merging…') : differentIds ? tr('Merge anyway') : tr('Merge profiles')}
           </button>
         </div>
       </div>
@@ -259,21 +261,21 @@ function Duplicates({ guest, searching, onDone, onMerged }: {
       <Failed error={error} />
       {data.length > 0 && (
         <div>
-          <p className={`${CAPTION} mb-2`}>Possible duplicates</p>
-          <ul className="rounded-xl bg-amber-500/[0.04] border border-amber-500/20" aria-label="Possible duplicates">
+          <p className={`${CAPTION} mb-2`}>{tr('Possible duplicates')}</p>
+          <ul className="rounded-xl bg-amber-500/[0.04] border border-amber-500/20" aria-label={tr('Possible duplicates')}>
             {data.map((d) => (
-              <OtherProfile key={d.id} other={d} why={`Same ${d.same.map((s) => SAME_LABEL[s]).join(', ')}`} onPick={canManage ? () => pick(d) : undefined} />
+              <OtherProfile key={d.id} other={d} why={tr('Same {0}', d.same.map((s) => SAME_LABEL[s]).join(', '))} onPick={canManage ? () => pick(d) : undefined} />
             ))}
           </ul>
         </div>
       )}
       {searching && (
         <div className={`${PANEL} space-y-3`}>
-          <label className="block text-[11px] text-white/50">Find the other profile of this guest
-            <input autoFocus maxLength={100} value={text} onChange={(e) => setText(e.target.value)} placeholder="Name, email, phone or ID" className={`${FIELD} mt-1`} />
+          <label className="block text-[11px] text-white/50">{tr('Find the other profile of this guest')}
+            <input autoFocus maxLength={100} value={text} onChange={(e) => setText(e.target.value)} placeholder={tr('Name, email, phone or ID')} className={`${FIELD} mt-1`} />
           </label>
           {q.length >= 2 && <SearchResults q={q} skip={guest.id} onPick={pick} />}
-          <div className="flex justify-end"><button type="button" className={QUIET} onClick={onDone}>Cancel</button></div>
+          <div className="flex justify-end"><button type="button" className={QUIET} onClick={onDone}>{tr('Cancel')}</button></div>
         </div>
       )}
     </>
@@ -298,7 +300,7 @@ export default function GuestProfile({ guest, roomMap, onSaved }: {
     return <div className="border-t border-white/[0.06] px-5 py-4"><div className="h-28 rounded-xl bg-white/[0.03] animate-pulse" /></div>
   }
   if (isError || !data) {
-    return <p className="border-t border-white/[0.06] px-5 py-4 text-xs text-red-400" role="alert">{getErrorMessage(error, 'Could not load this guest.')}</p>
+    return <p className="border-t border-white/[0.06] px-5 py-4 text-xs text-red-400" role="alert">{getErrorMessage(error, tr('Could not load this guest.'))}</p>
   }
 
   return (
@@ -306,8 +308,8 @@ export default function GuestProfile({ guest, roomMap, onSaved }: {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex-1 min-w-[16rem]"><Flags guest={data} /></div>
         <div className="flex gap-2">
-          {canManage && <button type="button" className={QUIET} aria-expanded={open === 'merge'} onClick={() => setOpen(open === 'merge' ? null : 'merge')}>Merge with…</button>}
-          {canEdit && <button type="button" className={QUIET} aria-expanded={open === 'edit'} onClick={() => setOpen(open === 'edit' ? null : 'edit')}>Edit profile</button>}
+          {canManage && <button type="button" className={QUIET} aria-expanded={open === 'merge'} onClick={() => setOpen(open === 'merge' ? null : 'merge')}>{tr('Merge with…')}</button>}
+          {canEdit && <button type="button" className={QUIET} aria-expanded={open === 'edit'} onClick={() => setOpen(open === 'edit' ? null : 'edit')}>{tr('Edit profile')}</button>}
         </div>
       </div>
 
@@ -316,9 +318,9 @@ export default function GuestProfile({ guest, roomMap, onSaved }: {
 
       <Identity guest={data} />
 
-      <dl className="grid grid-cols-2 sm:grid-cols-5 gap-3" aria-label="Totals">
-        {([['Stays', data.stays], ['Nights', data.nights], ['Spent', `${data.spent.toLocaleString('en-US')} EGP`],
-          ['Cancelled', data.cancelled], ['No-shows', data.no_shows]] as const).map(([label, value]) => (
+      <dl className="grid grid-cols-2 sm:grid-cols-5 gap-3" aria-label={tr('Totals')}>
+        {([[tr('Stays'), data.stays], [tr('Nights'), data.nights], [tr('Spent'), tr('{0} EGP', data.spent.toLocaleString(locale('en-US')))],
+          [tr('Cancelled'), data.cancelled], [tr('No-shows'), data.no_shows]] as const).map(([label, value]) => (
           <div key={label} className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.05]">
             <dt className={CAPTION}>{label}</dt>
             <dd className={`text-sm font-semibold mt-1 ${label === 'No-shows' && data.no_shows > 0 ? 'text-orange-300' : 'text-white'}`}>{value}</dd>
@@ -328,14 +330,14 @@ export default function GuestProfile({ guest, roomMap, onSaved }: {
 
       {data.notes && (
         <div>
-          <p className={`${CAPTION} mb-1.5`}>Notes</p>
+          <p className={`${CAPTION} mb-1.5`}>{tr('Notes')}</p>
           <p className="text-xs text-white/60 whitespace-pre-wrap break-words">{data.notes}</p>
         </div>
       )}
 
       <div>
-        <p className={`${CAPTION} mb-3`}>Booking History</p>
-        {data.bookings.length === 0 ? <p className="text-xs text-white/25">No bookings yet.</p> : (
+        <p className={`${CAPTION} mb-3`}>{tr('Booking History')}</p>
+        {data.bookings.length === 0 ? <p className="text-xs text-white/25">{tr('No bookings yet.')}</p> : (
           <div className="space-y-2">
             {data.bookings.map((b) => {
               const room = roomMap.get(b.room_id)
@@ -347,22 +349,22 @@ export default function GuestProfile({ guest, roomMap, onSaved }: {
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-xs font-mono text-white/25">#{b.id}</span>
                       {room ? (
-                        <span className="text-xs text-white/70 font-medium">Room {room.room_number}
-                          <span className="text-white/30 ml-1">· {roomTypeLabel(room.type)}</span>
+                        <span className="text-xs text-white/70 font-medium">{tr('Room {0}', room.room_number)}
+                          <span className="text-white/30 ms-1">· {roomTypeLabel(room.type)}</span>
                         </span>
                       ) : (
-                        <span className="text-xs text-white/40">Room #{b.room_id}</span>
+                        <span className="text-xs text-white/40">{tr('Room #{0}', b.room_id)}</span>
                       )}
                     </div>
                     <p className="mt-1 text-[11px] text-white/35">
-                      <span className="font-mono">{b.start_date} → {b.end_date}</span> · {plural(calcNights(b.start_date, b.end_date), 'night')}
+                      <span className="font-mono">{b.start_date} → {b.end_date}</span> · {nightsText(calcNights(b.start_date, b.end_date))}
                     </p>
                   </div>
                   <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${st.className} shrink-0`}>
                     <span className="w-1 h-1 rounded-full bg-current" />
                     {st.label}
                   </span>
-                  {b.total_price != null && <span className="text-xs font-semibold text-white/60 shrink-0">{b.total_price.toLocaleString('en-US')} EGP</span>}
+                  {b.total_price != null && <span className="text-xs font-semibold text-white/60 shrink-0">{tr('{0} EGP', b.total_price.toLocaleString(locale('en-US')))}</span>}
                 </Link>
               )
             })}
@@ -372,7 +374,7 @@ export default function GuestProfile({ guest, roomMap, onSaved }: {
 
       {canAudit && (
         <div>
-          <p className={`${CAPTION} mb-3`}>Changes to this profile</p>
+          <p className={`${CAPTION} mb-3`}>{tr('Changes to this profile')}</p>
           <HistoryList entity="guest" entityId={guest.id} />
         </div>
       )}

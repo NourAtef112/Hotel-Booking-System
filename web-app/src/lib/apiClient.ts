@@ -16,6 +16,7 @@ import type { SearchResults } from '../types/search'
 import type {
   BoardRoom, HKTask, HKTaskCreate, HKTaskUpdate, HousekeepingBoard, RoomBlock, RoomBlockCreate, RoomBlockUpdate,
 } from '../types/housekeeping'
+import { tr, trServer } from './i18n'
 
 const http = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000',
@@ -43,11 +44,11 @@ type ValidationIssue = { loc?: (string | number)[]; msg?: string }
  *   - {detail: "text"}                  plain HTTPException
  *   - {error_code: "VALIDATION_ERROR", message, details: {errors: [...]}}   schema validation
  */
-export function getErrorMessage(err: unknown, fallback = 'Something went wrong. Please try again.'): string {
+export function getErrorMessage(err: unknown, fallback = tr('Something went wrong. Please try again.')): string {
   const res = (err as { response?: { status?: number; data?: unknown } })?.response
   if (!res) {
     return (err as { code?: string })?.code === 'ERR_NETWORK'
-      ? 'Cannot reach the server. Check your connection and try again.'
+      ? tr('Cannot reach the server. Check your connection and try again.')
       : fallback
   }
   const data = (res.data ?? {}) as {
@@ -57,19 +58,19 @@ export function getErrorMessage(err: unknown, fallback = 'Something went wrong. 
     details?: { errors?: ValidationIssue[] }
   }
   const { detail } = data
-  if (typeof detail === 'string' && detail) return detail
+  if (typeof detail === 'string' && detail) return trServer(detail)
   if (detail && typeof detail === 'object' && typeof (detail as { message?: unknown }).message === 'string') {
-    return (detail as { message: string }).message
+    return trServer((detail as { message: string }).message)
   }
   if (data.error_code === 'VALIDATION_ERROR') {
     const first = data.details?.errors?.[0]
     if (first?.msg) {
       const field = first.loc?.filter((p) => p !== 'body').join('.')
-      return field ? `${field}: ${first.msg}` : first.msg
+      return field ? `${field}: ${trServer(first.msg)}` : trServer(first.msg)
     }
   }
-  if (typeof data.message === 'string' && data.message) return data.message
-  if (res.status && res.status >= 500) return 'The server had a problem. Please try again in a moment.'
+  if (typeof data.message === 'string' && data.message) return trServer(data.message)
+  if (res.status && res.status >= 500) return tr('The server had a problem. Please try again in a moment.')
   return fallback
 }
 
@@ -106,7 +107,7 @@ http.interceptors.response.use(
       } else {
         // Staff member without this particular permission: keep the session.
         apiEvents.dispatchEvent(
-          new CustomEvent('forbidden', { detail: { message: message ?? "You don't have permission to do that." } }),
+          new CustomEvent('forbidden', { detail: { message: message ?? tr('You don\'t have permission to do that.') } }),
         )
       }
     }

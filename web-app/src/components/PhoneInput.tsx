@@ -1,28 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useAnchoredPanel } from '../hooks/useAnchoredPanel'
+import { tr } from '../lib/i18n'
 
 const COUNTRIES = [
-  { name: 'Egypt',        flag: '🇪🇬', code: '+20',  min: 10, max: 10 },
-  { name: 'Saudi Arabia', flag: '🇸🇦', code: '+966', min: 9,  max: 9  },
+  { name: tr('Egypt'),        flag: '🇪🇬', code: '+20',  min: 10, max: 10 },
+  { name: tr('Saudi Arabia'), flag: '🇸🇦', code: '+966', min: 9,  max: 9  },
   { name: 'UAE',          flag: '🇦🇪', code: '+971', min: 9,  max: 9  },
-  { name: 'Kuwait',       flag: '🇰🇼', code: '+965', min: 8,  max: 8  },
-  { name: 'Qatar',        flag: '🇶🇦', code: '+974', min: 8,  max: 8  },
-  { name: 'Jordan',       flag: '🇯🇴', code: '+962', min: 9,  max: 9  },
-  { name: 'Bahrain',      flag: '🇧🇭', code: '+973', min: 8,  max: 8  },
-  { name: 'Libya',        flag: '🇱🇾', code: '+218', min: 9,  max: 9  },
-  { name: 'Japan',        flag: '🇯🇵', code: '+81',  min: 10, max: 11 },
-  { name: 'USA / Canada', flag: '🇺🇸', code: '+1',   min: 10, max: 10 },
+  { name: tr('Kuwait'),       flag: '🇰🇼', code: '+965', min: 8,  max: 8  },
+  { name: tr('Qatar'),        flag: '🇶🇦', code: '+974', min: 8,  max: 8  },
+  { name: tr('Jordan'),       flag: '🇯🇴', code: '+962', min: 9,  max: 9  },
+  { name: tr('Bahrain'),      flag: '🇧🇭', code: '+973', min: 8,  max: 8  },
+  { name: tr('Libya'),        flag: '🇱🇾', code: '+218', min: 9,  max: 9  },
+  { name: tr('Japan'),        flag: '🇯🇵', code: '+81',  min: 10, max: 11 },
+  { name: tr('USA / Canada'), flag: '🇺🇸', code: '+1',   min: 10, max: 10 },
   { name: 'UK',           flag: '🇬🇧', code: '+44',  min: 10, max: 10 },
-  { name: 'Germany',      flag: '🇩🇪', code: '+49',  min: 10, max: 11 },
-  { name: 'France',       flag: '🇫🇷', code: '+33',  min: 9,  max: 9  },
-  { name: 'Turkey',       flag: '🇹🇷', code: '+90',  min: 10, max: 10 },
-  { name: 'China',        flag: '🇨🇳', code: '+86',  min: 11, max: 11 },
-  { name: 'India',        flag: '🇮🇳', code: '+91',  min: 10, max: 10 },
-  { name: 'Russia',       flag: '🇷🇺', code: '+7',   min: 10, max: 10 },
-  { name: 'Italy',        flag: '🇮🇹', code: '+39',  min: 9,  max: 10 },
-  { name: 'Spain',        flag: '🇪🇸', code: '+34',  min: 9,  max: 9  },
-  { name: 'South Korea',  flag: '🇰🇷', code: '+82',  min: 9,  max: 10 },
+  { name: tr('Germany'),      flag: '🇩🇪', code: '+49',  min: 10, max: 11 },
+  { name: tr('France'),       flag: '🇫🇷', code: '+33',  min: 9,  max: 9  },
+  { name: tr('Turkey'),       flag: '🇹🇷', code: '+90',  min: 10, max: 10 },
+  { name: tr('China'),        flag: '🇨🇳', code: '+86',  min: 11, max: 11 },
+  { name: tr('India'),        flag: '🇮🇳', code: '+91',  min: 10, max: 10 },
+  { name: tr('Russia'),       flag: '🇷🇺', code: '+7',   min: 10, max: 10 },
+  { name: tr('Italy'),        flag: '🇮🇹', code: '+39',  min: 9,  max: 10 },
+  { name: tr('Spain'),        flag: '🇪🇸', code: '+34',  min: 9,  max: 9  },
+  { name: tr('South Korea'),  flag: '🇰🇷', code: '+82',  min: 9,  max: 10 },
 ] as const
 
 type Country = (typeof COUNTRIES)[number]
@@ -105,13 +106,13 @@ export default function PhoneInput({
         {/* Country code trigger */}
         <button
           type="button"
-          aria-label={`Country code: ${country.name} ${selectedCode}`}
+          aria-label={tr('Country code: {0} {1}', country.name, selectedCode)}
           aria-expanded={open}
           onClick={() => setOpen(p => !p)}
-          className="flex items-center gap-1.5 px-3 py-2.5 border-r border-white/[0.07] hover:bg-white/[0.04] transition-colors shrink-0"
+          className="flex items-center gap-1.5 px-3 py-2.5 border-e border-white/[0.07] hover:bg-white/[0.04] transition-colors shrink-0"
         >
           <span className="text-base leading-none select-none">{country.flag}</span>
-          <span className="text-sm font-medium text-white/80 whitespace-nowrap">{selectedCode}</span>
+          <span className="text-sm font-medium text-white/80 whitespace-nowrap" dir="ltr">{selectedCode}</span>
           <svg
             width="11" height="11" viewBox="0 0 24 24"
             fill="none" stroke="currentColor" strokeWidth="2.5"
@@ -124,17 +125,17 @@ export default function PhoneInput({
         {/* Local number input */}
         <input
           type="tel"
-          aria-label="Phone number"
+          aria-label={tr('Phone number')}
           inputMode="numeric"
           value={localNumber}
           onChange={handleNumber}
-          placeholder={`${country.min} digits`}
+          placeholder={tr('{0} digits', country.min)}
           className="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-sm text-white placeholder-white/20 focus:outline-none"
         />
 
         {/* Validity indicator */}
         {hasInput && (
-          <div className={`flex items-center pr-3 shrink-0 ${isValid ? 'text-emerald-400' : 'text-red-400'}`}>
+          <div className={`flex items-center pe-3 shrink-0 ${isValid ? 'text-emerald-400' : 'text-red-400'}`}>
             {isValid ? (
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                 <polyline points="20 6 9 17 4 12" />
@@ -152,8 +153,8 @@ export default function PhoneInput({
       {hasInput && !isValid && (
         <p className="mt-1.5 text-[11px] text-red-400/80 leading-tight">
           {hasNonDigits
-            ? 'Digits only — no spaces or letters'
-            : `${country.name} numbers must be ${country.min === country.max ? country.min : `${country.min}–${country.max}`} digits`}
+            ? tr('Digits only — no spaces or letters')
+            : tr('{0} numbers must be {1} digits', country.name, country.min === country.max ? country.min : `${country.min}–${country.max}`)}
         </p>
       )}
 
@@ -166,7 +167,7 @@ export default function PhoneInput({
             type="text"
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder="Search country or code…"
+            placeholder={tr('Search country or code…')}
             className="w-full bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-1.5 text-xs text-white placeholder-white/25 focus:outline-none focus:border-primary/40"
           />
         </div>
@@ -174,14 +175,14 @@ export default function PhoneInput({
         {/* List */}
         <div className="overflow-y-auto" style={{ maxHeight: '200px' }}>
           {filtered.length === 0 ? (
-            <div className="px-4 py-3 text-xs text-white/30 text-center">No results</div>
+            <div className="px-4 py-3 text-xs text-white/30 text-center">{tr('No results')}</div>
           ) : (
             filtered.map(c => (
               <button
                 key={c.code}
                 type="button"
                 onClick={() => selectCode(c.code)}
-                className={`w-full text-left px-3 py-2.5 text-sm transition-colors flex items-center gap-3 ${
+                className={`w-full text-start px-3 py-2.5 text-sm transition-colors flex items-center gap-3 ${
                   c.code === selectedCode
                     ? 'bg-primary/15 text-primary'
                     : 'text-white/70 hover:text-white hover:bg-white/[0.08]'

@@ -6,7 +6,7 @@ import { getErrorMessage } from '../../lib/apiClient'
 import { useGlowCard } from '../../hooks/useGlowCard'
 import { exportMonthlyChartExcel, exportOverviewExcel, exportRevenueTrendExcel } from '../../lib/exportExcel'
 import { BOOKING_STATUSES, BOOKING_STATUS_LABEL, roomTypeColor, roomTypeLabel } from '../../lib/constants'
-import { PERIODS, isoDay, lastSixMonths, periodRange, type Period } from '../../lib/dates'
+import { cairoNow, PERIODS, isoDay, lastSixMonths, periodRange, type Period } from '../../lib/dates'
 import type { BookingStatus } from '../../types/admin'
 import { calcNights, fmtEGP } from '../../lib/format'
 import { BarChart, LineChart } from './overview/Charts'
@@ -14,8 +14,9 @@ import { PendingApprovals } from './overview/PendingApprovals'
 import { RevenueCard, StatCard } from './overview/StatCards'
 import { STATUS_STYLE } from './overview/statusStyle'
 import { TodayAgenda } from './overview/TodayAgenda'
+import { tr } from '../../lib/i18n'
 
-const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
+const MONTHS_SHORT = [tr('Jan'),tr('Feb'),tr('Mar'),tr('Apr'),tr('May'),tr('Jun'),tr('Jul'),tr('Aug'),tr('Sep'),tr('Oct'),tr('Nov'),tr('Dec')]
 
 export default function Overview() {
   const { mode } = useTheme()
@@ -72,11 +73,11 @@ export default function Overview() {
 
   // ── Export helpers ───────────────────────────────────────────────────────────
 
-  const today = isoDay(new Date())
+  const today = isoDay(cairoNow())
 
   async function exportOverviewReport() {
     if (!stats) return
-    const label = `${PERIODS.find((p) => p.key === period)!.label} (${stats.date_from} to ${isoDay(new Date(new Date(stats.date_to + 'T12:00:00').getTime() - 86_400_000))})`
+    const label = tr('{0} ({1} to {2})', PERIODS.find((p) => p.key === period)!.label, stats.date_from, isoDay(new Date(new Date(stats.date_to + 'T12:00:00').getTime() - 86_400_000)))
     await exportOverviewExcel(counts, revenue, monthly, revenueByType, { ...stats, label }, `ejust-overview-report-${today}`)
   }
 
@@ -93,23 +94,23 @@ export default function Overview() {
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4" style={{ animation: 'slideUp 0.4s ease both' }}>
         <div>
-          <p className="text-[11px] uppercase tracking-widest text-white/30 font-medium mb-1">Dashboard</p>
-          <h1 className="text-2xl font-semibold text-white tracking-tight">Overview</h1>
+          <p className="text-[11px] uppercase tracking-widest text-white/30 font-medium mb-1">{tr('Dashboard')}</p>
+          <h1 className="text-2xl font-semibold text-white tracking-tight">{tr('Overview')}</h1>
         </div>
         {!isLoading && (
-          <ExportButton label="Export Report" onClick={exportOverviewReport} />
+          <ExportButton label={tr('Export Report')} onClick={exportOverviewReport} />
         )}
       </div>
 
       {(statsQuery.isError || seriesQuery.isError) && (
         <p role="alert" className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-sm text-red-400">
-          {getErrorMessage(statsQuery.error ?? seriesQuery.error, 'Could not load the figures. Please refresh the page.')}
+          {getErrorMessage(statsQuery.error ?? seriesQuery.error, tr('Could not load the figures. Please refresh the page.'))}
         </p>
       )}
 
       {/* ── Performance for a period ─────────────────────────────────────── */}
-      <section aria-label="Performance" className="space-y-3">
-        <div role="group" aria-label="Period" className="inline-flex gap-1 p-1 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+      <section aria-label={tr('Performance')} className="space-y-3">
+        <div role="group" aria-label={tr('Period')} className="inline-flex gap-1 p-1 rounded-xl bg-white/[0.03] border border-white/[0.06]">
           {PERIODS.map(({ key, label }) => (
             <button
               key={key}
@@ -125,23 +126,23 @@ export default function Overview() {
           ))}
         </div>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard loading={isLoading} delay={40} label="Occupancy" target={Math.round(stats?.occupancy ?? 0)} suffix="%" accent="text-white"
-            sub={`${stats?.occupied_nights ?? 0} of ${stats?.available_nights ?? 0} room-nights`} />
-          <RevenueCard loading={isLoading} delay={80} label="Revenue" amount={stats?.revenue ?? 0} sub={`${stats?.sold_nights ?? 0} nights sold`}
+          <StatCard loading={isLoading} delay={40} label={tr('Occupancy')} target={Math.round(stats?.occupancy ?? 0)} suffix="%" accent="text-white"
+            sub={tr('{0} of {1} room-nights', stats?.occupied_nights ?? 0, stats?.available_nights ?? 0)} />
+          <RevenueCard loading={isLoading} delay={80} label={tr('Revenue')} amount={stats?.revenue ?? 0} sub={tr('{0} nights sold', stats?.sold_nights ?? 0)}
             accent="text-emerald-400" borderColor="border-emerald-500/[0.15]" bgColor="bg-emerald-500/[0.03]" />
-          <RevenueCard loading={isLoading} delay={120} label="Average daily rate" amount={stats?.adr ?? 0} sub="Per night sold"
+          <RevenueCard loading={isLoading} delay={120} label={tr('Average daily rate')} amount={stats?.adr ?? 0} sub={tr('Per night sold')}
             accent="text-emerald-400" borderColor="border-emerald-500/[0.15]" bgColor="bg-emerald-500/[0.03]" />
-          <RevenueCard loading={isLoading} delay={160} label="Revenue per room-night" amount={stats?.revpar ?? 0} sub="Sold or not (RevPAR)"
+          <RevenueCard loading={isLoading} delay={160} label={tr('Revenue per room-night')} amount={stats?.revpar ?? 0} sub={tr('Sold or not (RevPAR)')}
             accent="text-emerald-400" borderColor="border-emerald-500/[0.15]" bgColor="bg-emerald-500/[0.03]" />
         </div>
       </section>
 
       {/* ── Booking stat cards ───────────────────────────────────────────── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard loading={isLoading} delay={80}  label="Total Bookings" target={counts.total}     accent="text-white"       sub={`${rooms.length} rooms registered`} />
-        <StatCard loading={isLoading} delay={160} label="Confirmed"      target={counts.confirmed}  accent="text-emerald-400" sub={`${counts.checked_in} checked in now`} />
-        <StatCard loading={isLoading} delay={240} label="Pending"        target={counts.pending}    accent="text-amber-400"   sub="Awaiting confirmation" />
-        <StatCard loading={isLoading} delay={320} label="Cancelled"      target={counts.cancelled}  accent="text-red-400"     sub={`${counts.completed} completed`} />
+        <StatCard loading={isLoading} delay={80}  label={tr('Total Bookings')} target={counts.total}     accent="text-white"       sub={tr('{0} rooms registered', rooms.length)} />
+        <StatCard loading={isLoading} delay={160} label={tr('Confirmed')}      target={counts.confirmed}  accent="text-emerald-400" sub={tr('{0} checked in now', counts.checked_in)} />
+        <StatCard loading={isLoading} delay={240} label={tr('Pending')}        target={counts.pending}    accent="text-amber-400"   sub={tr('Awaiting confirmation')} />
+        <StatCard loading={isLoading} delay={320} label={tr('Cancelled')}      target={counts.cancelled}  accent="text-red-400"     sub={tr('{0} completed', counts.completed)} />
       </div>
 
       {/* ── Today + Pending ──────────────────────────────────────────────── */}
@@ -154,16 +155,16 @@ export default function Overview() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <RevenueCard
           loading={isLoading} delay={400}
-          label="Confirmed Revenue, all time" amount={revenue.confirmed}
-          sub="Every confirmed, in-house and finished stay"
+          label={tr('Confirmed Revenue, all time')} amount={revenue.confirmed}
+          sub={tr('Every confirmed, in-house and finished stay')}
           accent="text-emerald-400"
           borderColor="border-emerald-500/[0.15]"
           bgColor="bg-emerald-500/[0.03]"
         />
         <RevenueCard
           loading={isLoading} delay={480}
-          label="Pending Revenue" amount={revenue.pending}
-          sub="Awaiting confirmation"
+          label={tr('Pending Revenue')} amount={revenue.pending}
+          sub={tr('Awaiting confirmation')}
           accent="text-amber-400"
           borderColor="border-amber-500/[0.15]"
           bgColor="bg-amber-500/[0.03]"
@@ -176,12 +177,12 @@ export default function Overview() {
           className="card-float glass rounded-2xl p-5 border border-white/[0.06] shadow-glass relative overflow-hidden"
           style={{ animation: `slideUp 0.55s cubic-bezier(0.16,1,0.3,1) 560ms both` }}
         >
-          <p className="text-[11px] text-white/35 uppercase tracking-wider font-medium mb-3">Total Pipeline</p>
+          <p className="text-[11px] text-white/35 uppercase tracking-wider font-medium mb-3">{tr('Total Pipeline')}</p>
           {isLoading
             ? <div className="h-9 w-28 bg-white/[0.06] rounded-lg animate-pulse" />
-            : <p className="text-4xl font-bold tracking-tight text-white">{fmtEGP(revenue.confirmed + revenue.pending)}</p>
+            : <p className="text-4xl rtl:text-3xl font-bold tracking-tight text-white">{fmtEGP(revenue.confirmed + revenue.pending)}</p>
           }
-          <p className="text-xs text-white/25 mt-1.5">Confirmed + pending combined</p>
+          <p className="text-xs text-white/25 mt-1.5">{tr('Confirmed + pending combined')}</p>
         </div>
       </div>
 
@@ -198,14 +199,14 @@ export default function Overview() {
         >
           <div className="flex items-start justify-between mb-5">
             <div>
-              <p className="text-sm font-semibold text-white">Monthly Bookings</p>
-              <p className="text-xs text-white/30 mt-0.5">Arrivals per month, without cancellations and no-shows</p>
+              <p className="text-sm font-semibold text-white">{tr('Monthly Bookings')}</p>
+              <p className="text-xs text-white/30 mt-0.5">{tr('Arrivals per month, without cancellations and no-shows')}</p>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-mono text-white/20 bg-white/[0.03] px-2 py-1 rounded-lg border border-white/[0.05]">
-                Last 6 months
+                {tr('Last 6 months')}
               </span>
-              {!isLoading && <ExportButton variant="icon" label="Export chart data" onClick={exportMonthlyChart} />}
+              {!isLoading && <ExportButton variant="icon" label={tr('Export chart data')} onClick={exportMonthlyChart} />}
             </div>
           </div>
           {isLoading
@@ -222,8 +223,8 @@ export default function Overview() {
           className="card-float glass rounded-2xl p-5 border border-white/[0.06] shadow-glass"
           style={{ animation: 'slideUp 0.55s cubic-bezier(0.16,1,0.3,1) 300ms both' }}
         >
-          <p className="text-sm font-semibold text-white mb-0.5">Status Breakdown</p>
-          <p className="text-xs text-white/30 mb-5">Proportion across all bookings</p>
+          <p className="text-sm font-semibold text-white mb-0.5">{tr('Status Breakdown')}</p>
+          <p className="text-xs text-white/30 mb-5">{tr('Proportion across all bookings')}</p>
 
           {!isLoading && counts.total > 0
             ? (
@@ -253,7 +254,7 @@ export default function Overview() {
                       }} />
                   )}
                 </div>
-                <span className={`text-sm font-bold w-7 text-right ${STATUS_STYLE[key].text}`}>
+                <span className={`text-sm font-bold w-7 text-end ${STATUS_STYLE[key].text}`}>
                   {isLoading ? '—' : counts[key]}
                 </span>
               </div>
@@ -261,7 +262,7 @@ export default function Overview() {
           </div>
 
           <div className="mt-5 pt-4 border-t border-white/[0.05] flex items-center justify-between">
-            <span className="text-xs text-white/25">Total bookings</span>
+            <span className="text-xs text-white/25">{tr('Total bookings')}</span>
             <span className="text-sm font-bold text-white">{isLoading ? '—' : counts.total}</span>
           </div>
         </div>
@@ -280,10 +281,10 @@ export default function Overview() {
         >
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-sm font-semibold text-white">Revenue Trend</p>
-              <p className="text-xs text-white/30 mt-0.5">Per month, counting each night in the month it falls in</p>
+              <p className="text-sm font-semibold text-white">{tr('Revenue Trend')}</p>
+              <p className="text-xs text-white/30 mt-0.5">{tr('Per month, counting each night in the month it falls in')}</p>
             </div>
-            {!isLoading && <ExportButton variant="icon" label="Export revenue data" onClick={exportRevenueTrend} />}
+            {!isLoading && <ExportButton variant="icon" label={tr('Export revenue data')} onClick={exportRevenueTrend} />}
           </div>
           {isLoading
             ? <div className="h-24 bg-white/[0.03] rounded-xl animate-pulse" />
@@ -292,7 +293,7 @@ export default function Overview() {
 
           {!isLoading && revenueByType.length > 0 && (
             <div className="pt-4 border-t border-white/[0.05] space-y-3">
-              <p className="text-[11px] text-white/25 uppercase tracking-widest">By room type, last 6 months</p>
+              <p className="text-[11px] text-white/25 uppercase tracking-widest">{tr('By room type, last 6 months')}</p>
               {revenueByType.map(([type, amount], i) => (
                 <div key={type} className="space-y-1.5"
                   style={{ animation: chartsVisible ? `slideUpFast 0.4s ease ${i * 80}ms both` : 'none' }}>
@@ -327,8 +328,8 @@ export default function Overview() {
           style={{ animation: 'slideUp 0.55s cubic-bezier(0.16,1,0.3,1) 430ms both' }}
         >
           <div className="px-5 py-4 border-b border-white/[0.06]">
-            <p className="text-sm font-semibold text-white">Recent Activity</p>
-            <p className="text-xs text-white/30 mt-0.5">Latest bookings in the system</p>
+            <p className="text-sm font-semibold text-white">{tr('Recent Activity')}</p>
+            <p className="text-xs text-white/30 mt-0.5">{tr('Latest bookings in the system')}</p>
           </div>
 
           <div className="divide-y divide-white/[0.04] flex-1">
@@ -349,7 +350,7 @@ export default function Overview() {
                     <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2" className="text-white/15">
                       <rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>
                     </svg>
-                    No bookings yet
+                    {tr('No bookings yet')}
                   </div>
                 )
                 : recent.map((b, i) => {
@@ -371,7 +372,7 @@ export default function Overview() {
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-white truncate">{b.guest_name}</p>
                         <p className="text-xs text-white/30">
-                          Room {room?.room_number ?? `#${b.room_id}`} &middot; {nights}n &middot; {b.start_date}
+                          {tr('Room {0} · {1}n · {2}', room?.room_number ?? `#${b.room_id}`, nights, b.start_date)}
                         </p>
                       </div>
                       <div className="flex flex-col items-end gap-1 flex-shrink-0">

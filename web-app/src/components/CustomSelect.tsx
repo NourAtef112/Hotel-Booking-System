@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useAnchoredPanel } from '../hooks/useAnchoredPanel'
+import { tr } from '../lib/i18n'
 
 interface Option {
   value: string
@@ -25,7 +26,7 @@ export default function CustomSelect({
   value,
   onChange,
   options,
-  placeholder = 'Select…',
+  placeholder = tr('Select…'),
   className = '',
   ariaLabel,
   title,
@@ -84,7 +85,7 @@ export default function CustomSelect({
         onClick={() => setOpen(prev => !prev)}
         className={`
           flex items-center justify-between w-full h-full
-          border text-white transition-all duration-200 text-left
+          border text-white transition-all duration-200 text-start
           focus:outline-none focus-visible:border-primary/50
           disabled:opacity-50 disabled:cursor-not-allowed
           ${sm ? 'gap-2 rounded-lg px-3 py-1.5 text-xs' : 'gap-3 rounded-xl px-4 py-2.5 text-sm'}
@@ -117,7 +118,7 @@ export default function CustomSelect({
               aria-selected={value === option.value}
               onClick={() => { if (option.value !== value) onChange(option.value); close() }}
               className={`
-                w-full text-left transition-colors duration-150
+                w-full text-start transition-colors duration-150
                 flex items-center justify-between gap-3
                 focus:outline-none
                 ${sm ? 'px-3 py-2 text-xs' : 'px-4 py-2.5 text-sm'}

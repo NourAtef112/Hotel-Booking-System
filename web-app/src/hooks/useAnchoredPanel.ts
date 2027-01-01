@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { isArabic } from '../lib/i18n'
 
 const GAP = 6
 const EDGE = 8
@@ -29,7 +30,7 @@ export function useAnchoredPanel(open: boolean, onClose: () => void, maxHeight =
       const width = Math.max(r.width, panel.current.offsetWidth)
       setStyle({
         position: 'fixed',
-        left: Math.max(EDGE, Math.min(r.left, window.innerWidth - width - EDGE)),
+        left: Math.max(EDGE, Math.min(isArabic ? r.right - width : r.left, window.innerWidth - width - EDGE)),
         ...(up ? { bottom: window.innerHeight - r.top + GAP } : { top: r.bottom + GAP }),
         minWidth: r.width,
         maxHeight: Math.min(maxHeight, up ? above : below),

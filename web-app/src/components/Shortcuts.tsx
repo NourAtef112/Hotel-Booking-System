@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { dialogOpen } from '../hooks/useDialog'
 import { Modal } from './ui'
+import { tr } from '../lib/i18n'
 
 /** "G then a letter" opens a page. */
 const GO: Record<string, string> = {
@@ -37,16 +38,16 @@ export default function Shortcuts({ pages }: { pages: { to: string; label: strin
   if (!help) return null
   const kbd = 'inline-block min-w-[1.5rem] text-center text-xs text-white/80 border border-white/[0.15] rounded px-1.5 py-0.5'
   const rows: [string[], string][] = [
-    [['Ctrl', 'K'], 'Search'],
-    [['?'], 'This list'],
-    [['Esc'], 'Close a window'],
+    [[tr('Ctrl'), 'K'], tr('Search')],
+    [['?'], tr('This list')],
+    [[tr('Esc')], tr('Close a window')],
     ...Object.entries(GO).flatMap(([k, path]): [string[], string][] => {
       const page = pages.find((p) => p.to === `/admin/${path}`)
       return page ? [[['G', k.toUpperCase()], page.label]] : []
     }),
   ]
   return (
-    <Modal title="Keyboard shortcuts" sub="For a page, press G, then the letter" onClose={() => setHelp(false)}>
+    <Modal title={tr('Keyboard shortcuts')} sub={tr('For a page, press G, then the letter')} onClose={() => setHelp(false)}>
       <dl className="space-y-2">
         {rows.map(([keys, what]) => (
           <div key={what} className="flex items-center justify-between text-sm text-white/70">
