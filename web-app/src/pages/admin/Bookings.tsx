@@ -19,6 +19,7 @@ import { useNotifications } from '../../contexts/NotificationContext'
 import { useCan } from '../../contexts/AuthContext'
 import FolioPanel from '../../components/FolioPanel'
 import GuestFlags from '../../components/GuestFlags'
+import PrintLinks from '../../components/PrintLinks'
 import HistoryList from '../../components/HistoryList'
 import {
   BOOKING_STATUS_CONFIG as STATUS_CONFIG,
@@ -614,6 +615,7 @@ function BookingDetailModal({
 
           </fieldset>
           <div className="px-6 pb-5 space-y-5">
+            <PrintLinks booking={b} />
             {canFolio && (
               <div>
                 <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">Folio</p>

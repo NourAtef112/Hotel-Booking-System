@@ -17,6 +17,7 @@ import FrontDesk from './pages/admin/FrontDesk'
 import Rooms from './pages/admin/Rooms'
 import Staff from './pages/admin/Staff'
 import Audit from './pages/admin/Audit'
+import Print from './pages/admin/Print'
 import Reports from './pages/admin/Reports'
 import type { Perm } from './types/staff'
 
@@ -33,6 +34,7 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route element={<PrivateRoute />}>
+          <Route path="/admin/print/:kind/:id" element={<AuthProvider><Print /></AuthProvider>} />
           {/* Notifications poll the admin API, so they only run behind the auth guard. */}
           <Route
             element={
