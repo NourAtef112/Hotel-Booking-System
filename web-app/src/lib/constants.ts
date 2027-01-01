@@ -14,6 +14,7 @@
  */
 import type { PaymentMethod } from '../types/folio'
 import type { BookingStatus, FrontDeskAction, GuestFlag, HKStatus, RoomAvailability, RoomType } from '../types/admin'
+import type { Perm } from '../types/staff'
 import type { TaskKind, TaskStatus } from '../types/housekeeping'
 
 // ── Booking statuses ──────────────────────────────────────────────────────────
@@ -148,6 +149,26 @@ export function bookingActions(status: BookingStatus): { status: BookingStatus; 
   return BOOKING_TRANSITIONS[status]
     .filter((to) => !FRONT_DESK_STATUSES.includes(to))
     .map((to) => ({ status: to, ...BOOKING_STATUS_ACTION[to] }))
+}
+
+// ── Papers ────────────────────────────────────────────────────────────────────
+
+export type PrintKind = 'registration' | 'confirmation' | 'receipt'
+
+export const PRINT_LABEL: Record<PrintKind, string> = {
+  registration: 'Registration card',
+  confirmation: 'Booking confirmation',
+  receipt: 'Receipt',
+}
+
+/** The papers that make sense for a booking and that this person may see. */
+export function printables(status: BookingStatus, can: (p: Perm) => boolean): PrintKind[] {
+  if (!can('guests.view')) return []
+  const kinds: PrintKind[] = []
+  if (status === 'confirmed' || status === 'checked_in') kinds.push('registration')
+  if (isActive(status)) kinds.push('confirmation')
+  if (status !== 'pending' && can('payments.view')) kinds.push('receipt')
+  return kinds
 }
 
 // ── Guest flags ───────────────────────────────────────────────────────────────

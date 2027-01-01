@@ -5,7 +5,7 @@ import { useCan } from '../../contexts/AuthContext'
 import { useAdminRooms, useFrontDeskAction, useFrontDeskToday } from '../../hooks/useAdminApi'
 import { asksFirst, getErrorMessage } from '../../lib/apiClient'
 import {
-  AVAILABILITY_LABEL, BOOKING_STATUS_BADGE, BOOKING_STATUS_LABEL, HK_STATUS_BADGE, HK_STATUS_LABEL, roomTypeText,
+  AVAILABILITY_LABEL, BOOKING_STATUS_BADGE, BOOKING_STATUS_LABEL, HK_STATUS_BADGE, HK_STATUS_LABEL, PRINT_LABEL, roomTypeText,
   roomTypeLabel,
 } from '../../lib/constants'
 import type { Booking, FrontDeskAction, Room } from '../../types/admin'
@@ -51,6 +51,7 @@ function BookingRow({ booking, room, actions, note }: {
   note?: { text: string; cls: string }
 }) {
   const run = useFrontDeskAction()
+  const canPrint = useCan('guests.view')
   const [armed, setArmed] = useState<FrontDeskAction | null>(null)
   useEffect(() => {
     if (!armed) return
@@ -87,6 +88,10 @@ function BookingRow({ booking, room, actions, note }: {
         <p className="text-[11px] text-white/35">
           #{booking.id} · {fmtDay(booking.start_date)} → {fmtDay(booking.end_date)} · {n} night{n === 1 ? '' : 's'}
           {booking.guest_phone ? ` · ${booking.guest_phone}` : ''}
+          {canPrint && booking.status === 'confirmed' && (
+            <> · <a href={`/admin/print/registration/${booking.id}`} target="_blank" rel="noopener"
+              className="underline underline-offset-2 decoration-white/20 hover:text-white">{PRINT_LABEL.registration}</a></>
+          )}
         </p>
       </div>
       {note && <span className={`text-[11px] font-medium ${note.cls}`}>{note.text}</span>}
