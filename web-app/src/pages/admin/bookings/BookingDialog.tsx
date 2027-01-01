@@ -6,6 +6,7 @@ import { useFrontDeskAction, useUpdateBooking } from '../../../hooks/useAdminApi
 import { asksFirst, getErrorMessage } from '../../../lib/apiClient'
 import { useCan } from '../../../contexts/AuthContext'
 import FolioPanel from '../../../components/FolioPanel'
+import GuestMessages from '../../../components/GuestMessages'
 import GuestFlags from '../../../components/GuestFlags'
 import PrintLinks from '../../../components/PrintLinks'
 import HistoryList from '../../../components/HistoryList'
@@ -367,6 +368,12 @@ export default function BookingDialog({
           </fieldset>
           <div className="px-6 pb-5 space-y-5">
             <PrintLinks booking={b} />
+            {canGuests && (
+              <div>
+                <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">Messages to the guest</p>
+                <GuestMessages key={`${b.id}-${b.status}`} bookingId={b.id} />
+              </div>
+            )}
             {canFolio && (
               <div>
                 <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">Folio</p>

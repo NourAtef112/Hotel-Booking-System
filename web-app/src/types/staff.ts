@@ -12,6 +12,7 @@ export type Perm =
   | 'guests.view_pii'
   | 'guests.edit'
   | 'guests.manage'
+  | 'guests.message'
   | 'messages.view'
   | 'messages.manage'
   | 'staff.manage'

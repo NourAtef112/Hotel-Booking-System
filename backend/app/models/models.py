@@ -287,6 +287,28 @@ class Payment(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
+class GuestMessage(Base):
+    """An e-mail or WhatsApp message to a booking's guest. created_by is NULL when it went out by itself."""
+    __tablename__ = "guest_messages"
+    __table_args__ = (
+        CheckConstraint("channel IN ('email', 'whatsapp')", name="ck_guest_messages_channel"),
+        CheckConstraint("status IN ('queued', 'sent', 'failed', 'opened')", name="ck_guest_messages_status"),
+        Index("ix_guest_messages_booking", "booking_id"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    booking_id = Column(Integer, ForeignKey("bookings.id", ondelete="CASCADE"), nullable=False)
+    channel = Column(String(20), nullable=False)
+    kind = Column(String(30), nullable=False)
+    recipient = Column(String(255), nullable=False)
+    subject = Column(String(200), nullable=True)
+    body = Column(Text, nullable=False)
+    status = Column(String(20), nullable=False)
+    error = Column(String(300), nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class AuditLog(Base):
     """Who changed what, and when. Written in the same transaction as the change.
 

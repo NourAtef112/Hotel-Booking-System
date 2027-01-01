@@ -15,7 +15,7 @@ export const ROLE_LABEL: Record<StaffRole | 'guest', string> = {
 export const ROLE_DESCRIPTION: Record<StaffRole, string> = {
   admin: 'Everything, including admin accounts.',
   manager: 'Everything except admin accounts.',
-  front_desk: 'Bookings (create, edit, status), payments and charges, rooms, guest profiles and contact messages. Reports repairs. No refunds, ID numbers, do-not-rent or merging guests.',
+  front_desk: 'Bookings (create, edit, status), payments and charges, rooms, guest profiles, writing to guests and contact messages. Reports repairs. No refunds, ID numbers, do-not-rent or merging guests.',
   housekeeping: 'Room cleaning status and housekeeping tasks; reports repairs; read-only bookings. Lands on Housekeeping.',
   maintenance: 'Repair tickets; takes rooms out of order and back; read-only bookings. Lands on Maintenance.',
   viewer: 'Read-only bookings, payments, rooms, repairs, guests, messages, reports and the audit log.',
