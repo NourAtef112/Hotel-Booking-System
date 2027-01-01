@@ -11,7 +11,7 @@ const MINUTES = 5 // for one check
 // (`guests` merges the duplicate that `themes` opens).
 const CHECKS = [
   ['themes', 'light'], ['themes', 'dark'], ['arabic'], ['bookings-stats'], ['reports'], ['print'], ['folio'],
-  ['guests'], ['maintenance'], ['guest-messages'], ['night-audit'], ['login'], ['once'], ['guide'], ['ui'],
+  ['guests'], ['maintenance'], ['guest-messages'], ['night-audit'], ['login'], ['password'], ['once'], ['guide'], ['ui'],
 ].filter(([name]) => !only.length || only.includes(name))
 
 if (out) mkdirSync(out, { recursive: true })

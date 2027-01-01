@@ -1001,5 +1001,14 @@
   "REVENUE TREND REPORT": "تقرير تطور الإيرادات",
   "PERFORMANCE REPORT: {0}": "تقرير الأداء: {0}",
   "DAILY REPORT: {0}": "التقرير اليومي: {0}",
-  "Staff guide": "دليل الموظفين"
+  "Staff guide": "دليل الموظفين",
+  "Changed own password": "غيّر كلمة مروره",
+  "Change password": "تغيير كلمة المرور",
+  "Current password": "كلمة المرور الحالية",
+  "New password": "كلمة المرور الجديدة",
+  "New password again": "كلمة المرور الجديدة مرة أخرى",
+  "At least 8 characters": "8 أحرف على الأقل",
+  "Show the passwords": "إظهار كلمات المرور",
+  "The two new passwords are not the same.": "كلمتا المرور الجديدتان غير متطابقتين.",
+  "Your password is changed. Use the new one the next time you sign in.": "تم تغيير كلمة المرور. استخدم الجديدة عند تسجيل الدخول في المرة القادمة."
 }

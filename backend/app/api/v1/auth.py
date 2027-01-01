@@ -3,6 +3,7 @@ from fastapi.security import OAuth2PasswordBearer
 from firebase_admin import auth as _fb_auth
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import security
 from app.core.database import get_db
 from app.core.exceptions import (
     AuthenticationError,
@@ -15,6 +16,7 @@ from app.core.firebase import verify_firebase_token_async
 from app.core.permissions import Perm, is_staff, permissions_for
 from app.repositories import user_repository
 from app.schemas.auth import (
+    ChangePasswordRequest,
     FirebaseLoginRequest,
     FirebaseLoginResponse,
     LoginRequest,
@@ -201,14 +203,7 @@ async def login(
     session: AsyncSession = Depends(get_db),
 ) -> TokenResponse:
     ip = audit_service.client_ip(request)
-    try:
-        attempt_id = await login_guard.start(session, body.email, ip)
-    except TooManyAttemptsError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=exc.to_dict(),
-            headers={"Retry-After": str(exc.retry_after)},
-        )
+    attempt_id = await _start_attempt(session, body.email, ip)
     try:
         token = await auth_service.login(session, email=body.email, password=body.password)
     except AuthenticationError as exc:
@@ -221,6 +216,18 @@ async def login(
     await login_guard.succeeded(session, attempt_id, body.email, ip)
     await _audit_login(session, request, body.email, ok=True)
     return token
+
+
+async def _start_attempt(session: AsyncSession, email: str, ip: str | None) -> int:
+    """Count a password that is about to be checked; 429 after too many wrong ones."""
+    try:
+        return await login_guard.start(session, email, ip)
+    except TooManyAttemptsError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=exc.to_dict(),
+            headers={"Retry-After": str(exc.retry_after)},
+        )
 
 
 async def _audit_login(session: AsyncSession, request: Request, email: str, ok: bool) -> None:
@@ -267,6 +274,39 @@ async def logout(
     return LogoutResponse()
 
 
+@router.post(
+    "/me/password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        401: {"model": ErrorResponse, "description": "Not authenticated"},
+        422: {"model": ErrorResponse, "description": "Wrong current password, or the new one is not allowed"},
+        429: {"model": ErrorResponse, "description": "Too many wrong passwords"},
+    },
+)
+async def change_my_password(
+    body: ChangePasswordRequest,
+    request: Request,
+    me=Depends(get_current_staff),
+    session: AsyncSession = Depends(get_db),
+) -> None:
+    """Staff change their own password. Wrong ones count like wrong sign-ins, so that an
+    unlocked screen is no place to guess. They answer 422: a 401 would end the session."""
+    if body.new_password == body.current_password:
+        raise HTTPException(status_code=422, detail={
+            "error_code": "SAME_PASSWORD", "message": "The new password must be different from the current one."})
+    ip = audit_service.client_ip(request)
+    attempt_id = await _start_attempt(session, me.email, ip)
+    if not security.verify_password(body.current_password, me.hashed_password):
+        raise HTTPException(status_code=422, detail={
+            "error_code": "WRONG_PASSWORD", "message": "The current password is not correct."})
+    me.hashed_password = security.hash_password(body.new_password)
+    audit_service.record(
+        session, actor_id=me.id, action="auth.change_password", entity="user", entity_id=me.id, request=request,
+    )
+    await session.commit()
+    await login_guard.succeeded(session, attempt_id, me.email, ip)
+
+
 @router.patch(
     "/me",
     response_model=UserPublic,
@@ -274,13 +314,17 @@ async def logout(
     responses={
         401: {"model": ErrorResponse, "description": "Wrong current password or not authenticated"},
         409: {"model": ErrorResponse, "description": "Email already taken"},
+        429: {"model": ErrorResponse, "description": "Too many wrong passwords"},
     },
 )
 async def update_profile(
     body: UpdateProfileRequest,
+    request: Request,
     current_user=Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> UserPublic:
+    ip, email = audit_service.client_ip(request), current_user.email
+    attempt_id = await _start_attempt(session, email, ip) if body.password is not None else None
     try:
         updated = await auth_service.update_profile(
             session,
@@ -290,6 +334,8 @@ async def update_profile(
             password=body.password,
             current_password=body.current_password,
         )
+        if attempt_id is not None:
+            await login_guard.succeeded(session, attempt_id, email, ip)
         return UserPublic.model_validate(updated)
     except AuthenticationError as exc:
         raise HTTPException(

@@ -250,6 +250,8 @@ export const adminApi = {
     http.post<GuestPII>(`/api/admin/guests/${id}/reveal-pii`),
 
   getMe: () => http.get<Me>('/api/v1/auth/me'),
+  changeMyPassword: (current_password: string, new_password: string) =>
+    http.post<void>('/api/v1/auth/me/password', { current_password, new_password }),
 
   getAudit: (query: AuditQuery) => http.get<AuditPage>('/api/admin/audit', { params: query }),
 

@@ -156,5 +156,7 @@
   "Day closed": "تم إغلاق اليوم",
   "by {0}": "بواسطة {0}",
   "{0} EGP": "{0} جنيه",
-  "Field required": "هذا الحقل مطلوب"
+  "Field required": "هذا الحقل مطلوب",
+  "The current password is not correct.": "كلمة المرور الحالية غير صحيحة.",
+  "The new password must be different from the current one.": "يجب أن تختلف كلمة المرور الجديدة عن الحالية."
 }
