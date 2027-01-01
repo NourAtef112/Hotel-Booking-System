@@ -23,6 +23,7 @@ from app.core.database import get_db
 from app.core.permissions import Perm
 from app.models.models import Booking, GuestMessage, User
 from app.services import audit_service as audit
+from app.services import saved_forms
 from app.services import guest_messages as gm
 from app.services import mailer
 from app.services.guest_display import booking_response
@@ -65,6 +66,7 @@ class MessageCreate(BaseModel):
     kind: str = Field(default="custom", max_length=30)
     subject: str = Field(default="", max_length=200)
     body: str = Field(max_length=4000)
+    request_id: saved_forms.RequestId | None = None
 
 
 class MessageResult(BaseModel):
@@ -79,6 +81,11 @@ def _rule(code: str, message: str):
 def _out(m: GuestMessage, name: str | None) -> SentMessage:
     return SentMessage(id=m.id, channel=m.channel, kind=m.kind, recipient=m.recipient, subject=m.subject, body=m.body,
                        status=m.status, error=m.error, created_by_name=name, created_at=m.created_at)
+
+
+def _result(m: GuestMessage, name: str | None) -> MessageResult:
+    link = gm.whatsapp_link(m.recipient, m.body) if m.channel == "whatsapp" else None
+    return MessageResult(message=_out(m, name), link=link)
 
 
 async def _booking(session: AsyncSession, booking_id: int) -> Booking:
@@ -115,6 +122,12 @@ async def send_message(
     actor: User = Depends(require(Perm.GUESTS_MESSAGE)),
     session: AsyncSession = Depends(get_db),
 ) -> MessageResult:
+    made = await saved_forms.made(session, "guest_message", payload.request_id, actor.id)
+    if made is not None:   # don't write to the guest twice
+        earlier = await session.get(GuestMessage, made)
+        if earlier is None or earlier.booking_id != booking_id:
+            raise errors.booking_not_found(booking_id)
+        return _result(earlier, actor.full_name)
     booking = await _booking(session, booking_id)
     guest = booking_response(booking)
     body, subject = payload.body.strip(), " ".join(payload.subject.split())
@@ -141,10 +154,11 @@ async def send_message(
     # The text stays out of the audit log; it is kept with the booking's messages.
     audit.record(session, actor_id=actor.id, action="guest.message", entity="booking", entity_id=booking_id,
                  after={"channel": payload.channel, "message": kind}, request=request)
+    await session.flush()
+    saved_forms.remember(session, "guest_message", payload.request_id, actor.id, message.id)
     await session.commit()
     await session.refresh(message)
     name = actor.full_name
     if payload.channel == "email":
         await gm.deliver(session, message)
-    return MessageResult(message=_out(message, name),
-                         link=gm.whatsapp_link(to, body) if payload.channel == "whatsapp" else None)
+    return _result(message, name)

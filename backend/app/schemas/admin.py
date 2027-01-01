@@ -53,6 +53,7 @@ class ManualBookingCreate(BaseModel):
     room_id: int
     start_date: str   # YYYY-MM-DD
     end_date: str     # YYYY-MM-DD
+    request_id: str | None = Field(default=None, min_length=8, max_length=36)  # see services/saved_forms.py
 
 
 # ---------------------------------------------------------------------------

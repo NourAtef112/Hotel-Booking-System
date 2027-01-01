@@ -1,5 +1,6 @@
 import axios from 'axios'
-import { endSession, getToken } from './auth'
+import { endSession, getToken, getTokenPayload } from './auth'
+import { once } from './requestId'
 import type { Folio, FolioChange } from '../types/folio'
 import type { DailyReport, SummaryReport } from '../types/reports'
 import type {
@@ -85,6 +86,10 @@ export function getErrorCode(err: unknown): string | undefined {
   return data?.detail?.error_code ?? data?.error_code
 }
 
+/** POST that makes one thing even when it is sent twice. The user is part of the form: two people may want the same. */
+const createOnce = <T,>(path: string, data: object) =>
+  once([getTokenPayload()?.sub, path, data], (request_id) => http.post<T>(path, { ...data, request_id }))
+
 /** Tell the server to stop accepting the current token, so a copy of it is useless after signing out. */
 export function revokeToken() {
   const token = getToken()
@@ -164,7 +169,7 @@ export const adminApi = {
     http.post<Room>('/api/admin/rooms', data),
 
   createManualBooking: (data: ManualBookingCreate) =>
-    http.post<Booking>('/api/admin/bookings/manual', data),
+    createOnce<Booking>('/api/admin/bookings/manual', data),
 
   updateBookingStatus: (id: number, status: BookingStatus) =>
     http.patch<Booking>(`/api/admin/bookings/${id}/status`, { status }),
@@ -187,18 +192,18 @@ export const adminApi = {
 
   getRoomBlocks: (dateFrom: string, dateTo: string) =>
     http.get<RoomBlock[]>('/api/admin/room-blocks', { params: { date_from: dateFrom, date_to: dateTo } }),
-  createRoomBlock: (data: RoomBlockCreate) => http.post<RoomBlock>('/api/admin/room-blocks', data),
+  createRoomBlock: (data: RoomBlockCreate) => createOnce<RoomBlock>('/api/admin/room-blocks', data),
   updateRoomBlock: (id: number, data: RoomBlockUpdate) => http.patch<RoomBlock>(`/api/admin/room-blocks/${id}`, data),
   deleteRoomBlock: (id: number) => http.delete(`/api/admin/room-blocks/${id}`),
   getGuestMessages: (bookingId: number) => http.get<BookingMessages>(`/api/admin/bookings/${bookingId}/messages`),
   sendGuestMessage: (bookingId: number, data: MessageCreate) =>
-    http.post<{ message: SentMessage; link: string | null }>(`/api/admin/bookings/${bookingId}/messages`, data),
+    createOnce<{ message: SentMessage; link: string | null }>(`/api/admin/bookings/${bookingId}/messages`, data),
   getDayCheck: (day?: string) => http.get<DayCheck>('/api/admin/night-audit', { params: { date: day } }),
   getClosedDays: (limit: number) => http.get<{ items: ClosedDay[]; total: number }>('/api/admin/night-audit/days', { params: { limit } }),
   closeDay: (day: string, note?: string) => http.post<ClosedDay>('/api/admin/night-audit/close', { day, note }),
   reopenDay: (day: string) => http.delete(`/api/admin/night-audit/${day}`),
   getTickets: (view: 'open' | 'done') => http.get<TicketList>('/api/admin/maintenance/tickets', { params: { view } }),
-  createTicket: (data: TicketCreate) => http.post<Ticket>('/api/admin/maintenance/tickets', data),
+  createTicket: (data: TicketCreate) => createOnce<Ticket>('/api/admin/maintenance/tickets', data),
   updateTicket: (id: number, data: TicketUpdate) => http.patch<Ticket>(`/api/admin/maintenance/tickets/${id}`, data),
   closeRoomForTicket: (id: number, data: BlockDates) => http.post<Ticket>(`/api/admin/maintenance/tickets/${id}/block`, data),
 
@@ -210,7 +215,7 @@ export const adminApi = {
   setRoomAvailability: (roomId: number, availability: RoomAvailability, reason?: string) =>
     http.patch<BoardRoom>(`/api/admin/rooms/${roomId}/availability`, { availability, reason }),
 
-  createHKTask: (data: HKTaskCreate) => http.post<HKTask>('/api/admin/housekeeping/tasks', data),
+  createHKTask: (data: HKTaskCreate) => createOnce<HKTask>('/api/admin/housekeeping/tasks', data),
 
   updateHKTask: (id: number, data: HKTaskUpdate) => http.patch<HKTask>(`/api/admin/housekeeping/tasks/${id}`, data),
 

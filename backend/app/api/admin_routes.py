@@ -33,6 +33,7 @@ from app.models.user import User
 from app.repositories.admin_repo import AdminRepository
 from app.repositories.guest_repo import GuestRepository, clean
 from app.services import audit_service as audit
+from app.services import saved_forms
 from app.services import guest_messages, guest_profiles as profiles
 from app.services import room_blocks as rb
 from app.services.booking_service import FRONT_DESK_STATUSES, can_transition
@@ -348,6 +349,12 @@ async def create_manual_booking(
         raise errors.invalid_date_range()
 
     repo = AdminRepository(session)
+    made = await saved_forms.made(session, "booking", booking.request_id, actor.id)
+    if made is not None:
+        existing = await repo.get_booking_with_user(made)
+        if existing is None:
+            raise errors.booking_not_found(made)
+        return booking_response(existing)
     room = await repo.get_room(booking.room_id)
     if room is None or not room.is_active:
         raise errors.room_not_found(booking.room_id)
@@ -384,6 +391,7 @@ async def create_manual_booking(
         created = await repo.get_booking_with_user(new_booking.id)
         audit.record(session, actor_id=actor.id, action="booking.create", entity="booking", entity_id=created.id,
                      after=audit.booking_snapshot(created), request=request)
+        saved_forms.remember(session, "booking", booking.request_id, actor.id, created.id)
         await session.commit()
     except IntegrityError as exc:
         await session.rollback()

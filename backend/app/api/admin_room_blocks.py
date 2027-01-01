@@ -30,6 +30,7 @@ from app.core.database import get_db
 from app.core.permissions import Perm
 from app.models.models import RoomBlock, User
 from app.services import audit_service as audit
+from app.services import saved_forms
 from app.services import room_blocks as rb
 from app.services.guest_display import booking_response
 
@@ -54,6 +55,7 @@ class RoomBlockCreate(BaseModel):
     end_date: date                      # first day the room is back (like a check-out)
     kind: str = Field(default="out_of_order", pattern="^(out_of_order|out_of_service)$")
     reason: str = Field(max_length=300)
+    request_id: saved_forms.RequestId | None = None
 
 
 class RoomBlockUpdate(BaseModel):
@@ -186,7 +188,11 @@ async def create_block(
     actor: User = Depends(require(Perm.ROOMS_AVAILABILITY)),
     session: AsyncSession = Depends(get_db),
 ) -> RoomBlockOut:
+    made = await saved_forms.made(session, "room_block", payload.request_id, actor.id)
+    if made is not None:
+        return _out(await _load(session, made))
     block = await add_block(session, payload, actor, request)
+    saved_forms.remember(session, "room_block", payload.request_id, actor.id, block.id)
     await _commit(session)
     return _out(await _load(session, block.id))
 
