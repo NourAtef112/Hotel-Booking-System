@@ -1,3 +1,4 @@
+import { isArabic, tr } from '../lib/i18n'
 import { useState, type KeyboardEvent } from 'react'
 
 export interface ChartPoint { label: string; tick: string; value: number }
@@ -18,7 +19,7 @@ export default function ReportChart({ title, points, color, format, max }: {
 }) {
   const [at, setAt] = useState<number | null>(null)
   const top = max ?? niceMax(Math.max(...points.map((p) => p.value), 0))
-  const every = Math.ceil(points.length / 12)
+  const every = Math.ceil(points.length / (isArabic ? 7 : 12))  // Arabic month names are longer
   const shown = at === null ? null : points[at]
   const onKey = (e: KeyboardEvent) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
@@ -35,10 +36,10 @@ export default function ReportChart({ title, points, color, format, max }: {
           {shown && <><strong className="text-white font-semibold">{format(shown.value)}</strong> · {shown.label}</>}
         </span>
       </figcaption>
-      <div className="flex gap-2">
+      <div className="flex gap-2" dir="ltr">
         <div className="relative w-12 h-40 text-[10px] text-white/40 tabular-nums" aria-hidden>
           {[1, 0.5, 0].map((t) => (
-            <span key={t} className="absolute right-0 translate-y-1/2" style={{ bottom: `${t * 100}%` }}>{format(top * t).replace(' EGP', '')}</span>
+            <span key={t} className="absolute end-0 translate-y-1/2" style={{ bottom: `${t * 100}%` }}>{format(top * t).replace(tr('{0} EGP', ''), '')}</span>
           ))}
         </div>
         <div className="flex-1 min-w-0">

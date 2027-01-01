@@ -4,6 +4,7 @@ import { adminApi } from '../lib/apiClient'
 import { endSession } from '../lib/auth'
 import { hasPerm, isStaff } from '../lib/permissions'
 import type { Me, Perm } from '../types/staff'
+import { tr } from '../lib/i18n'
 
 interface AuthValue {
   me: Me
@@ -39,13 +40,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       <div className="flex h-screen items-center justify-center bg-[#080808]">
         {isError ? (
           <div className="text-center space-y-3">
-            <p className="text-sm text-white/50">Could not load your account.</p>
+            <p className="text-sm text-white/50">{tr('Could not load your account.')}</p>
             <button onClick={() => window.location.reload()} className="text-xs text-primary/80 hover:text-primary">
-              Try again
+              {tr('Try again')}
             </button>
           </div>
         ) : (
-          <div className="w-6 h-6 rounded-full border-2 border-white/10 border-t-primary animate-spin" aria-label="Loading" />
+          <div className="w-6 h-6 rounded-full border-2 border-white/10 border-t-primary animate-spin" aria-label={tr('Loading')} />
         )}
       </div>
     )

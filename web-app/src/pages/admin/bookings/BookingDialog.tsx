@@ -19,6 +19,7 @@ import { calcNights, fmtEGP, initials } from '../../../lib/format'
 import { useDialog } from '../../../hooks/useDialog'
 import { inputClass } from '../../../components/ui'
 import StatusFlowBar from './StatusFlowBar'
+import { tr } from '../../../lib/i18n'
 
 // ─── Booking Detail Modal ─────────────────────────────────────────────────────
 
@@ -144,7 +145,7 @@ export default function BookingDialog({
           onClose()
         },
         onError: (err: unknown) => {
-          setSaveError(getErrorMessage(err, 'Failed to save changes. Please try again.'))
+          setSaveError(getErrorMessage(err, tr('Failed to save changes. Please try again.')))
         },
       },
     )
@@ -167,7 +168,7 @@ export default function BookingDialog({
           ref={panel}
           role="dialog"
           aria-modal="true"
-          aria-label={booking ? `Booking #${booking.id}` : 'Booking details'}
+          aria-label={booking ? tr('Booking #{0}', booking.id) : tr('Booking details')}
           aria-hidden={!isOpen}
           className={`relative focus:outline-none w-full max-w-xl glass-strong rounded-2xl pointer-events-auto flex flex-col
             transform transition-all duration-300 ease-out
@@ -183,7 +184,7 @@ export default function BookingDialog({
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="text-base font-bold text-white">Booking #{b.id}</h2>
+                  <h2 className="text-base font-bold text-white">{tr('Booking #{0}', b.id)}</h2>
                   <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${st.className}`}>
                     <span className="w-1 h-1 rounded-full bg-current" />
                     {st.label}
@@ -191,7 +192,7 @@ export default function BookingDialog({
                 </div>
                 <p className="flex flex-wrap items-center gap-1.5 text-xs text-white/35 mt-0.5">
                   {canGuests && b.guest_id ? (
-                    <Link to={guestLink(b.guest_id, b.guest_email, b.guest_phone, b.guest_name)} title="Open the guest's profile"
+                    <Link to={guestLink(b.guest_id, b.guest_email, b.guest_phone, b.guest_name)} title={tr('Open the guest\'s profile')}
                       className="underline underline-offset-2 decoration-white/20 hover:text-white">{b.guest_name}</Link>
                   ) : b.guest_name}
                   <GuestFlags flags={b.guest_flags} />
@@ -200,7 +201,7 @@ export default function BookingDialog({
             </div>
             <button
               onClick={onClose}
-              aria-label="Close"
+              aria-label={tr('Close')}
               className="w-8 h-8 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] flex items-center justify-center text-white/40 hover:text-white transition-all shrink-0"
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -219,7 +220,7 @@ export default function BookingDialog({
           <div className="flex-1 min-h-0 overflow-y-auto scroll-area-viewport" data-testid="booking-body">
           {b.guest_flags?.includes('do_not_rent') && (
             <p className="mx-6 mt-5 px-3.5 py-2.5 rounded-xl text-xs text-red-300 bg-red-500/10 border border-red-500/25" role="note">
-              This guest is marked “do not rent”. A manager must remove that before this booking can be confirmed or checked in.
+              {tr('This guest is marked “do not rent”. A manager must remove that before this booking can be confirmed or checked in.')}
             </p>
           )}
           <fieldset disabled={!canEdit} className="px-6 py-5 space-y-5 min-w-0">
@@ -227,18 +228,18 @@ export default function BookingDialog({
             {/* Guest details */}
             <div className="space-y-3">
               <div>
-                <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">Guest Name</p>
+                <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">{tr('Guest Name')}</p>
                 <input
                   type="text"
                   value={guestName}
                   onChange={(e) => setForm((f) => ({ ...f, guest_name: e.target.value }))}
                   className={inputClass}
-                  placeholder="Guest name"
+                  placeholder={tr('Guest name')}
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">Email</p>
+                  <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">{tr('Email')}</p>
                   <input
                     type="email"
                     value={guestEmail}
@@ -248,7 +249,7 @@ export default function BookingDialog({
                   />
                 </div>
                 <div>
-                  <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">Mobile Number</p>
+                  <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">{tr('Mobile Number')}</p>
                   <PhoneInput
                     value={guestPhone}
                     onChange={(val) => setForm((f) => ({ ...f, guest_phone: val }))}
@@ -257,19 +258,19 @@ export default function BookingDialog({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">University ID</p>
+                  <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">{tr('University ID')}</p>
                   <input
                     type="text"
                     value={universityId}
                     maxLength={50}
                     onChange={(e) => setForm((f) => ({ ...f, university_id: e.target.value }))}
                     className={inputClass}
-                    placeholder="Optional"
-                    aria-label="University ID"
+                    placeholder={tr('Optional')}
+                    aria-label={tr('University ID')}
                   />
                 </div>
                 <div>
-                  <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">National ID</p>
+                  <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">{tr('National ID')}</p>
                   <input
                     type="text"
                     value={nationalId}
@@ -277,21 +278,21 @@ export default function BookingDialog({
                     autoComplete="off"
                     onChange={(e) => setForm((f) => ({ ...f, national_id: e.target.value }))}
                     className={inputClass}
-                    placeholder={b.national_id_masked ? `${b.national_id_masked} · type to replace` : 'Optional'}
-                    aria-label="National ID"
+                    placeholder={b.national_id_masked ? tr('{0} · type to replace', b.national_id_masked) : tr('Optional')}
+                    aria-label={tr('National ID')}
                   />
                 </div>
               </div>
               {b.guest_id != null && (
                 <p className="text-[11px] text-white/30">
-                  Guest details are shared by all of this guest&apos;s bookings.
+                  {tr('Guest details are shared by all of this guest\'s bookings.')}
                 </p>
               )}
             </div>
 
             {/* Room info (read-only display) */}
             <div>
-              <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">Room</p>
+              <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">{tr('Room')}</p>
               {room ? (
                 <div className="flex items-center gap-3 p-3.5 bg-white/[0.04] rounded-xl border border-white/[0.06]">
                   <div
@@ -305,35 +306,35 @@ export default function BookingDialog({
                     </svg>
                   </div>
                   <div>
-                    <p className="text-sm font-semibold text-white">Room {room.room_number}</p>
-                    <p className="text-xs text-white/40 ">{roomTypeLabel(room.type)} · {fmtEGP(room.price_per_night)} / night</p>
+                    <p className="text-sm font-semibold text-white">{tr('Room {0}', room.room_number)}</p>
+                    <p className="text-xs text-white/40 ">{tr('{0} · {1} / night', roomTypeLabel(room.type), fmtEGP(room.price_per_night))}</p>
                   </div>
                 </div>
               ) : (
                 <div className="p-3.5 bg-white/[0.04] rounded-xl border border-white/[0.06]">
-                  <p className="text-sm text-white/40">Room #{b.room_id}</p>
+                  <p className="text-sm text-white/40">{tr('Room #{0}', b.room_id)}</p>
                 </div>
               )}
             </div>
 
             {/* Stay period */}
             <div>
-              <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">Stay Period</p>
+              <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">{tr('Stay Period')}</p>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <p className="text-[10px] text-white/30 mb-1.5">Check-in</p>
+                  <p className="text-[10px] text-white/30 mb-1.5">{tr('Check-in')}</p>
                   <DatePicker
                     value={startDate}
                     onChange={(val) => setForm((f) => ({ ...f, start_date: val }))}
-                    placeholder="Check-in"
+                    placeholder={tr('Check-in')}
                   />
                 </div>
                 <div>
-                  <p className="text-[10px] text-white/30 mb-1.5">Check-out</p>
+                  <p className="text-[10px] text-white/30 mb-1.5">{tr('Check-out')}</p>
                   <DatePicker
                     value={endDate}
                     onChange={(val) => setForm((f) => ({ ...f, end_date: val }))}
-                    placeholder="Check-out"
+                    placeholder={tr('Check-out')}
                     min={startDate || undefined}
                   />
                 </div>
@@ -350,8 +351,7 @@ export default function BookingDialog({
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                       <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
                     </svg>
-                    {nights} night{nights !== 1 ? 's' : ''}
-                    {rate !== null ? ` × ${fmtEGP(rate)}` : ''}
+                    {tr('{0} night{1}{2}', nights, nights !== 1 ? 's' : '', rate !== null ? ` × ${fmtEGP(rate)}` : '')}
                   </div>
                   {cost !== null && (
                     <p className="text-base font-bold text-emerald-400">{fmtEGP(cost)}</p>
@@ -361,7 +361,7 @@ export default function BookingDialog({
 
               {/* Date format hint when both are set */}
               {startDate && endDate && nights === 0 && (
-                <p className="mt-2 text-xs text-red-400">Check-out must be after check-in</p>
+                <p className="mt-2 text-xs text-red-400">{tr('Check-out must be after check-in')}</p>
               )}
             </div>
 
@@ -370,20 +370,20 @@ export default function BookingDialog({
             <PrintLinks booking={b} />
             {canGuests && (
               <div>
-                <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">Messages to the guest</p>
+                <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">{tr('Messages to the guest')}</p>
                 <GuestMessages key={`${b.id}-${b.status}`} bookingId={b.id} />
               </div>
             )}
             {canFolio && (
               <div>
-                <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">Folio</p>
+                <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">{tr('Folio')}</p>
                 <FolioPanel key={b.id} bookingId={b.id} />
               </div>
             )}
 
             {canAudit && (
               <div>
-                <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">History</p>
+                <p className="text-[10px] uppercase tracking-widest text-white/30 font-medium mb-2.5">{tr('History')}</p>
                 <HistoryList entity="booking" entityId={b.id} />
               </div>
             )}
@@ -428,9 +428,9 @@ export default function BookingDialog({
                     onError: (err) => { setQuestion(null); setSaveError(getErrorMessage(err)) },
                   })}
                 >
-                  {question.action === 'check-out' ? 'Check out anyway' : 'Check in anyway'}
+                  {question.action === 'check-out' ? tr('Check out anyway') : tr('Check in anyway')}
                 </button>
-                <button className="px-2 py-1.5 text-white/50" onClick={() => setQuestion(null)}>Not now</button>
+                <button className="px-2 py-1.5 text-white/50" onClick={() => setQuestion(null)}>{tr('Not now')}</button>
               </div>
             )}
 
@@ -462,7 +462,7 @@ export default function BookingDialog({
 
             {/* Dates invalid warning */}
             {datesInvalid && (
-              <p className="text-xs text-amber-400">Check-out must be after check-in before saving.</p>
+              <p className="text-xs text-amber-400">{tr('Check-out must be after check-in before saving.')}</p>
             )}
 
             {/* Save / Close row */}
@@ -471,7 +471,7 @@ export default function BookingDialog({
                 onClick={onClose}
                 className="flex-1 py-2.5 text-sm font-medium text-white/60 bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.07] rounded-xl transition-all"
               >
-                Close
+                {tr('Close')}
               </button>
               <button
                 disabled={!isDirty || updateBooking.isPending || datesInvalid}
@@ -482,7 +482,7 @@ export default function BookingDialog({
                     : 'bg-white/[0.04] text-white/20 border border-white/[0.06] cursor-not-allowed'
                   } disabled:opacity-50`}
               >
-                {updateBooking.isPending ? 'Saving…' : isDirty ? 'Save Changes' : 'No Changes'}
+                {updateBooking.isPending ? tr('Saving…') : isDirty ? tr('Save Changes') : tr('No Changes')}
               </button>
             </div>
           </div>

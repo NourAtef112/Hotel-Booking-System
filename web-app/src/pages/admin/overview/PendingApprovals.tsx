@@ -3,6 +3,7 @@ import { useCan } from '../../../contexts/AuthContext'
 import { useUpdateBookingStatus } from '../../../hooks/useAdminApi'
 import type { Booking, Room } from '../../../types/admin'
 import { fmtEGP } from '../../../lib/format'
+import { tr } from '../../../lib/i18n'
 
 // ─── Pending Approvals ────────────────────────────────────────────────────────
 
@@ -35,8 +36,8 @@ export function PendingApprovals({
             </svg>
           </div>
           <div>
-            <p className="text-sm font-semibold text-white">Pending Approvals</p>
-            <p className="text-[11px] text-white/30">Awaiting confirmation</p>
+            <p className="text-sm font-semibold text-white">{tr('Pending Approvals')}</p>
+            <p className="text-[11px] text-white/30">{tr('Awaiting confirmation')}</p>
           </div>
         </div>
         {!loading && pending.length > 0 && (
@@ -69,8 +70,8 @@ export function PendingApprovals({
                 <polyline points="20 6 9 17 4 12" />
               </svg>
             </div>
-            <p className="text-sm font-medium text-white/40">Nothing pending</p>
-            <p className="text-xs text-white/25 mt-0.5">All bookings have been reviewed</p>
+            <p className="text-sm font-medium text-white/40">{tr('Nothing pending')}</p>
+            <p className="text-xs text-white/25 mt-0.5">{tr('All bookings have been reviewed')}</p>
           </div>
         ) : (
           pending.map(b => {
@@ -88,8 +89,7 @@ export function PendingApprovals({
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-white truncate">{b.guest_name}</p>
                   <p className="text-xs text-white/35">
-                    Room {room?.room_number ?? `#${b.room_id}`} · {b.start_date} → {b.end_date}
-                    {cost !== null ? ` · ${fmtEGP(cost)}` : ''}
+                    {tr('Room {0} · {1} → {2}{3}', room?.room_number ?? `#${b.room_id}`, b.start_date, b.end_date, cost !== null ? ` · ${fmtEGP(cost)}` : '')}
                   </p>
                 </div>
                 <div className={canStatus ? 'flex gap-1.5 shrink-0' : 'hidden'}>
@@ -98,14 +98,14 @@ export function PendingApprovals({
                     onClick={() => updateStatus.mutate({ id: b.id, status: 'confirmed' })}
                     className="px-3 py-1.5 text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-lg hover:bg-emerald-500/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    {isUpdating ? '…' : 'Confirm'}
+                    {isUpdating ? '…' : tr('Confirm')}
                   </button>
                   <button
                     disabled={isUpdating}
                     onClick={() => updateStatus.mutate({ id: b.id, status: 'cancelled' })}
                     className="px-3 py-1.5 text-[11px] font-semibold text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg hover:bg-red-500/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    {isUpdating ? '…' : 'Reject'}
+                    {isUpdating ? '…' : tr('Reject')}
                   </button>
                 </div>
               </div>
@@ -115,7 +115,7 @@ export function PendingApprovals({
       </div>
       {!loading && total > bookings.length && (
         <Link to="/admin/bookings" className="block px-5 py-3 border-t border-white/[0.06] text-xs text-white/40 hover:text-white/70 transition-colors">
-          Showing the {bookings.length} arriving soonest of {total}. See all in Bookings
+          {tr('Showing the {0} arriving soonest of {1}. See all in Bookings', bookings.length, total)}
         </Link>
       )}
     </div>

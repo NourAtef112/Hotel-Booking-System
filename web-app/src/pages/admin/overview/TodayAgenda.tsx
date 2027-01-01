@@ -4,6 +4,8 @@ import type { Booking, Room } from '../../../types/admin'
 import { calcNights, fmtEGP } from '../../../lib/format'
 import { useDialog } from '../../../hooks/useDialog'
 import { STATUS_STYLE } from './statusStyle'
+import { locale, ltr, tr } from '../../../lib/i18n'
+import { cairoNow } from '../../../lib/dates'
 
 // ─── Agenda Preview Modal ────────────────────────────────────────────────────
 
@@ -49,7 +51,7 @@ function AgendaPreviewModal({
 
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
         <div
-          ref={panel} role="dialog" aria-modal="true" aria-label={`Booking #${booking.id}`}
+          ref={panel} role="dialog" aria-modal="true" aria-label={tr('Booking #{0}', booking.id)}
           className={`relative focus:outline-none w-full max-w-md glass-strong rounded-2xl pointer-events-auto transform transition-all duration-280 ease-out ${
             visible ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-95 translate-y-4'
           }`}
@@ -65,7 +67,7 @@ function AgendaPreviewModal({
               <div>
                 <h2 className="text-base font-bold text-white">{booking.guest_name}</h2>
                 <div className="flex items-center gap-2 mt-0.5">
-                  <span className="text-xs text-white/35">Booking #{booking.id}</span>
+                  <span className="text-xs text-white/35">{tr('Booking #{0}', booking.id)}</span>
                   <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${st.badge}`}>
                     <span className="w-1 h-1 rounded-full bg-current" />
                     {statusLabel}
@@ -98,11 +100,11 @@ function AgendaPreviewModal({
               </div>
               <div>
                 <p className="text-sm font-semibold text-white">
-                  {room ? `Room ${room.room_number}` : `Room #${booking.room_id}`}
+                  {room ? tr('Room {0}', room.room_number) : tr('Room #{0}', booking.room_id)}
                 </p>
                 <p className="text-xs text-white/35 capitalize">
-                  {room ? roomTypeLabel(room.type) : 'Unknown'}
-                  {room ? ` · ${fmtEGP(room.price_per_night)}/night` : ''}
+                  {room ? roomTypeLabel(room.type) : tr('Unknown')}
+                  {room ? ` · ${tr('{0}/night', fmtEGP(room.price_per_night))}` : ''}
                 </p>
               </div>
             </div>
@@ -110,11 +112,11 @@ function AgendaPreviewModal({
             {/* Dates */}
             <div className="grid grid-cols-2 gap-3">
               <div className="p-3.5 rounded-xl border" style={{ backgroundColor: 'rgba(16,185,129,0.05)', borderColor: 'rgba(16,185,129,0.15)' }}>
-                <p className="text-[10px] uppercase tracking-widest text-emerald-400/70 font-medium mb-1">Check-in</p>
+                <p className="text-[10px] uppercase tracking-widest text-emerald-400/70 font-medium mb-1">{tr('Check-in')}</p>
                 <p className="text-sm font-semibold text-white">{booking.start_date}</p>
               </div>
               <div className="p-3.5 rounded-xl border" style={{ backgroundColor: 'rgba(245,158,11,0.05)', borderColor: 'rgba(245,158,11,0.15)' }}>
-                <p className="text-[10px] uppercase tracking-widest text-amber-400/70 font-medium mb-1">Check-out</p>
+                <p className="text-[10px] uppercase tracking-widest text-amber-400/70 font-medium mb-1">{tr('Check-out')}</p>
                 <p className="text-sm font-semibold text-white">{booking.end_date}</p>
               </div>
             </div>
@@ -126,7 +128,7 @@ function AgendaPreviewModal({
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" />
                   </svg>
-                  {nights} night{nights !== 1 ? 's' : ''}
+                  {tr('{0} night{1}', nights, nights !== 1 ? 's' : '')}
                 </div>
                 {cost !== null && <p className="text-base font-bold text-white">{fmtEGP(cost)}</p>}
               </div>
@@ -135,7 +137,7 @@ function AgendaPreviewModal({
             {/* Contact */}
             {(booking.guest_email || booking.guest_phone) && (
               <div className="space-y-2">
-                <p className="text-[10px] uppercase tracking-widest text-white/25 font-medium">Contact</p>
+                <p className="text-[10px] uppercase tracking-widest text-white/25 font-medium">{tr('Contact')}</p>
                 {booking.guest_email && (
                   <div className="flex items-center gap-2.5 px-3 py-2.5 bg-white/[0.03] rounded-lg border border-white/[0.05]">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-white/30 shrink-0">
@@ -149,7 +151,7 @@ function AgendaPreviewModal({
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-white/30 shrink-0">
                       <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 8.63 19.79 19.79 0 012 0h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.09 7.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z" />
                     </svg>
-                    <span className="text-sm text-white/70">{booking.guest_phone}</span>
+                    <span className="text-sm text-white/70">{ltr(booking.guest_phone)}</span>
                   </div>
                 )}
               </div>
@@ -162,7 +164,7 @@ function AgendaPreviewModal({
               onClick={handleClose}
               className="w-full py-2.5 text-sm font-medium text-white/60 bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.07] rounded-xl transition-all"
             >
-              Close
+              {tr('Close')}
             </button>
           </div>
         </div>
@@ -192,7 +194,7 @@ export function TodayAgenda({
     const room = roomMap.get(b.room_id)
     return (
       <button
-        className="flex items-center gap-3 py-2.5 w-full text-left rounded-xl px-2 -mx-2 hover:bg-white/[0.04] transition-colors group cursor-pointer"
+        className="flex items-center gap-3 py-2.5 w-full text-start rounded-xl px-2 -mx-2 hover:bg-white/[0.04] transition-colors group cursor-pointer"
         onClick={() => setPreview(b)}
       >
         <div className="w-8 h-8 rounded-full bg-primary/20 border border-primary/25 flex items-center justify-center text-primary text-[11px] font-bold shrink-0">
@@ -203,7 +205,7 @@ export function TodayAgenda({
             {b.guest_name}
           </p>
           <p className="text-xs text-white/35">
-            {room ? `Room ${room.room_number}` : `Room ${b.room_id}`}
+            {room ? tr('Room {0}', room.room_number) : tr('Room {0}', b.room_id)}
             {room ? ` · ${roomTypeLabel(room.type)}` : ''}
           </p>
         </div>
@@ -213,10 +215,10 @@ export function TodayAgenda({
               ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
               : 'text-amber-400 bg-amber-500/10 border-amber-500/20'
           }`}>
-            {type === 'in' ? 'Check-in' : 'Check-out'}
+            {type === 'in' ? tr('Check-in') : tr('Check-out')}
           </span>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"
-            className="text-white/20 group-hover:text-white/50 transition-colors">
+            className="rtl:-scale-x-100 text-white/20 group-hover:text-white/50 transition-colors">
             <path d="M9 18l6-6-6-6" />
           </svg>
         </div>
@@ -239,9 +241,9 @@ export function TodayAgenda({
               </svg>
             </div>
             <div>
-              <p className="text-sm font-semibold text-white">Today's Agenda</p>
+              <p className="text-sm font-semibold text-white">{tr('Today\'s Agenda')}</p>
               <p className="text-[11px] text-white/30">
-                {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
+                {cairoNow().toLocaleDateString(locale('en-GB'), { weekday: 'long', day: 'numeric', month: 'long' })}
               </p>
             </div>
           </div>
@@ -250,11 +252,11 @@ export function TodayAgenda({
               <>
                 <div className="flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  <span className="text-xs text-white/40">{checkIns.length} in</span>
+                  <span className="text-xs text-white/40">{tr('{0} in', checkIns.length)}</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                  <span className="text-xs text-white/40">{checkOuts.length} out</span>
+                  <span className="text-xs text-white/40">{tr('{0} out', checkOuts.length)}</span>
                 </div>
               </>
             )}
@@ -280,8 +282,8 @@ export function TodayAgenda({
                   <polyline points="20 6 9 17 4 12" />
                 </svg>
               </div>
-              <p className="text-sm font-medium text-white/40">All clear today</p>
-              <p className="text-xs text-white/25 mt-0.5">No check-ins or check-outs scheduled</p>
+              <p className="text-sm font-medium text-white/40">{tr('All clear today')}</p>
+              <p className="text-xs text-white/25 mt-0.5">{tr('No check-ins or check-outs scheduled')}</p>
             </div>
           ) : (
             <div className="divide-y divide-white/[0.04]">

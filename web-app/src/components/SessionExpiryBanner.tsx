@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { endSession, getTokenExpiry } from '../lib/auth'
+import { tr } from '../lib/i18n'
 
 /** Show the warning this long before the token expires. */
 const WARN_BEFORE_MS = 10 * 60 * 1000
@@ -49,14 +50,13 @@ export default function SessionExpiryBanner() {
         <path d="M12 6v6l4 2" />
       </svg>
       <span className="flex-1 min-w-0">
-        Your session expires in {mins} minute{mins === 1 ? '' : 's'}. Sign in again to keep working without
-        losing unsaved changes.
+        {tr('Your session expires in {0} minute{1}. Sign in again to keep working without losing unsaved changes.', mins, mins === 1 ? '' : 's')}
       </span>
       <button
         onClick={() => endSession()}
         className="px-3 py-1 rounded-lg text-xs font-semibold border border-amber-500/40 hover:bg-amber-500/20 transition-colors"
       >
-        Sign in again
+        {tr('Sign in again')}
       </button>
     </div>
   )

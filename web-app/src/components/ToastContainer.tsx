@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNotifications } from '../contexts/NotificationContext'
 import type { AppNotification, NotificationType } from '../types/notifications'
+import { tr } from '../lib/i18n'
 
 const DURATION = 4500
 
@@ -140,12 +141,12 @@ function ToastItem({
     >
       {/* Left accent stripe */}
       <div
-        className="absolute left-0 inset-y-0 w-[3px] rounded-l-2xl"
+        className="absolute start-0 inset-y-0 w-[3px] rounded-s-2xl"
         style={{ backgroundColor: cfg.barColor }}
       />
 
       {/* Body */}
-      <div className="flex items-start gap-3 pl-4 pr-3 py-3.5">
+      <div className="flex items-start gap-3 ps-4 pe-3 py-3.5">
         {/* Icon */}
         <div
           className={`shrink-0 w-8 h-8 rounded-xl flex items-center justify-center border ${cfg.accentClass}`}
@@ -163,7 +164,7 @@ function ToastItem({
         <button
           onClick={close}
           className="shrink-0 mt-0.5 p-1 rounded-lg text-white/25 hover:text-white/60 hover:bg-white/[0.06] transition-colors"
-          aria-label="Dismiss"
+          aria-label={tr('Dismiss')}
         >
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
             <line x1="18" y1="6" x2="6" y2="18" />
@@ -173,7 +174,7 @@ function ToastItem({
       </div>
 
       {/* Progress bar */}
-      <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-white/[0.05]">
+      <div className="absolute bottom-0 start-0 end-0 h-[2px] bg-white/[0.05]">
         <div
           style={{
             height: '100%',
@@ -194,7 +195,7 @@ export default function ToastContainer() {
   if (toasts.length === 0) return null
 
   return (
-    <div className="fixed top-4 right-4 z-[200] flex flex-col gap-2 pointer-events-none">
+    <div className="fixed top-4 end-4 z-[200] flex flex-col gap-2 pointer-events-none">
       {toasts.map((toast) => (
         <div key={toast.id} className="pointer-events-auto">
           <ToastItem toast={toast} onClose={dismissToast} />

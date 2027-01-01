@@ -3,13 +3,15 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { clearToken, getToken, isTokenExpired, safeNextPath, saveToken, type LogoutReason } from '../../lib/auth'
 import { isStaff, landingPath } from '../../lib/permissions'
+import LanguageSwitch from '../../components/LanguageSwitch'
+import { tr, trServer } from '../../lib/i18n'
 
 const API = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 
 const REASON_NOTICE: Record<LogoutReason, string> = {
-  expired: 'Your session has expired. Please sign in again.',
-  not_staff: 'That account does not have staff access to the dashboard.',
-  disabled: 'This account has been deactivated. Ask a manager if you need access.',
+  expired: tr('Your session has expired. Please sign in again.'),
+  not_staff: tr('That account does not have staff access to the dashboard.'),
+  disabled: tr('This account has been deactivated. Ask a manager if you need access.'),
 }
 
 export default function Login() {
@@ -43,7 +45,7 @@ export default function Login() {
       if (!loginRes.ok) {
         const body = await loginRes.json().catch(() => null)
         const message: string | undefined = body?.detail?.message
-        setError(message && /deactivated/i.test(message) ? message : 'Invalid email or password')
+        setError(message && /deactivated/i.test(message) ? trServer(message) : tr('Invalid email or password'))
         return
       }
 
@@ -54,14 +56,14 @@ export default function Login() {
       })
 
       if (!meRes.ok) {
-        setError('Could not verify your account')
+        setError(tr('Could not verify your account'))
         return
       }
 
       const user = await meRes.json()
 
       if (!isStaff(user)) {
-        setError('You do not have staff access')
+        setError(tr('You do not have staff access'))
         return
       }
 
@@ -69,21 +71,21 @@ export default function Login() {
       queryClient.clear()
       navigate(safeNextPath(params.get('next')) ?? landingPath(user), { replace: true })
     } catch {
-      setError('Connection error. Please try again.')
+      setError(tr('Connection error. Please try again.'))
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="min-h-screen bg-[#f5f0eb] flex items-center justify-center px-4">
+    <div className="[color-scheme:light] min-h-screen bg-[#f5f0eb] flex items-center justify-center px-4">
       <div className="bg-[#ffffff] rounded-2xl shadow-md p-8 w-full max-w-md">
         <div className="flex items-center gap-3 mb-6">
           <img src="/ejust_logo.png" alt="E-JUST" className="h-10 w-10 rounded-lg" />
-          <span className="font-semibold text-lg text-gray-800">E-JUST Admin Portal</span>
+          <span className="font-semibold text-lg text-gray-800">{tr('E-JUST Admin Portal')}</span>
         </div>
 
-        <h1 className="text-2xl font-bold text-gray-900 mb-6">Staff Login</h1>
+        <h1 className="text-2xl font-bold text-gray-900 mb-6">{tr('Staff Login')}</h1>
 
         {notice && !error && (
           <p role="status" className="mb-4 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
@@ -93,26 +95,26 @@ export default function Login() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Email address</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{tr('Email address')}</label>
             <input
               type="email"
               required
               value={email}
               onChange={e => setEmail(e.target.value)}
               placeholder="admin@ejust.edu.eg"
-              className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[#8B2500]"
+              className="w-full bg-[#ffffff] text-gray-900 border border-gray-300 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[#8B2500]"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{tr('Password')}</label>
             <input
               type="password"
               required
               value={password}
               onChange={e => setPassword(e.target.value)}
-              placeholder="Password"
-              className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[#8B2500]"
+              placeholder={tr('Password')}
+              className="w-full bg-[#ffffff] text-gray-900 border border-gray-300 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-[#8B2500]"
             />
           </div>
 
@@ -125,9 +127,11 @@ export default function Login() {
             disabled={loading}
             className="w-full bg-[#8B2500] hover:bg-[#6d1c00] disabled:opacity-60 text-white font-semibold rounded-xl py-3 transition-colors"
           >
-            {loading ? 'Signing in…' : 'Sign In as Staff'}
+            {loading ? tr('Signing in…') : tr('Sign In as Staff')}
           </button>
         </form>
+
+        <LanguageSwitch className="flex gap-1 mt-6 p-1 rounded-xl bg-gray-100" on="bg-[#ffffff] text-gray-900 shadow-sm" off="text-gray-600 hover:text-gray-900" />
       </div>
     </div>
   )

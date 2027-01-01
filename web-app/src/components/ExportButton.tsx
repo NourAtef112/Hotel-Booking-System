@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { tr } from '../lib/i18n'
 
 const DownloadIcon = () => (
   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0">
@@ -23,7 +24,7 @@ const SpinnerIcon = () => (
 
 export default function ExportButton({
   onClick,
-  label = 'Export',
+  label = tr('Export'),
   variant = 'default',
 }: {
   onClick: () => void | Promise<void>
@@ -51,7 +52,7 @@ export default function ExportButton({
     return (
       <button
         onClick={handleClick}
-        title={isDone ? 'Exported!' : isLoading ? 'Exporting…' : label}
+        title={isDone ? tr('Exported!') : isLoading ? tr('Exporting…') : label}
         className={`
           flex items-center justify-center w-8 h-8 rounded-lg border transition-all duration-200
           ${isDone
@@ -80,8 +81,8 @@ export default function ExportButton({
         }
       `}
     >
-      {isDone    && <><CheckIcon />Exported!</>}
-      {isLoading && <><SpinnerIcon />Exporting…</>}
+      {isDone    && <><CheckIcon />{tr('Exported!')}</>}
+      {isLoading && <><SpinnerIcon />{tr('Exporting…')}</>}
       {!isDone && !isLoading && <><DownloadIcon />{label}</>}
     </button>
   )

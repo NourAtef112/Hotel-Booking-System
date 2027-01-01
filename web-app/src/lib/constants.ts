@@ -17,6 +17,7 @@ import type { PaymentMethod } from '../types/folio'
 import type { BookingStatus, FrontDeskAction, GuestFlag, HKStatus, RoomAvailability, RoomType } from '../types/admin'
 import type { Perm } from '../types/staff'
 import type { TaskKind, TaskStatus } from '../types/housekeeping'
+import { tr } from './i18n'
 
 // ── Booking statuses ──────────────────────────────────────────────────────────
 
@@ -33,14 +34,14 @@ export const ACTIVE_STATUSES: readonly BookingStatus[] = ['pending', 'confirmed'
 export const isActive = (s: BookingStatus): boolean => ACTIVE_STATUSES.includes(s)
 
 export const BOOKING_STATUS_LABEL: Record<BookingStatus, string> = {
-  pending: 'Pending',
-  confirmed: 'Confirmed',
-  checked_in: 'Checked in',
-  checked_out: 'Checked out',
-  no_show: 'No-show',
-  rejected: 'Rejected',
-  cancelled: 'Cancelled',
-  completed: 'Completed',
+  pending: tr('Pending'),
+  confirmed: tr('Confirmed'),
+  checked_in: tr('Checked in'),
+  checked_out: tr('Checked out'),
+  no_show: tr('No-show'),
+  rejected: tr('Rejected'),
+  cancelled: tr('Cancelled'),
+  completed: tr('Completed'),
 }
 
 /** Badge classes (background + text + border) for a status pill. */
@@ -73,19 +74,19 @@ export function canTransition(from: BookingStatus, to: BookingStatus): boolean {
 
 /** Button label + classes for the action that moves a booking *into* a status. */
 export const BOOKING_STATUS_ACTION: Record<BookingStatus, { label: string; cls: string }> = {
-  pending: { label: 'Mark Pending', cls: 'text-amber-400 bg-amber-500/10 border-amber-500/25 hover:bg-amber-500/20' },
-  confirmed: { label: 'Confirm', cls: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/25 hover:bg-emerald-500/20' },
-  checked_in: { label: 'Check in', cls: 'text-sky-300 bg-sky-500/10 border-sky-500/25 hover:bg-sky-500/20' },
-  checked_out: { label: 'Check out', cls: 'text-white/70 bg-white/[0.05] border-white/[0.12] hover:bg-white/[0.09]' },
-  no_show: { label: 'Mark no-show', cls: 'text-orange-300 bg-orange-500/10 border-orange-500/25 hover:bg-orange-500/20' },
-  rejected: { label: 'Reject', cls: 'text-rose-300 bg-rose-500/10 border-rose-500/25 hover:bg-rose-500/20' },
-  cancelled: { label: 'Cancel Booking', cls: 'text-red-400 bg-red-500/10 border-red-500/25 hover:bg-red-500/20' },
-  completed: { label: 'Mark Completed', cls: 'text-white/60 bg-white/[0.05] border-white/[0.10] hover:bg-white/[0.09]' },
+  pending: { label: tr('Mark Pending'), cls: 'text-amber-400 bg-amber-500/10 border-amber-500/25 hover:bg-amber-500/20' },
+  confirmed: { label: tr('Confirm'), cls: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/25 hover:bg-emerald-500/20' },
+  checked_in: { label: tr('Check in'), cls: 'text-sky-300 bg-sky-500/10 border-sky-500/25 hover:bg-sky-500/20' },
+  checked_out: { label: tr('Check out'), cls: 'text-white/70 bg-white/[0.05] border-white/[0.12] hover:bg-white/[0.09]' },
+  no_show: { label: tr('Mark no-show'), cls: 'text-orange-300 bg-orange-500/10 border-orange-500/25 hover:bg-orange-500/20' },
+  rejected: { label: tr('Reject'), cls: 'text-rose-300 bg-rose-500/10 border-rose-500/25 hover:bg-rose-500/20' },
+  cancelled: { label: tr('Cancel Booking'), cls: 'text-red-400 bg-red-500/10 border-red-500/25 hover:bg-red-500/20' },
+  completed: { label: tr('Mark Completed'), cls: 'text-white/60 bg-white/[0.05] border-white/[0.10] hover:bg-white/[0.09]' },
 }
 
 /** Options for a status filter dropdown ('' = all). */
 export const BOOKING_STATUS_OPTIONS: { value: string; label: string }[] = [
-  { value: '', label: 'All Statuses' },
+  { value: '', label: tr('All Statuses') },
   ...BOOKING_STATUSES.map((s) => ({ value: s, label: BOOKING_STATUS_LABEL[s] })),
 ]
 
@@ -94,10 +95,10 @@ export const BOOKING_STATUS_OPTIONS: { value: string; label: string }[] = [
 export const ROOM_TYPES: readonly RoomType[] = ['single', 'double', 'suite', 'vip_suite']
 
 export const ROOM_TYPE_LABEL: Record<RoomType, string> = {
-  single: 'Single',
-  double: 'Double',
-  suite: 'Suite',
-  vip_suite: 'VIP Suite',
+  single: tr('Single'),
+  double: tr('Double'),
+  suite: tr('Suite'),
+  vip_suite: tr('VIP Suite'),
 }
 
 /** Accent colour per room type (dots, chart bars, tints). */
@@ -157,9 +158,9 @@ export function bookingActions(status: BookingStatus): { status: BookingStatus; 
 export type PrintKind = 'registration' | 'confirmation' | 'receipt'
 
 export const PRINT_LABEL: Record<PrintKind, string> = {
-  registration: 'Registration card',
-  confirmation: 'Booking confirmation',
-  receipt: 'Receipt',
+  registration: tr('Registration card'),
+  confirmation: tr('Booking confirmation'),
+  receipt: tr('Receipt'),
 }
 
 /** The papers that make sense for a booking and that this person may see. */
@@ -178,8 +179,8 @@ export const GUEST_FLAGS: readonly GuestFlag[] = ['vip', 'faculty', 'do_not_rent
 
 export const GUEST_FLAG_LABEL: Record<GuestFlag, string> = {
   vip: 'VIP',
-  faculty: 'Faculty',
-  do_not_rent: 'Do not rent',
+  faculty: tr('Faculty'),
+  do_not_rent: tr('Do not rent'),
 }
 
 export const GUEST_FLAG_BADGE: Record<GuestFlag, string> = {
@@ -202,10 +203,10 @@ export const HK_STATUSES: readonly HKStatus[] = ['dirty', 'pickup', 'clean', 'in
 export const isReady = (s: HKStatus | undefined): boolean => s === undefined || s === 'clean' || s === 'inspected'
 
 export const HK_STATUS_LABEL: Record<HKStatus, string> = {
-  dirty: 'Dirty',
-  pickup: 'Pickup',
-  clean: 'Clean',
-  inspected: 'Inspected',
+  dirty: tr('Dirty'),
+  pickup: tr('Pickup'),
+  clean: tr('Clean'),
+  inspected: tr('Inspected'),
 }
 
 export const HK_STATUS_BADGE: Record<HKStatus, string> = {
@@ -217,48 +218,48 @@ export const HK_STATUS_BADGE: Record<HKStatus, string> = {
 
 /** The button that moves a room into a cleaning status. */
 export const HK_STATUS_ACTION: Record<HKStatus, string> = {
-  dirty: 'Mark dirty',
-  pickup: 'Needs pickup',
-  clean: 'Mark clean',
-  inspected: 'Inspected',
+  dirty: tr('Mark dirty'),
+  pickup: tr('Needs pickup'),
+  clean: tr('Mark clean'),
+  inspected: tr('Inspected'),
 }
 
 export const AVAILABILITY_LABEL: Record<RoomAvailability, string> = {
-  in_service: 'In service',
-  out_of_order: 'Out of order',
-  out_of_service: 'Out of service',
+  in_service: tr('In service'),
+  out_of_order: tr('Out of order'),
+  out_of_service: tr('Out of service'),
 }
 
 export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
-  cash: 'Cash',
-  bank_transfer: 'Bank transfer',
-  paymob: 'Paymob (card)',
+  cash: tr('Cash'),
+  bank_transfer: tr('Bank transfer'),
+  paymob: tr('Paymob (card)'),
 }
 
-export const TICKET_PRIORITY_LABEL: Record<TicketPriority, string> = { low: 'Low', normal: 'Normal', high: 'High', urgent: 'Urgent' }
+export const TICKET_PRIORITY_LABEL: Record<TicketPriority, string> = { low: tr('Low'), normal: tr('Normal'), high: tr('High'), urgent: tr('Urgent') }
 
 export const GUEST_MESSAGE_LABEL: Record<string, string> = {
-  received: 'Request received',
-  confirmed: 'Booking confirmed',
-  reminder: 'Reminder before arrival',
-  thanks: 'Thank you',
-  rejected: 'Request declined',
-  cancelled: 'Booking cancelled',
-  custom: 'Own text',
+  received: tr('Request received'),
+  confirmed: tr('Booking confirmed'),
+  reminder: tr('Reminder before arrival'),
+  thanks: tr('Thank you'),
+  rejected: tr('Request declined'),
+  cancelled: tr('Booking cancelled'),
+  custom: tr('Own text'),
 }
 
-export const GUEST_MESSAGE_STATUS_LABEL = { queued: 'Sending…', sent: 'Sent', failed: 'Not sent', opened: 'Opened in WhatsApp' }
+export const GUEST_MESSAGE_STATUS_LABEL = { queued: tr('Sending…'), sent: tr('Sent'), failed: tr('Not sent'), opened: tr('Opened in WhatsApp') }
 
 export const TASK_KIND_LABEL: Record<TaskKind, string> = {
-  departure: 'Departure clean',
-  stayover: 'Stay-over clean',
-  pickup: 'Pickup',
-  inspection: 'Inspection',
+  departure: tr('Departure clean'),
+  stayover: tr('Stay-over clean'),
+  pickup: tr('Pickup'),
+  inspection: tr('Inspection'),
 }
 
 export const TASK_STATUS_LABEL: Record<TaskStatus, string> = {
-  open: 'To do',
-  in_progress: 'In progress',
-  done: 'Done',
-  cancelled: 'Cancelled',
+  open: tr('To do'),
+  in_progress: tr('In progress'),
+  done: tr('Done'),
+  cancelled: tr('Cancelled'),
 }

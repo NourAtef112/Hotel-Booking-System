@@ -9,11 +9,12 @@ import {
   PRINT_LABEL, roomTypeText, roomTypeLabel,
 } from '../../lib/constants'
 import type { Booking, FrontDeskAction, Room } from '../../types/admin'
+import { locale, tr } from '../../lib/i18n'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function fmtDay(iso: string, withWeekday = false): string {
-  return new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', {
+  return new Date(iso + 'T00:00:00').toLocaleDateString(locale('en-GB'), {
     weekday: withWeekday ? 'long' : undefined, day: 'numeric', month: 'short', year: withWeekday ? 'numeric' : undefined,
   })
 }
@@ -73,7 +74,7 @@ function BookingRow({ booking, room, actions, note }: {
       data-testid={`fd-row-${booking.id}`}>
       <div className="w-14 shrink-0">
         <p className="text-base font-semibold text-white leading-none">{room?.room_number ?? `#${booking.room_id}`}</p>
-        <p className="text-[10px] mt-1 font-medium" style={{ color: room ? roomTypeText(room.type) : undefined }}>{room ? roomTypeLabel(room.type) : 'Room'}</p>
+        <p className="text-[10px] mt-1 font-medium" style={{ color: room ? roomTypeText(room.type) : undefined }}>{room ? roomTypeLabel(room.type) : tr('Room')}</p>
         {room?.availability && room.availability !== 'in_service' ? (
           <p className="text-[10px] mt-1 font-semibold text-red-300" data-testid="room-hk">{AVAILABILITY_LABEL[room.availability]}</p>
         ) : room?.hk_status && booking.status !== 'checked_in' && booking.status !== 'checked_out' && (
@@ -86,8 +87,7 @@ function BookingRow({ booking, room, actions, note }: {
       <div className="flex-1 min-w-[10rem]">
         <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-white/90">{booking.guest_name}<GuestFlags flags={booking.guest_flags} /></p>
         <p className="text-[11px] text-white/35">
-          #{booking.id} · {fmtDay(booking.start_date)} → {fmtDay(booking.end_date)} · {n} night{n === 1 ? '' : 's'}
-          {booking.guest_phone ? ` · ${booking.guest_phone}` : ''}
+          {tr('#{0} · {1} → {2} · {3} night{4}{5}', booking.id, fmtDay(booking.start_date), fmtDay(booking.end_date), n, n === 1 ? '' : 's', booking.guest_phone ? ` · ${booking.guest_phone}` : '')}
           {canPrint && booking.status === 'confirmed' && (
             <> · <a href={`/admin/print/registration/${booking.id}`} target="_blank" rel="noopener"
               className="underline underline-offset-2 decoration-white/20 hover:text-white">{PRINT_LABEL.registration}</a></>
@@ -103,7 +103,7 @@ function BookingRow({ booking, room, actions, note }: {
           {actions.map((a) => (
             <button key={a.action} disabled={busy} onClick={() => click(a)}
               className={`${BTN} ${ACTION_STYLE[a.action]} ${armed === a.action ? 'ring-1 ring-current' : ''}`}>
-              {busy && run.variables?.action === a.action ? 'Saving…' : armed === a.action ? a.confirm : a.label}
+              {busy && run.variables?.action === a.action ? tr('Saving…') : armed === a.action ? a.confirm : a.label}
             </button>
           ))}
         </div>
@@ -112,13 +112,13 @@ function BookingRow({ booking, room, actions, note }: {
         <div className="basis-full flex flex-wrap items-center gap-2 text-[11px] text-amber-300" role="alert">
           {getErrorMessage(run.error)}
           {run.variables.action === 'check-out' && (
-            <Link to={`/admin/bookings?open=${booking.id}`} className={`${BTN} ${ACTION_STYLE['check-in']}`}>Take payment</Link>
+            <Link to={`/admin/bookings?open=${booking.id}`} className={`${BTN} ${ACTION_STYLE['check-in']}`}>{tr('Take payment')}</Link>
           )}
           <button disabled={busy} className={`${BTN} ${ACTION_STYLE[run.variables.action]}`}
             onClick={() => run.mutate({ id: booking.id, action: run.variables!.action, anyway: true })}>
-            {run.variables.action === 'check-out' ? 'Check out anyway' : 'Check in anyway'}
+            {run.variables.action === 'check-out' ? tr('Check out anyway') : tr('Check in anyway')}
           </button>
-          <button className={`${BTN} text-white/50 border-transparent`} onClick={() => run.reset()}>Not now</button>
+          <button className={`${BTN} text-white/50 border-transparent`} onClick={() => run.reset()}>{tr('Not now')}</button>
         </div>
       ) : run.isError && (
         <p className="basis-full text-[11px] text-red-400" role="alert">{getErrorMessage(run.error)}</p>
@@ -142,7 +142,7 @@ function Section({ id, title, hint, count, children }: {
         <span className="text-xs text-white/40 font-medium">{count}</span>
       </header>
       {count === 0
-        ? <p className="px-5 py-8 text-center text-xs text-white/25">Nobody here.</p>
+        ? <p className="px-5 py-8 text-center text-xs text-white/25">{tr('Nobody here.')}</p>
         : <ul>{children}</ul>}
     </section>
   )
@@ -177,7 +177,7 @@ export default function FrontDesk() {
     return <div className="space-y-6"><div className="glass rounded-2xl h-28 animate-pulse" /><div className="glass rounded-2xl h-72 animate-pulse" /></div>
   }
   if (isError || !data) {
-    return <p className="text-sm text-red-400" role="alert">{getErrorMessage(error, "Could not load today's front desk.")}</p>
+    return <p className="text-sm text-red-400" role="alert">{getErrorMessage(error, tr('Could not load today\'s front desk.'))}</p>
   }
 
   const today = data.date
@@ -191,71 +191,71 @@ export default function FrontDesk() {
   const overdue = data.departures.filter((b) => b.status === 'checked_in' && b.end_date < today).length
 
   const act = (list: RowAction[]) => (canAct ? list : [])
-  const checkIn: RowAction = { action: 'check-in', label: 'Check in' }
-  const noShow: RowAction = { action: 'no-show', label: 'No-show', confirm: 'Confirm no-show?' }
+  const checkIn: RowAction = { action: 'check-in', label: tr('Check in') }
+  const noShow: RowAction = { action: 'no-show', label: tr('No-show'), confirm: tr('Confirm no-show?') }
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[11px] uppercase tracking-widest text-white/30 font-medium mb-1">Operations</p>
-          <h1 className="text-2xl font-semibold text-white tracking-tight">Front Desk</h1>
+          <p className="text-[11px] uppercase tracking-widest text-white/30 font-medium mb-1">{tr('Operations')}</p>
+          <h1 className="text-2xl font-semibold text-white tracking-tight">{tr('Front Desk')}</h1>
           <p className="text-xs text-white/40 mt-1" data-testid="fd-date">{fmtDay(today, true)}</p>
         </div>
         <div className="flex items-center gap-3">
           <span className="text-[11px] text-white/25">
-            {isFetching ? 'Refreshing…' : `Updated ${new Date(dataUpdatedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`}
+            {isFetching ? tr('Refreshing…') : tr('Updated {0}', new Date(dataUpdatedAt).toLocaleTimeString(locale('en-GB'), { hour: '2-digit', minute: '2-digit' }))}
           </span>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Guest, room, phone…" aria-label="Search"
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Guest, room, phone…')} aria-label={tr('Search')}
             className="bg-white/[0.04] border border-white/[0.08] rounded-xl px-3 py-2 text-sm text-white placeholder-white/25 focus:outline-none focus:border-primary/50 w-56" />
         </div>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4" data-testid="fd-tiles">
-        <Tile label="Arrivals" value={arrivalsLeft} sub={`of ${data.arrivals.length} due today`} accent="text-sky-300" />
-        <Tile label="Departures" value={departuresLeft} sub={overdue ? `${overdue} overdue` : `of ${data.departures.length} due out`} accent={overdue ? 'text-orange-300' : 'text-white'} />
-        <Tile label="In house" value={data.in_house.length} sub="guests checked in" accent="text-emerald-400" />
-        <Tile label="Not arrived" value={data.not_arrived.length} sub="arrival date passed" accent={data.not_arrived.length ? 'text-orange-300' : 'text-white/60'} />
+        <Tile label={tr('Arrivals')} value={arrivalsLeft} sub={tr('of {0} due today', data.arrivals.length)} accent="text-sky-300" />
+        <Tile label={tr('Departures')} value={departuresLeft} sub={overdue ? tr('{0} overdue', overdue) : tr('of {0} due out', data.departures.length)} accent={overdue ? 'text-orange-300' : 'text-white'} />
+        <Tile label={tr('In house')} value={data.in_house.length} sub={tr('guests checked in')} accent="text-emerald-400" />
+        <Tile label={tr('Not arrived')} value={data.not_arrived.length} sub={tr('arrival date passed')} accent={data.not_arrived.length ? 'text-orange-300' : 'text-white/60'} />
       </div>
 
       {!canAct && (
-        <p className="text-xs text-white/35">You can see today's lists, but checking guests in or out needs the front desk role.</p>
+        <p className="text-xs text-white/35">{tr('You can see today\'s lists, but checking guests in or out needs the front desk role.')}</p>
       )}
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        <Section id="arrivals" title="Arrivals" hint="Due in today" count={arrivals.length}>
+        <Section id="arrivals" title={tr('Arrivals')} hint={tr('Due in today')} count={arrivals.length}>
           {arrivals.map((b) => (
             <BookingRow key={b.id} booking={b} room={roomMap.get(b.room_id)}
-              note={b.status === 'pending' ? { text: 'Confirm the booking first', cls: 'text-amber-400/80' } : undefined}
+              note={b.status === 'pending' ? { text: tr('Confirm the booking first'), cls: 'text-amber-400/80' } : undefined}
               actions={b.status === 'confirmed' ? act([checkIn, noShow]) : []} />
           ))}
         </Section>
 
-        <Section id="departures" title="Departures" hint="Due out today, or overdue" count={departures.length}>
+        <Section id="departures" title={tr('Departures')} hint={tr('Due out today, or overdue')} count={departures.length}>
           {departures.map((b) => (
             <BookingRow key={b.id} booking={b} room={roomMap.get(b.room_id)}
-              note={b.status === 'checked_in' && b.end_date < today ? { text: `Overdue since ${fmtDay(b.end_date)}`, cls: 'text-orange-300' } : undefined}
-              actions={b.status === 'checked_in' ? act([{ action: 'check-out', label: 'Check out' }]) : []} />
+              note={b.status === 'checked_in' && b.end_date < today ? { text: tr('Overdue since {0}', fmtDay(b.end_date)), cls: 'text-orange-300' } : undefined}
+              actions={b.status === 'checked_in' ? act([{ action: 'check-out', label: tr('Check out') }]) : []} />
           ))}
         </Section>
 
-        <Section id="in-house" title="In house" hint="Checked in now" count={inHouse.length}>
+        <Section id="in-house" title={tr('In house')} hint={tr('Checked in now')} count={inHouse.length}>
           {inHouse.map((b) => {
             const early = b.end_date > today
             return (
               <BookingRow key={b.id} booking={b} room={roomMap.get(b.room_id)}
-                note={early ? { text: `Leaves ${fmtDay(b.end_date)}`, cls: 'text-white/35' } : undefined}
+                note={early ? { text: tr('Leaves {0}', fmtDay(b.end_date)), cls: 'text-white/35' } : undefined}
                 actions={act([early
-                  ? { action: 'check-out', label: 'Check out early', confirm: 'Free the remaining nights?' }
-                  : { action: 'check-out', label: 'Check out' }])} />
+                  ? { action: 'check-out', label: tr('Check out early'), confirm: tr('Free the remaining nights?') }
+                  : { action: 'check-out', label: tr('Check out') }])} />
             )
           })}
         </Section>
 
-        <Section id="not-arrived" title="Not arrived" hint="Confirmed, arrival date passed, never checked in" count={notArrived.length}>
+        <Section id="not-arrived" title={tr('Not arrived')} hint={tr('Confirmed, arrival date passed, never checked in')} count={notArrived.length}>
           {notArrived.map((b) => (
             <BookingRow key={b.id} booking={b} room={roomMap.get(b.room_id)}
-              note={{ text: `Was due ${fmtDay(b.start_date)}`, cls: 'text-orange-300/80' }}
+              note={{ text: tr('Was due {0}', fmtDay(b.start_date)), cls: 'text-orange-300/80' }}
               actions={act(b.end_date > today ? [checkIn, noShow] : [noShow])} />
           ))}
         </Section>

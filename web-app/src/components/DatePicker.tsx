@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useAnchoredPanel } from '../hooks/useAnchoredPanel'
+import { locale, tr } from '../lib/i18n'
+import { cairoNow } from '../lib/dates'
 
-const DAYS_SHORT = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
+const DAYS_SHORT = [tr('Su'), tr('Mo'), tr('Tu'), tr('We'), tr('Th'), tr('Fr'), tr('Sa')]
 const MONTHS = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
+  tr('January'), tr('February'), tr('March'), tr('April'), tr('May'), tr('June'),
+  tr('July'), tr('August'), tr('September'), tr('October'), tr('November'), tr('December'),
 ]
 
 interface DatePickerProps {
@@ -36,13 +38,13 @@ function toYMD(year: number, month: number, day: number): string {
 function formatDisplay(str: string): string {
   const d = parseLocal(str)
   if (!d) return ''
-  return d.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
+  return d.toLocaleDateString(locale('en-US'), { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 export default function DatePicker({
   value,
   onChange,
-  placeholder = 'Select date',
+  placeholder = tr('Select date'),
   min,
   max,
   className = '',
@@ -55,7 +57,7 @@ export default function DatePicker({
   const { anchor, panel, style } = useAnchoredPanel(open, () => setOpen(false), 420)
   const sm = size === 'sm'
 
-  const today = new Date()
+  const today = cairoNow()
   const selected = parseLocal(value)
   const minDate = parseLocal(min ?? '')
   const maxDate = parseLocal(max ?? '')
@@ -125,11 +127,11 @@ export default function DatePicker({
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={ariaLabel ? `${ariaLabel}: ${value ? formatDisplay(value) : 'not set'}` : undefined}
+        aria-label={ariaLabel ? `${ariaLabel}: ${value ? formatDisplay(value) : tr('not set')}` : undefined}
         onClick={() => setOpen(p => !p)}
         className={`
           flex items-center w-full h-full
-          border transition-all duration-200 text-left whitespace-nowrap
+          border transition-all duration-200 text-start whitespace-nowrap
           focus:outline-none focus-visible:border-primary/50
           disabled:opacity-50 disabled:cursor-not-allowed
           ${sm ? 'gap-2 rounded-lg px-3 py-1.5 text-xs' : 'gap-2.5 rounded-xl px-4 py-2.5 text-sm'}
@@ -161,10 +163,10 @@ export default function DatePicker({
           <button
             type="button"
             onClick={prevMonth}
-            aria-label="Previous month"
+            aria-label={tr('Previous month')}
             className="w-7 h-7 rounded-lg flex items-center justify-center text-white/30 hover:text-white hover:bg-white/[0.07] transition-all"
           >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+            <svg className="rtl:-scale-x-100" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <path d="M15 18l-6-6 6-6"/>
             </svg>
           </button>
@@ -176,10 +178,10 @@ export default function DatePicker({
           <button
             type="button"
             onClick={nextMonth}
-            aria-label="Next month"
+            aria-label={tr('Next month')}
             className="w-7 h-7 rounded-lg flex items-center justify-center text-white/30 hover:text-white hover:bg-white/[0.07] transition-all"
           >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+            <svg className="rtl:-scale-x-100" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <path d="M9 18l6-6-6-6"/>
             </svg>
           </button>
@@ -242,7 +244,7 @@ export default function DatePicker({
             onClick={() => pick('')}
             className="text-xs text-white/25 hover:text-red-400 transition-colors"
           >
-            Clear
+            {tr('Clear')}
           </button>
         </div>
       </div>,

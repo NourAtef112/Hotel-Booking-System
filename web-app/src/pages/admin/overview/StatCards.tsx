@@ -48,14 +48,14 @@ export function StatCard({
       style={{ animation: `slideUp 0.55s cubic-bezier(0.16,1,0.3,1) ${delay}ms both` }}
     >
       {/* Subtle corner glow */}
-      <div className="absolute -top-6 -right-6 w-20 h-20 rounded-full blur-2xl opacity-20"
+      <div className="absolute -top-6 -end-6 w-20 h-20 rounded-full blur-2xl opacity-20"
         style={{ background: accentBg ? undefined : 'rgba(255,255,255,0.04)' }} />
 
       <p className="text-[11px] text-white/35 uppercase tracking-wider font-medium mb-3 relative z-10">{label}</p>
       {loading
         ? <div className="h-9 w-20 bg-white/[0.06] rounded-lg animate-pulse" />
         : (
-          <p className={`text-4xl font-bold tracking-tight relative z-10 ${accent}`}>
+          <p className={`text-4xl rtl:text-3xl font-bold tracking-tight relative z-10 ${accent}`}>
             {count.toLocaleString('en-EG')}{suffix}
           </p>
         )
@@ -110,7 +110,7 @@ export function RevenueCard({
       {loading
         ? <div className="h-9 w-36 bg-white/[0.06] rounded-lg animate-pulse" />
         : (
-          <p className={`text-4xl font-bold tracking-tight relative z-10 ${accent}`}>
+          <p className={`text-4xl rtl:text-3xl font-bold tracking-tight relative z-10 ${accent}`}>
             {fmtEGP(count)}
           </p>
         )

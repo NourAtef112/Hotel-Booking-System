@@ -9,6 +9,7 @@ import { fmtEGP, initials } from '../../lib/format'
 import { getErrorMessage } from '../../lib/apiClient'
 import { GUEST_FLAGS, GUEST_FLAG_LABEL } from '../../lib/constants'
 import type { GuestDetail, GuestShow, GuestSort, GuestSummary, Room } from '../../types/admin'
+import { ltr, tr } from '../../lib/i18n'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -45,7 +46,7 @@ function GuestCard({
         type="button"
         onClick={onToggle}
         aria-expanded={expanded}
-        className="w-full flex items-center gap-4 px-5 py-4 text-left hover:bg-white/[0.02] transition-colors"
+        className="w-full flex items-center gap-4 px-5 py-4 text-start hover:bg-white/[0.02] transition-colors"
       >
         {/* Avatar */}
         <div className="w-11 h-11 rounded-2xl flex items-center justify-center text-sm font-bold shrink-0" style={avatarStyle}>
@@ -60,7 +61,7 @@ function GuestCard({
               <span className="text-[11px] text-white/35 truncate">{guest.email}</span>
             )}
             {guest.phone && (
-              <span className="text-[11px] text-white/25 shrink-0">{guest.phone}</span>
+              <span className="text-[11px] text-white/25 shrink-0">{ltr(guest.phone)}</span>
             )}
           </div>
         </div>
@@ -69,22 +70,22 @@ function GuestCard({
         <div className="hidden sm:flex items-center gap-6 shrink-0">
           <div className="text-center">
             <p className="text-sm font-semibold text-white">{guest.stays}</p>
-            <p className="text-[10px] text-white/30 uppercase tracking-wider">Stays</p>
+            <p className="text-[10px] text-white/30 uppercase tracking-wider">{tr('Stays')}</p>
           </div>
           <div className="w-px h-8 bg-white/[0.06]" />
           <div className="text-center">
             <p className="text-sm font-semibold text-white">{guest.nights}</p>
-            <p className="text-[10px] text-white/30 uppercase tracking-wider">Nights</p>
+            <p className="text-[10px] text-white/30 uppercase tracking-wider">{tr('Nights')}</p>
           </div>
           <div className="w-px h-8 bg-white/[0.06]" />
           <div className="text-center">
             <p className="text-sm font-semibold text-emerald-400">{fmtEGP(guest.spent)}</p>
-            <p className="text-[10px] text-white/30 uppercase tracking-wider">Spent</p>
+            <p className="text-[10px] text-white/30 uppercase tracking-wider">{tr('Spent')}</p>
           </div>
           <div className="w-px h-8 bg-white/[0.06]" />
           <div className="text-center">
             <p className="text-sm font-semibold text-white">{guest.last_visit ?? '—'}</p>
-            <p className="text-[10px] text-white/30 uppercase tracking-wider">Last Visit</p>
+            <p className="text-[10px] text-white/30 uppercase tracking-wider">{tr('Last Visit')}</p>
           </div>
         </div>
 
@@ -92,18 +93,18 @@ function GuestCard({
         <div className="flex items-center gap-1.5 shrink-0">
           {guest.confirmed > 0 && (
             <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-              {guest.confirmed} confirmed
+              {tr('{0} confirmed', guest.confirmed)}
             </span>
           )}
           {guest.pending > 0 && (
             <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
-              {guest.pending} pending
+              {tr('{0} pending', guest.pending)}
             </span>
           )}
         </div>
 
         {/* Chevron */}
-        <div className={`ml-1 shrink-0 text-white/25 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`}>
+        <div className={`ms-1 shrink-0 text-white/25 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
             <polyline points="6 9 12 15 18 9" />
           </svg>
@@ -118,17 +119,17 @@ function GuestCard({
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 const SORT_BUTTONS: { key: GuestSort; label: string }[] = [
-  { key: 'last_visit', label: 'Last Visit' },
-  { key: 'stays',      label: 'Stays' },
-  { key: 'nights',     label: 'Nights' },
-  { key: 'spent',      label: 'Spent' },
-  { key: 'name',       label: 'Name' },
+  { key: 'last_visit', label: tr('Last Visit') },
+  { key: 'stays',      label: tr('Stays') },
+  { key: 'nights',     label: tr('Nights') },
+  { key: 'spent',      label: tr('Spent') },
+  { key: 'name',       label: tr('Name') },
 ]
 
 const SHOW_OPTIONS: { value: '' | GuestShow; label: string }[] = [
-  { value: '', label: 'All guests' },
+  { value: '', label: tr('All guests') },
   ...GUEST_FLAGS.map((f) => ({ value: f, label: GUEST_FLAG_LABEL[f] })),
-  { value: 'duplicates', label: 'Possible duplicates' },
+  { value: 'duplicates', label: tr('Possible duplicates') },
 ]
 
 export default function Guests() {
@@ -182,25 +183,25 @@ export default function Guests() {
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[11px] uppercase tracking-widest text-white/30 font-medium mb-1">Directory</p>
-          <h1 className="text-2xl font-semibold text-white tracking-tight">Guests</h1>
+          <p className="text-[11px] uppercase tracking-widest text-white/30 font-medium mb-1">{tr('Directory')}</p>
+          <h1 className="text-2xl font-semibold text-white tracking-tight">{tr('Guests')}</h1>
         </div>
 
         {data && (
           <div className="flex items-center gap-3 glass px-4 py-2 rounded-xl">
             <div className="text-center">
               <p className="text-lg font-semibold text-white">{data.totals.guests}</p>
-              <p className="text-[10px] text-white/30 uppercase tracking-wider">Unique Guests</p>
+              <p className="text-[10px] text-white/30 uppercase tracking-wider">{tr('Unique Guests')}</p>
             </div>
             <div className="w-px h-8 bg-white/[0.07]" />
             <div className="text-center">
               <p className="text-lg font-semibold text-white">{data.totals.stays}</p>
-              <p className="text-[10px] text-white/30 uppercase tracking-wider">Total Stays</p>
+              <p className="text-[10px] text-white/30 uppercase tracking-wider">{tr('Total Stays')}</p>
             </div>
             <div className="w-px h-8 bg-white/[0.07]" />
             <div className="text-center">
               <p className="text-lg font-semibold text-emerald-400">{fmtEGP(data.totals.revenue)}</p>
-              <p className="text-[10px] text-white/30 uppercase tracking-wider">Total Revenue</p>
+              <p className="text-[10px] text-white/30 uppercase tracking-wider">{tr('Total Revenue')}</p>
             </div>
           </div>
         )}
@@ -211,25 +212,25 @@ export default function Guests() {
         {/* Search */}
         <div className="relative flex-1 min-w-[220px] max-w-sm">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/25 pointer-events-none">
+            className="absolute start-3.5 top-1/2 -translate-y-1/2 text-white/25 pointer-events-none">
             <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
           </svg>
           <input
             type="text"
-            placeholder="Search name, email, phone or ID…"
-            aria-label="Search guests"
+            placeholder={tr('Search name, email, phone or ID…')}
+            aria-label={tr('Search guests')}
             value={search}
             maxLength={100}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl pl-9 pr-4 py-2.5 text-sm text-white placeholder-white/20 focus:outline-none focus:border-primary/50 focus:bg-white/[0.06] transition-all"
+            className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl ps-9 pe-4 py-2.5 text-sm text-white placeholder-white/20 focus:outline-none focus:border-primary/50 focus:bg-white/[0.06] transition-all"
           />
         </div>
 
-        <CustomSelect className="w-52" ariaLabel="Show" value={show} options={SHOW_OPTIONS} onChange={(v) => setShow(v as '' | GuestShow)} />
+        <CustomSelect className="w-52" ariaLabel={tr('Show')} value={show} options={SHOW_OPTIONS} onChange={(v) => setShow(v as '' | GuestShow)} />
 
         {/* Sort buttons */}
         <div className="flex items-center gap-1 glass px-2 py-1.5 rounded-xl">
-          <span className="text-[10px] text-white/25 px-1 mr-1 uppercase tracking-wider">Sort</span>
+          <span className="text-[10px] text-white/25 px-1 me-1 uppercase tracking-wider">{tr('Sort')}</span>
           {SORT_BUTTONS.map(({ key, label }) => (
             <button
               key={key}
@@ -268,7 +269,7 @@ export default function Guests() {
         </div>
       ) : isError ? (
         <div className="flex flex-col items-center justify-center py-24 glass rounded-2xl gap-3">
-          <p className="text-sm text-red-400" role="alert">{getErrorMessage(error, 'Could not load guests.')}</p>
+          <p className="text-sm text-red-400" role="alert">{getErrorMessage(error, tr('Could not load guests.'))}</p>
         </div>
       ) : items.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-24 glass rounded-2xl gap-3">
@@ -277,11 +278,11 @@ export default function Guests() {
             <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/>
           </svg>
           <p className="text-sm text-white/25">
-            {q || show ? 'No guests match your search or filter' : 'No guest data yet — bookings will appear here'}
+            {q || show ? tr('No guests match your search or filter') : tr('No guest data yet — bookings will appear here')}
           </p>
           {(search || show) && (
             <button onClick={() => { setSearch(''); setShow('') }} className="text-xs text-primary/70 hover:text-primary transition-colors">
-              Show all guests
+              {tr('Show all guests')}
             </button>
           )}
         </div>
@@ -301,16 +302,16 @@ export default function Guests() {
             {pageCount > 1 && (
               <button type="button" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1}
                 className="px-3 py-1 rounded-lg text-[11px] text-white/50 hover:text-white bg-white/[0.04] disabled:opacity-30 transition-all">
-                Previous
+                {tr('Previous')}
               </button>
             )}
             <p className="text-center text-xs text-white/20">
-              Showing {firstShown}–{lastShown} of {total} guests
+              {tr('Showing {0}–{1} of {2} guests', firstShown, lastShown, total)}
             </p>
             {pageCount > 1 && (
               <button type="button" onClick={() => setPage(p => Math.min(pageCount, p + 1))} disabled={page >= pageCount}
                 className="px-3 py-1 rounded-lg text-[11px] text-white/50 hover:text-white bg-white/[0.04] disabled:opacity-30 transition-all">
-                Next
+                {tr('Next')}
               </button>
             )}
           </div>

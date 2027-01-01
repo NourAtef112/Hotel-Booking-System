@@ -1,4 +1,5 @@
 import type { BookingStatus } from '../../../types/admin'
+import { tr } from '../../../lib/i18n'
 
 export default function StatusFlowBar({ status }: { status: BookingStatus }) {
   const isCancelled = status === 'cancelled' || status === 'rejected' || status === 'no_show'
@@ -8,12 +9,12 @@ export default function StatusFlowBar({ status }: { status: BookingStatus }) {
   const currentIdx = isCancelled ? -1 : order.indexOf(shownAs as typeof order[number])
 
   const STEP = {
-    pending:     { label: 'Pending',   activeColor: 'var(--amber-400)' },
-    confirmed:   { label: 'Confirmed', activeColor: 'var(--emerald-400)' },
-    checked_in:  { label: 'Checked in', activeColor: 'var(--sky-400)' },
-    checked_out: { label: status === 'completed' ? 'Completed' : 'Checked out', activeColor: 'var(--ink)' },
+    pending:     { label: tr('Pending'),   activeColor: 'var(--amber-400)' },
+    confirmed:   { label: tr('Confirmed'), activeColor: 'var(--emerald-400)' },
+    checked_in:  { label: tr('Checked in'), activeColor: 'var(--sky-400)' },
+    checked_out: { label: status === 'completed' ? tr('Completed') : tr('Checked out'), activeColor: 'var(--ink)' },
   }
-  const endedAs = status === 'no_show' ? 'Guest did not arrive (no-show)' : status === 'rejected' ? 'Booking rejected' : 'Booking cancelled'
+  const endedAs = status === 'no_show' ? tr('Guest did not arrive (no-show)') : status === 'rejected' ? tr('Booking rejected') : tr('Booking cancelled')
 
   return (
     <div className="space-y-3">

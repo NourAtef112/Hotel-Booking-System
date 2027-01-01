@@ -10,6 +10,7 @@ import type { HKTaskCreate, HKTaskUpdate, RoomBlockCreate, RoomBlockUpdate } fro
 import type { BlockDates, TicketCreate, TicketUpdate } from '../types/maintenance'
 import type { MessageCreate } from '../types/guestMessages'
 import type { SearchResults } from '../types/search'
+import { tr } from '../lib/i18n'
 
 const ROOMS_KEY = ['admin', 'rooms'] as const
 const BOOKINGS_KEY = ['admin', 'bookings'] as const
@@ -254,7 +255,7 @@ export function useUpdateRoom() {
 
     onError: (err, _vars, ctx) => {
       qc.setQueryData(ROOMS_KEY, ctx?.snapshot)
-      showError('Room not updated', getErrorMessage(err))
+      showError(tr('Room not updated'), getErrorMessage(err))
     },
 
     onSettled: () => {
@@ -279,7 +280,7 @@ export function useDeleteRoom() {
 
     onError: (err, _vars, ctx) => {
       qc.setQueryData(ROOMS_KEY, ctx?.snapshot)
-      showError('Room not deleted', getErrorMessage(err))
+      showError(tr('Room not deleted'), getErrorMessage(err))
     },
 
     onSettled: () => {
@@ -310,7 +311,7 @@ export function useFrontDeskAction() {
 
     onError: (err, { id }) => {
       // The caller asks those itself.
-      if (!asksFirst(err)) showError(`Booking #${id} not updated`, getErrorMessage(err))
+      if (!asksFirst(err)) showError(tr('Booking #{0} not updated', id), getErrorMessage(err))
     },
 
     onSettled: () => {
@@ -340,7 +341,7 @@ export function useUpdateBookingStatus() {
 
     onError: (err, { id }, ctx) => {
       ctx?.undo()
-      showError(`Booking #${id} not updated`, getErrorMessage(err))
+      showError(tr('Booking #{0} not updated', id), getErrorMessage(err))
     },
 
     onSettled: () => {
@@ -380,7 +381,7 @@ export function useHousekeepingChange() {
         case 'newTask': return adminApi.createHKTask(c.data)
       }
     },
-    onError: (err) => showError('Not saved', getErrorMessage(err)),
+    onError: (err) => showError(tr('Not saved'), getErrorMessage(err)),
     onSettled: () => {
       qc.invalidateQueries({ queryKey: HK_KEY })
       qc.invalidateQueries({ queryKey: ROOMS_KEY })
@@ -544,7 +545,7 @@ export function useMoveBooking() {
   return useMutation({
     mutationFn: ({ id, ...data }: { id: number; start_date: string; end_date: string; room_id: number }) =>
       adminApi.updateBooking(id, data).then((r) => r.data),
-    onError: (err, { id }) => showError(`Booking #${id} not moved`, getErrorMessage(err)),
+    onError: (err, { id }) => showError(tr('Booking #{0} not moved', id), getErrorMessage(err)),
     onSettled: () => {
       qc.invalidateQueries({ queryKey: BOOKINGS_KEY })
       qc.invalidateQueries({ queryKey: GUESTS_KEY })

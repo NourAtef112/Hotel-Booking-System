@@ -1,6 +1,8 @@
 import type ExcelJS from 'exceljs'
 import { BOOKING_STATUS_LABEL, roomTypeLabel } from './constants'
 import type { BookingStatus } from '../types/admin'
+import { isArabic, tr } from './i18n'
+import { cairoNow, isoDay } from './dates'
 
 // ── Colour palette (ARGB) ─────────────────────────────────────────────────
 export const C = {
@@ -93,12 +95,13 @@ export function addSectionHead(ws: ExcelJS.Worksheet, label: string, cols: numbe
 export async function newWorkbook(): Promise<ExcelJS.Workbook> {
   const Excel = (await import('exceljs')).default
   const wb = new Excel.Workbook()
-  wb.creator = 'E-JUST Admin Portal'
+  wb.creator = tr('E-JUST Admin Portal')
   wb.created = new Date()
   return wb
 }
 
 export async function download(wb: ExcelJS.Workbook, filename: string) {
+  if (isArabic) wb.eachSheet((ws) => { ws.views = (ws.views.length ? ws.views : [{}]).map((v) => ({ ...v, rightToLeft: true })) as typeof ws.views })
   const buf = await wb.xlsx.writeBuffer()
   const blob = new Blob([buf], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -125,18 +128,18 @@ export async function exportBookingsExcel(
 ) {
   const wb = await newWorkbook()
 
-  const ws = wb.addWorksheet('Reservations', {
+  const ws = wb.addWorksheet(tr('Reservations'), {
     pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1 },
   })
 
   const COLS = 12
-  const today = new Date().toISOString().split('T')[0]
+  const today = isoDay(cairoNow())
 
-  addTitleBlock(ws, 'E-JUST GUEST HOUSE', 'RESERVATIONS REPORT',
-    `Generated: ${today}  ·  Total records: ${bookings.length}`, COLS)
+  addTitleBlock(ws, tr('E-JUST GUEST HOUSE'), tr('RESERVATIONS REPORT'),
+    tr('Generated: {0}  ·  Total records: {1}', today, bookings.length), COLS)
 
   // Column headers
-  const hRow = ws.addRow(['ID', 'Guest Name', 'Email', 'Mobile', 'Room No.', 'Room Type', 'Check-in', 'Check-out', 'Nights', 'Status', 'Price / Night (EGP)', 'Total Cost (EGP)'])
+  const hRow = ws.addRow(['ID', tr('Guest Name'), tr('Email'), tr('Mobile'), tr('Room No.'), tr('Room Type'), tr('Check-in'), tr('Check-out'), tr('Nights'), tr('Status'), tr('Price / Night (EGP)'), tr('Total Cost (EGP)')])
   styleHeaderRow(hRow, C.brandRed, C.white, 10)
 
   // Data rows
@@ -228,15 +231,15 @@ export async function exportOverviewExcel(
 ) {
   const wb = await newWorkbook()
 
-  const ws = wb.addWorksheet('Overview Report')
-  const today = new Date().toISOString().split('T')[0]
+  const ws = wb.addWorksheet(tr('Overview Report'))
+  const today = isoDay(cairoNow())
   const COLS = 3
 
   ws.getColumn(1).width = 36
   ws.getColumn(2).width = 24
   ws.getColumn(3).width = 18
 
-  addTitleBlock(ws, 'E-JUST GUEST HOUSE', 'OVERVIEW DASHBOARD REPORT', `Generated: ${today}`, COLS)
+  addTitleBlock(ws, tr('E-JUST GUEST HOUSE'), tr('OVERVIEW DASHBOARD REPORT'), tr('Generated: {0}', today), COLS)
 
   function kv(rows: [string, string | number][], stripe0 = C.white) {
     rows.forEach(([k, v], i) => {
@@ -252,41 +255,41 @@ export async function exportOverviewExcel(
 
   // ── Booking summary
   addSectionHead(ws, '  BOOKING SUMMARY', COLS)
-  const bh = ws.addRow(['Metric', 'Value', ''])
+  const bh = ws.addRow([tr('Metric'), tr('Value'), ''])
   styleHeaderRow(bh, C.sectionBg, C.sectionText, 9)
   kv([
-    ['Total Bookings', counts.total],
-    ['Confirmed', counts.confirmed],
-    ['Pending', counts.pending],
-    ['Checked in', counts.checked_in ?? 0],
-    ['Checked out', counts.checked_out ?? 0],
-    ['No-show', counts.no_show ?? 0],
-    ['Rejected', counts.rejected ?? 0],
-    ['Cancelled', counts.cancelled],
-    ['Completed', counts.completed],
+    [tr('Total Bookings'), counts.total],
+    [tr('Confirmed'), counts.confirmed],
+    [tr('Pending'), counts.pending],
+    [tr('Checked in'), counts.checked_in ?? 0],
+    [tr('Checked out'), counts.checked_out ?? 0],
+    [tr('No-show'), counts.no_show ?? 0],
+    [tr('Rejected'), counts.rejected ?? 0],
+    [tr('Cancelled'), counts.cancelled],
+    [tr('Completed'), counts.completed],
   ])
   ws.addRow([])
 
   // ── Performance in the chosen period
   addSectionHead(ws, `  PERFORMANCE: ${period.label.toUpperCase()}`, COLS)
-  const ph = ws.addRow(['Metric', 'Value', ''])
+  const ph = ws.addRow([tr('Metric'), tr('Value'), ''])
   styleHeaderRow(ph, C.sectionBg, C.sectionText, 9)
   kv([
-    ['Occupancy', `${period.occupancy}%`],
-    ['Revenue (EGP)', Math.round(period.revenue)],
-    ['Average daily rate (EGP)', Math.round(period.adr)],
-    ['Revenue per available room-night (EGP)', Math.round(period.revpar)],
+    [tr('Occupancy'), `${period.occupancy}%`],
+    [tr('Revenue (EGP)'), Math.round(period.revenue)],
+    [tr('Average daily rate (EGP)'), Math.round(period.adr)],
+    [tr('Revenue per available room-night (EGP)'), Math.round(period.revpar)],
   ])
   ws.addRow([])
 
   // ── Revenue summary
   addSectionHead(ws, '  REVENUE SUMMARY', COLS)
-  const rh = ws.addRow(['Metric', 'Value (EGP)', ''])
+  const rh = ws.addRow([tr('Metric'), tr('Value (EGP)'), ''])
   styleHeaderRow(rh, C.sectionBg, C.sectionText, 9)
   const revRows: [string, number][] = [
-    ['Confirmed Revenue', Math.round(revenue.confirmed)],
-    ['Pending Revenue', Math.round(revenue.pending)],
-    ['Total Pipeline', Math.round(revenue.confirmed + revenue.pending)],
+    [tr('Confirmed Revenue'), Math.round(revenue.confirmed)],
+    [tr('Pending Revenue'), Math.round(revenue.pending)],
+    [tr('Total Pipeline'), Math.round(revenue.confirmed + revenue.pending)],
   ]
   revRows.forEach(([k, v], i) => {
     const r = ws.addRow([k, v, ''])
@@ -302,7 +305,7 @@ export async function exportOverviewExcel(
 
   // ── Monthly breakdown
   addSectionHead(ws, '  MONTHLY BREAKDOWN (Last 6 Months)', COLS)
-  const mh = ws.addRow(['Month', 'Bookings', 'Revenue (EGP)'])
+  const mh = ws.addRow([tr('Month'), tr('Bookings'), tr('Revenue (EGP)')])
   styleHeaderRow(mh, C.sectionBg, C.sectionText, 9)
   monthly.forEach((m, i) => {
     const r = ws.addRow([m.label, m.count, Math.round(m.revenue)])
@@ -321,7 +324,7 @@ export async function exportOverviewExcel(
 
   // ── Revenue by room type
   addSectionHead(ws, '  REVENUE BY ROOM TYPE', COLS)
-  const th = ws.addRow(['Room Type', 'Revenue (EGP)', ''])
+  const th = ws.addRow([tr('Room Type'), tr('Revenue (EGP)'), ''])
   styleHeaderRow(th, C.sectionBg, C.sectionText, 9)
   revenueByType.forEach(([type, amt], i) => {
     const r = ws.addRow([roomTypeLabel(type), Math.round(amt), ''])
@@ -345,13 +348,13 @@ export async function exportMonthlyChartExcel(
   filename: string,
 ) {
   const wb = await newWorkbook()
-  const ws = wb.addWorksheet('Monthly Bookings')
-  const today = new Date().toISOString().split('T')[0]
+  const ws = wb.addWorksheet(tr('Monthly Bookings'))
+  const today = isoDay(cairoNow())
   const COLS = 3
 
-  addTitleBlock(ws, 'E-JUST GUEST HOUSE', 'MONTHLY BOOKINGS — Last 6 Months', `Generated: ${today}`, COLS)
+  addTitleBlock(ws, tr('E-JUST GUEST HOUSE'), tr('MONTHLY BOOKINGS — Last 6 Months'), tr('Generated: {0}', today), COLS)
 
-  const hRow = ws.addRow(['Month', 'Bookings Count', 'Revenue (EGP)'])
+  const hRow = ws.addRow([tr('Month'), tr('Bookings Count'), tr('Revenue (EGP)')])
   styleHeaderRow(hRow, C.brandRed, C.white, 10)
 
   monthly.forEach((m, i) => {
@@ -382,14 +385,14 @@ export async function exportRevenueTrendExcel(
   filename: string,
 ) {
   const wb = await newWorkbook()
-  const ws = wb.addWorksheet('Revenue Trend')
-  const today = new Date().toISOString().split('T')[0]
+  const ws = wb.addWorksheet(tr('Revenue Trend'))
+  const today = isoDay(cairoNow())
   const COLS = 2
 
-  addTitleBlock(ws, 'E-JUST GUEST HOUSE', 'REVENUE TREND REPORT', `Generated: ${today}`, COLS)
+  addTitleBlock(ws, tr('E-JUST GUEST HOUSE'), tr('REVENUE TREND REPORT'), tr('Generated: {0}', today), COLS)
 
   addSectionHead(ws, '  MONTHLY CONFIRMED REVENUE', COLS)
-  const h1 = ws.addRow(['Month', 'Revenue (EGP)'])
+  const h1 = ws.addRow([tr('Month'), tr('Revenue (EGP)')])
   styleHeaderRow(h1, C.brandRed, C.white, 10)
   monthly.forEach((m, i) => {
     const r = ws.addRow([m.label, Math.round(m.revenue)])
@@ -404,7 +407,7 @@ export async function exportRevenueTrendExcel(
 
   ws.addRow([])
   addSectionHead(ws, '  REVENUE BY ROOM TYPE', COLS)
-  const h2 = ws.addRow(['Room Type', 'Revenue (EGP)'])
+  const h2 = ws.addRow([tr('Room Type'), tr('Revenue (EGP)')])
   styleHeaderRow(h2, C.brandRed, C.white, 10)
   revenueByType.forEach(([type, amt], i) => {
     const r = ws.addRow([roomTypeLabel(type), Math.round(amt)])

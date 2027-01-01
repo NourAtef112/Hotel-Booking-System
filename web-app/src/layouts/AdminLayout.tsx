@@ -4,6 +4,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import CommandPalette, { isMac } from '../components/CommandPalette'
 import ErrorBoundary from '../components/ErrorBoundary'
 import Shortcuts from '../components/Shortcuts'
+import LanguageSwitch from '../components/LanguageSwitch'
 import NotificationBell from '../components/NotificationBell'
 import { useNotifications } from '../contexts/NotificationContext'
 import ScrollArea from '../components/ScrollArea'
@@ -14,12 +15,13 @@ import { useTheme, type ThemeMode } from '../contexts/ThemeContext'
 import { clearToken } from '../lib/auth'
 import { ROLE_LABEL } from '../lib/permissions'
 import type { Perm } from '../types/staff'
+import { tr } from '../lib/i18n'
 
 const navItems = [
   {
     to: '/admin/overview',
     perms: ['bookings.view', 'rooms.view'] as Perm[],
-    label: 'Overview',
+    label: tr('Overview'),
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
         <rect x="3" y="3" width="7" height="7" rx="1" />
@@ -32,7 +34,7 @@ const navItems = [
   {
     to: '/admin/front-desk',
     perms: ['bookings.view', 'rooms.view'] as Perm[],
-    label: 'Front Desk',
+    label: tr('Front Desk'),
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
         <path d="M3 21h18M5 21V10h14v11M9 21v-5h6v5" />
@@ -43,7 +45,7 @@ const navItems = [
   {
     to: '/admin/bookings',
     perms: ['bookings.view', 'rooms.view'] as Perm[],
-    label: 'Bookings',
+    label: tr('Bookings'),
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
         <rect x="3" y="4" width="18" height="18" rx="2" />
@@ -54,7 +56,7 @@ const navItems = [
   {
     to: '/admin/rooms',
     perms: ['bookings.view', 'rooms.view'] as Perm[],
-    label: 'Rooms',
+    label: tr('Rooms'),
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
         <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
@@ -65,7 +67,7 @@ const navItems = [
   {
     to: '/admin/calendar',
     perms: ['bookings.view', 'rooms.view'] as Perm[],
-    label: 'Calendar',
+    label: tr('Calendar'),
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
         <rect x="3" y="4" width="18" height="18" rx="2" />
@@ -77,7 +79,7 @@ const navItems = [
   {
     to: '/admin/guests',
     perms: ['guests.view', 'rooms.view'] as Perm[],
-    label: 'Guests',
+    label: tr('Guests'),
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
         <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
@@ -89,7 +91,7 @@ const navItems = [
   {
     to: '/admin/housekeeping',
     perms: ['bookings.view', 'rooms.view'] as Perm[],
-    label: 'Housekeeping',
+    label: tr('Housekeeping'),
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
         <path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
@@ -99,7 +101,7 @@ const navItems = [
   {
     to: '/admin/maintenance',
     perms: ['maintenance.view', 'rooms.view'] as Perm[],
-    label: 'Maintenance',
+    label: tr('Maintenance'),
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
         <path d="M14.7 6.3a4 4 0 005 5L21 10a6 6 0 01-8 7l-6 6-4-4 6-6a6 6 0 017-8z" transform="translate(0 -2)" />
@@ -109,7 +111,7 @@ const navItems = [
   {
     to: '/admin/messages',
     perms: ['messages.view'] as Perm[],
-    label: 'Messages',
+    label: tr('Messages'),
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
         <path d="M4 4h16a2 2 0 012 2v12a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2z" />
@@ -120,7 +122,7 @@ const navItems = [
   {
     to: '/admin/night-audit',
     perms: ['night_audit.view'] as Perm[],
-    label: 'Night Audit',
+    label: tr('Night Audit'),
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
         <path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z" />
@@ -131,7 +133,7 @@ const navItems = [
   {
     to: '/admin/reports',
     perms: ['reports.view'] as Perm[],
-    label: 'Reports',
+    label: tr('Reports'),
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
         <path d="M3 3v18h18" />
@@ -142,7 +144,7 @@ const navItems = [
   {
     to: '/admin/staff',
     perms: ['staff.manage'] as Perm[],
-    label: 'Staff',
+    label: tr('Staff'),
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
@@ -153,7 +155,7 @@ const navItems = [
   {
     to: '/admin/audit',
     perms: ['audit.view'] as Perm[],
-    label: 'Audit Log',
+    label: tr('Audit Log'),
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
         <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
@@ -166,7 +168,7 @@ const navItems = [
 const THEME_OPTIONS: { key: ThemeMode; label: string; icon: React.ReactNode }[] = [
   {
     key: 'dark',
-    label: 'Dark',
+    label: tr('Dark'),
     icon: (
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
         <path d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z"/>
@@ -175,7 +177,7 @@ const THEME_OPTIONS: { key: ThemeMode; label: string; icon: React.ReactNode }[] 
   },
   {
     key: 'system',
-    label: 'System',
+    label: tr('System'),
     icon: (
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
         <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>
@@ -184,7 +186,7 @@ const THEME_OPTIONS: { key: ThemeMode; label: string; icon: React.ReactNode }[] 
   },
   {
     key: 'light',
-    label: 'Light',
+    label: tr('Light'),
     icon: (
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
         <circle cx="12" cy="12" r="4.5"/>
@@ -199,7 +201,7 @@ function ThemeToggle() {
 
   return (
     <div className="px-1 mb-2">
-      <p className="text-[10px] uppercase tracking-widest text-white/25 font-medium mb-2 px-2">Appearance</p>
+      <p className="text-[10px] uppercase tracking-widest text-white/25 font-medium mb-2 px-2">{tr('Appearance')}</p>
       <div className="flex items-center p-1 rounded-xl bg-white/[0.05] border border-white/[0.06] gap-0.5">
         {THEME_OPTIONS.map(({ key, label, icon }) => {
           const isActive = mode === key
@@ -223,6 +225,8 @@ function ThemeToggle() {
           )
         })}
       </div>
+      <LanguageSwitch className="flex gap-0.5 mt-1.5 p-1 rounded-xl bg-white/[0.05] border border-white/[0.06]"
+        on="bg-primary text-white" off="text-white/35 hover:text-white/60 hover:bg-white/[0.05]" />
     </div>
   )
 }
@@ -259,13 +263,13 @@ export default function AdminLayout() {
   return (
     <div className="app-shell flex h-screen overflow-hidden bg-[#080808]">
       <ToastContainer />
-      <a href="#page" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[300] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-primary focus:text-white text-sm">Skip to the page</a>
+      <a href="#page" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-[300] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-primary focus:text-white text-sm">{tr('Skip to the page')}</a>
       <Shortcuts pages={pages} />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} pages={pages} />
       {/* Background glows */}
       <div className="pointer-events-none fixed inset-0 z-0">
-        <div className="absolute top-0 right-0 w-[700px] h-[500px] bg-radial-red" />
-        <div className="absolute bottom-0 left-0 w-[600px] h-[400px] bg-radial-subtle" />
+        <div className="absolute top-0 end-0 w-[700px] h-[500px] bg-radial-red" />
+        <div className="absolute bottom-0 start-0 w-[600px] h-[400px] bg-radial-subtle" />
       </div>
 
       {/* Mobile overlay */}
@@ -279,10 +283,10 @@ export default function AdminLayout() {
       {/* Sidebar */}
       <aside
         className={`
-          fixed inset-y-0 left-0 z-30 w-64 flex flex-col
-          glass-strong border-r border-white/[0.06]
+          fixed inset-y-0 start-0 z-30 w-64 flex flex-col
+          glass-strong border-e border-white/[0.06]
           transform transition-transform duration-300 ease-out
-          ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
+          ${sidebarOpen ? 'translate-x-0' : '-translate-x-full max-md:rtl:translate-x-full'}
           md:relative md:translate-x-0
         `}
       >
@@ -290,19 +294,19 @@ export default function AdminLayout() {
         <div className="flex items-center gap-3 px-6 py-6 border-b border-white/[0.06]">
           <img
             src="/ejust_logo.png"
-            alt="E-JUST Guest House"
+            alt={tr('E-JUST Guest House')}
             className="w-16 h-16 object-contain brightness-[0.25] dark:brightness-100 transition-[filter] duration-300"
           />
           <div>
-            <span className="font-semibold text-white text-sm tracking-wide">E-JUST</span>
-            <p className="text-white/40 text-[11px] tracking-widest uppercase">Admin Portal</p>
+            <span className="font-semibold text-white text-sm tracking-wide">{tr('E-JUST')}</span>
+            <p className="text-white/40 text-[11px] tracking-widest uppercase">{tr('Admin Portal')}</p>
           </div>
         </div>
 
         {/* Nav */}
         <nav className="flex-1 min-h-0 overflow-y-auto scroll-area-viewport px-3 py-4 space-y-0.5">
           <p className="px-3 mb-3 text-[10px] uppercase tracking-widest text-white/25 font-medium">
-            Navigation
+            {tr('Navigation')}
           </p>
           {navItems.filter(({ perms }) => perms.every(can)).map(({ to, label, icon }) => (
             <NavLink
@@ -324,7 +328,7 @@ export default function AdminLayout() {
                   </span>
                   {label}
                   {/* Active indicator dot */}
-                  <span className={`ml-auto w-1.5 h-1.5 rounded-full transition-opacity ${isActive ? 'bg-primary opacity-100' : 'opacity-0'}`} />
+                  <span className={`ms-auto w-1.5 h-1.5 rounded-full transition-opacity ${isActive ? 'bg-primary opacity-100' : 'opacity-0'}`} />
                 </>
               )}
             </NavLink>
@@ -348,10 +352,10 @@ export default function AdminLayout() {
             onClick={handleLogout}
             className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-white/40 hover:text-white/70 hover:bg-white/[0.04] transition-all border border-transparent"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <svg className="rtl:-scale-x-100" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
               <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" />
             </svg>
-            Sign out
+            {tr('Sign out')}
           </button>
         </div>
       </aside>
@@ -363,7 +367,7 @@ export default function AdminLayout() {
           <button
             className="md:hidden p-2 rounded-lg text-white/40 hover:text-white hover:bg-white/[0.05] transition-colors"
             onClick={() => setSidebarOpen(true)}
-            aria-label="Open menu"
+            aria-label={tr('Open menu')}
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M3 12h18M3 6h18M3 18h18" />
@@ -374,8 +378,8 @@ export default function AdminLayout() {
           <button onClick={() => setPaletteOpen(true)} data-testid="open-search"
             className="flex items-center gap-2 px-3 py-1.5 rounded-xl glass border-white/[0.08] text-xs text-white/40 hover:text-white/70 w-full max-w-xs">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg>
-            <span className="flex-1 text-left">Search…</span>
-            <kbd className="hidden sm:inline text-[10px] border border-white/[0.12] rounded px-1.5 py-px">{isMac ? '⌘' : 'Ctrl'} K</kbd>
+            <span className="flex-1 text-start">{tr('Search…')}</span>
+            <kbd className="hidden sm:inline text-[10px] border border-white/[0.12] rounded px-1.5 py-px">{isMac ? '⌘' : tr('Ctrl')} K</kbd>
           </button>
 
           <div className="flex-1" />
@@ -383,10 +387,10 @@ export default function AdminLayout() {
           {/* Live connection */}
           <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full glass border-white/[0.08] text-xs text-white/50"
             data-testid="live-status" data-status={live}
-            title={live === 'live' ? 'Changes by other staff appear here at once'
-              : live === 'connecting' ? 'Connecting for live updates…' : 'Live updates are off; refreshing every minute'}>
+            title={live === 'live' ? tr('Changes by other staff appear here at once')
+              : live === 'connecting' ? tr('Connecting for live updates…') : tr('Live updates are off; refreshing every minute')}>
             <span className={`w-1.5 h-1.5 rounded-full ${live === 'live' ? 'bg-emerald-400 animate-pulse' : live === 'connecting' ? 'bg-amber-400' : 'bg-white/30'}`} />
-            {live === 'live' ? 'Live' : live === 'connecting' ? 'Connecting…' : 'Offline'}
+            {live === 'live' ? tr('Live') : live === 'connecting' ? tr('Connecting…') : tr('Offline')}
           </div>
 
           <NotificationBell />

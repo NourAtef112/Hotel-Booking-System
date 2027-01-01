@@ -2,14 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useNotifications } from '../contexts/NotificationContext'
 import type { AppNotification, NotificationType } from '../types/notifications'
+import { tr } from '../lib/i18n'
 
 function relativeTime(date: Date): string {
   const s = Math.floor((Date.now() - date.getTime()) / 1000)
-  if (s < 5) return 'Just now'
-  if (s < 60) return `${s}s ago`
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`
-  return `${Math.floor(s / 86400)}d ago`
+  if (s < 5) return tr('Just now')
+  if (s < 60) return tr('{0}s ago', s)
+  if (s < 3600) return tr('{0}m ago', Math.floor(s / 60))
+  if (s < 86400) return tr('{0}h ago', Math.floor(s / 3600))
+  return tr('{0}d ago', Math.floor(s / 86400))
 }
 
 const TYPE_CONFIG: Record<
@@ -17,7 +18,7 @@ const TYPE_CONFIG: Record<
   { icon: React.ReactNode; accent: string; label: string }
 > = {
   new_booking: {
-    label: 'New Booking',
+    label: tr('New Booking'),
     accent: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10',
     icon: (
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -27,7 +28,7 @@ const TYPE_CONFIG: Record<
     ),
   },
   booking_confirmed: {
-    label: 'Confirmed',
+    label: tr('Confirmed'),
     accent: 'text-sky-600 dark:text-sky-400 bg-sky-500/10',
     icon: (
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -37,7 +38,7 @@ const TYPE_CONFIG: Record<
     ),
   },
   booking_completed: {
-    label: 'Completed',
+    label: tr('Completed'),
     accent: 'text-gray-500 dark:text-white/50 bg-gray-100 dark:bg-white/[0.06]',
     icon: (
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -46,7 +47,7 @@ const TYPE_CONFIG: Record<
     ),
   },
   booking_cancelled: {
-    label: 'Cancelled',
+    label: tr('Cancelled'),
     accent: 'text-red-500 dark:text-red-400 bg-red-500/10',
     icon: (
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -57,7 +58,7 @@ const TYPE_CONFIG: Record<
     ),
   },
   new_room: {
-    label: 'New Room',
+    label: tr('New Room'),
     accent: 'text-primary bg-primary/10',
     icon: (
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -67,7 +68,7 @@ const TYPE_CONFIG: Record<
     ),
   },
   needs_cleaning: {
-    label: 'Needs cleaning',
+    label: tr('Needs cleaning'),
     accent: 'text-amber-600 dark:text-amber-300 bg-amber-500/10',
     icon: (
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -77,7 +78,7 @@ const TYPE_CONFIG: Record<
     ),
   },
   room_out: {
-    label: 'Room unavailable',
+    label: tr('Room unavailable'),
     accent: 'text-red-500 dark:text-red-300 bg-red-500/10',
     icon: (
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -87,7 +88,7 @@ const TYPE_CONFIG: Record<
     ),
   },
   task: {
-    label: 'Task',
+    label: tr('Task'),
     accent: 'text-sky-600 dark:text-sky-300 bg-sky-500/10',
     icon: (
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -98,7 +99,7 @@ const TYPE_CONFIG: Record<
   },
   // Error toasts aren't stored in the bell list; listed so the map stays exhaustive.
   error: {
-    label: 'Error',
+    label: tr('Error'),
     accent: 'text-amber-600 dark:text-amber-400 bg-amber-500/10',
     icon: (
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -128,7 +129,7 @@ function NotificationItem({
     >
       {/* Unread indicator */}
       {!notification.read && (
-        <span className="absolute left-1.5 top-1/2 -translate-y-1/2 w-1 h-1 rounded-full bg-primary" />
+        <span className="absolute start-1.5 top-1/2 -translate-y-1/2 w-1 h-1 rounded-full bg-primary" />
       )}
 
       {/* Icon */}
@@ -156,7 +157,7 @@ function NotificationItem({
       <button
         onClick={() => onDismiss(notification.id)}
         className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded text-gray-300 dark:text-white/25 hover:text-gray-600 dark:hover:text-white/60"
-        aria-label="Dismiss"
+        aria-label={tr('Dismiss')}
       >
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
           <line x1="18" y1="6" x2="6" y2="18" />
@@ -197,7 +198,7 @@ export default function NotificationBell() {
       {/* Bell button */}
       <button
         onClick={() => setOpen((o) => !o)}
-        title="Notifications" aria-label="Notifications" aria-expanded={open}
+        title={tr('Notifications')} aria-label={tr('Notifications')} aria-expanded={open}
         className="relative p-2 rounded-lg text-gray-500 dark:text-white/40 hover:text-gray-800 dark:hover:text-white/80 hover:bg-black/[0.05] dark:hover:bg-white/[0.05] transition-colors"
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -205,7 +206,7 @@ export default function NotificationBell() {
           <path d="M13.73 21a2 2 0 01-3.46 0" />
         </svg>
         {unreadCount > 0 && (
-          <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 bg-primary text-white text-[9px] font-bold rounded-full flex items-center justify-center leading-none">
+          <span className="absolute top-0.5 end-0.5 min-w-[16px] h-4 px-1 bg-primary text-white text-[9px] font-bold rounded-full flex items-center justify-center leading-none">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
@@ -214,8 +215,8 @@ export default function NotificationBell() {
       {/* Dropdown — animated with CSS; contents mounted only while open or closing */}
       <div
         aria-hidden={!open}
-        className={`absolute right-0 top-full mt-2 w-80 dropdown-panel rounded-2xl z-50 overflow-hidden
-          transition-all duration-200 ease-out origin-top-right
+        className={`absolute end-0 top-full mt-2 w-80 dropdown-panel rounded-2xl z-50 overflow-hidden
+          transition-all duration-200 ease-out origin-top-right rtl:origin-top-left
           ${open
             ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto'
             : 'opacity-0 scale-95 -translate-y-1 pointer-events-none invisible'
@@ -225,10 +226,10 @@ export default function NotificationBell() {
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-black/[0.06] dark:border-white/[0.06]">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold text-gray-800 dark:text-white/80">Notifications</span>
+            <span className="text-sm font-semibold text-gray-800 dark:text-white/80">{tr('Notifications')}</span>
             {unreadCount > 0 && (
               <span className="px-1.5 py-0.5 bg-primary/15 text-primary text-[10px] font-semibold rounded-full">
-                {unreadCount} new
+                {tr('{0} new', unreadCount)}
               </span>
             )}
           </div>
@@ -237,7 +238,7 @@ export default function NotificationBell() {
               onClick={markAllRead}
               className="text-[11px] text-primary/80 hover:text-primary transition-colors"
             >
-              Mark all read
+              {tr('Mark all read')}
             </button>
           )}
         </div>
@@ -252,9 +253,9 @@ export default function NotificationBell() {
                   <path d="M13.73 21a2 2 0 01-3.46 0" />
                 </svg>
               </div>
-              <p className="text-xs font-medium text-gray-400 dark:text-white/30">No notifications yet</p>
+              <p className="text-xs font-medium text-gray-400 dark:text-white/30">{tr('No notifications yet')}</p>
               <p className="text-[11px] text-gray-300 dark:text-white/20 mt-1">
-                New bookings and updates will appear here
+                {tr('New bookings and updates will appear here')}
               </p>
             </div>
           ) : (
@@ -271,7 +272,7 @@ export default function NotificationBell() {
               onClick={clearAll}
               className="text-[11px] text-gray-400 dark:text-white/25 hover:text-gray-600 dark:hover:text-white/50 transition-colors"
             >
-              Clear all notifications
+              {tr('Clear all notifications')}
             </button>
           </div>
         )}
