@@ -13,6 +13,7 @@ import Guests from './pages/admin/Guests'
 import Housekeeping from './pages/admin/Housekeeping'
 import Maintenance from './pages/admin/Maintenance'
 import Messages from './pages/admin/Messages'
+import NightAudit from './pages/admin/NightAudit'
 import Overview from './pages/admin/Overview'
 import FrontDesk from './pages/admin/FrontDesk'
 import Rooms from './pages/admin/Rooms'
@@ -55,6 +56,7 @@ export default function App() {
             <Route path="/admin/housekeeping" element={<RequirePerm perms={BOARD}><Housekeeping /></RequirePerm>} />
             <Route path="/admin/maintenance" element={<RequirePerm perms={['maintenance.view', 'rooms.view']}><Maintenance /></RequirePerm>} />
             <Route path="/admin/messages" element={<RequirePerm perms={['messages.view']}><Messages /></RequirePerm>} />
+            <Route path="/admin/night-audit" element={<RequirePerm perms={['night_audit.view']}><NightAudit /></RequirePerm>} />
             <Route path="/admin/reports" element={<RequirePerm perms={['reports.view']}><Reports /></RequirePerm>} />
             <Route path="/admin/audit" element={<RequirePerm perms={['audit.view']}><Audit /></RequirePerm>} />
             <Route path="/admin/staff" element={<RequirePerm perms={['staff.manage']}><Staff /></RequirePerm>} />

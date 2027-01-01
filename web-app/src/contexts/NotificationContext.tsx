@@ -41,7 +41,8 @@ const KNOWN_KINDS: NotificationType[] = [
 
 /** Which cached data each kind of change can affect. */
 const AFFECTS: Record<string, QueryKey[]> = {
-  booking: [['admin', 'bookings'], ['admin', 'guests'], ['admin', 'front-desk'], ['admin', 'housekeeping']],
+  night_audit: [['admin', 'night-audit']],
+  booking: [['admin', 'night-audit'], ['admin', 'bookings'], ['admin', 'guests'], ['admin', 'front-desk'], ['admin', 'housekeeping']],
   // Room counts and availability feed the figures and the room picker.
   room: [['admin', 'rooms'], ['admin', 'bookings', 'stats'], ['admin', 'bookings', 'unavailable'], ['admin', 'housekeeping'], ['admin', 'front-desk']],
   hk_task: [['admin', 'housekeeping']],

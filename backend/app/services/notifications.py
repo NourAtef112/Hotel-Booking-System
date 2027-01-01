@@ -38,6 +38,7 @@ AUDIENCE: dict[str, frozenset[Perm]] = {
     "room.availability": frozenset({Perm.BOOKINGS_STATUS, Perm.HOUSEKEEPING_UPDATE}),
     "room_block.create": frozenset({Perm.BOOKINGS_STATUS, Perm.HOUSEKEEPING_UPDATE}),
     "ticket.create": frozenset({Perm.MAINTENANCE_MANAGE}),
+    "night_audit.close": frozenset({Perm.NIGHT_AUDIT_REOPEN}),
 }
 # Told only to the person a task is assigned to.
 TASK_ACTIONS = ("hk_task.create", "hk_task.update")
@@ -209,6 +210,10 @@ async def _describe(session: AsyncSession, entries: list[AuditLog], seen_id: int
             else:
                 title = "Repair assigned to you"
             body = (f"Room {t.room.room_number} · {t.title}" if t else f"Ticket #{e.entity_id}") + by
+
+        elif e.entity == "night_audit":
+            kind, title, link = "booking_completed", "Day closed", "/admin/night-audit"
+            body = f"{date.fromisoformat(after['date']):%d %b %Y}" + (f" · {after['notes']}" if after.get("notes") else "") + by
 
         out.append(Item(id=e.id, kind=kind, title=title, body=body, link=link, at=e.at, read=e.id <= seen_id))
     return out

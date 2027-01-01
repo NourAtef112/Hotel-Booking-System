@@ -22,6 +22,7 @@ from app.api.admin_folio import router as folio_router
 from app.api.admin_guests import router as guests_router
 from app.api.admin_maintenance import router as maintenance_router
 from app.api.admin_guest_messages import router as guest_messages_router
+from app.api.admin_night_audit import router as night_audit_router
 from app.services import live_events
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal, create_all_tables
@@ -66,6 +67,7 @@ app.include_router(folio_router, prefix="/api/admin")
 app.include_router(guests_router, prefix="/api/admin")
 app.include_router(maintenance_router, prefix="/api/admin")
 app.include_router(guest_messages_router, prefix="/api/admin")
+app.include_router(night_audit_router, prefix="/api/admin")
 if settings.PAYMENTS_ENABLED:
     app.include_router(payment_router)
 
