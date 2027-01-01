@@ -40,6 +40,7 @@ export const ACTION_LABEL: Record<string, string> = {
   'staff.deactivate': tr('Deactivated staff account'),
   'staff.activate': tr('Reactivated staff account'),
   'staff.reset_password': tr('Reset staff password'),
+  'auth.change_password': tr('Changed own password'),
   'auth.login': tr('Signed in'),
   'auth.login_failed': tr('Failed sign-in'),
 }

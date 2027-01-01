@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import ChangePassword from '../components/ChangePassword'
 import CommandPalette, { isMac } from '../components/CommandPalette'
 import ErrorBoundary from '../components/ErrorBoundary'
 import Shortcuts from '../components/Shortcuts'
@@ -239,6 +240,7 @@ export default function AdminLayout() {
   const { me, can } = useAuth()
   const { live } = useNotifications()
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const [changingPassword, setChangingPassword] = useState(false)
   const pages = useMemo(() => navItems.filter(({ perms }) => perms.every(can)).map(({ to, label }) => ({ to, label })), [can])
 
   const { pathname } = useLocation()
@@ -268,6 +270,7 @@ export default function AdminLayout() {
       <a href="#page" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-[300] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-primary focus:text-white text-sm">{tr('Skip to the page')}</a>
       <Shortcuts pages={pages} />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} pages={pages} />
+      {changingPassword && <ChangePassword email={me.email} onClose={() => setChangingPassword(false)} />}
       {/* Background glows */}
       <div className="pointer-events-none fixed inset-0 z-0">
         <div className="absolute top-0 end-0 w-[700px] h-[500px] bg-radial-red" />
@@ -350,6 +353,15 @@ export default function AdminLayout() {
               <p className="text-primary/70 text-[10px] mt-0.5 uppercase tracking-wider" data-testid="my-role">{ROLE_LABEL[me.role]}</p>
             </div>
           </div>
+          <button
+            onClick={() => { setSidebarOpen(false); setChangingPassword(true) }}
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-white/40 hover:text-white/70 hover:bg-white/[0.04] transition-all border border-transparent"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="8" cy="15" r="4" /><path d="M11 12l9-9M16 7l3 3" />
+            </svg>
+            {tr('Change password')}
+          </button>
           <button
             onClick={handleLogout}
             className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-white/40 hover:text-white/70 hover:bg-white/[0.04] transition-all border border-transparent"

@@ -12,7 +12,7 @@ from sqlalchemy.pool import NullPool
 
 from app.core import security
 from app.core.exceptions import TooManyAttemptsError
-from app.models.models import LoginAttempt, RevokedToken
+from app.models.models import AuditLog, LoginAttempt, RevokedToken
 from app.services import login_guard, revoked_tokens
 from tests.db.factories import auth_headers_for, make_user
 
@@ -160,3 +160,56 @@ async def test_expired_entries_are_removed(db_session, desk):
     await revoked_tokens.revoke(db_session, token)
     await revoked_tokens.revoke(db_session, token)   # twice is harmless
     assert await db_session.scalar(select(func.count()).select_from(RevokedToken)) == 1
+
+
+# ── Changing your own password ────────────────────────────────────────────────
+
+NEW = "MyOwnPass2!"
+
+
+async def change(client, user, current=PASSWORD, new=NEW):
+    return await client.post("/api/v1/auth/me/password", headers=auth_headers_for(user),
+                             json={"current_password": current, "new_password": new})
+
+
+@pytest.mark.parametrize("role", ["manager", "housekeeping", "viewer"])
+async def test_every_role_can_change_their_own_password(db_client, db_session, role):
+    user = await make_user(db_session, role=role, email=EMAIL)
+    user.hashed_password = security.hash_password(PASSWORD)
+    await db_session.flush()
+    assert (await change(db_client, user)).status_code == 204
+    assert (await sign_in(db_client)).status_code == 401
+    assert (await sign_in(db_client, NEW)).status_code == 200
+
+    entry = await db_session.scalar(select(AuditLog).where(AuditLog.action == "auth.change_password"))
+    assert (entry.user_id, entry.entity_id) == (user.id, user.id)
+    assert not entry.before and not entry.after     # no password, not even hashed
+
+
+@pytest.mark.parametrize("current, new, code", [
+    ("wrong-pass", NEW, "WRONG_PASSWORD"), (PASSWORD, PASSWORD, "SAME_PASSWORD"), (PASSWORD, "short", None)])
+async def test_refused_password_changes(db_client, desk, current, new, code):
+    answer = await change(db_client, desk, current, new)
+    assert answer.status_code == 422       # never 401, which would end the session in the dashboard
+    if code:
+        assert answer.json()["detail"]["error_code"] == code
+    assert (await sign_in(db_client)).status_code == 200
+
+
+async def test_guessing_the_current_password_is_limited(db_client, desk):
+    for _ in range(3):
+        assert (await change(db_client, desk, "wrong-pass")).status_code == 422
+    for _ in range(2):
+        old_way = await db_client.patch("/api/v1/auth/me", headers=auth_headers_for(desk),
+                                        json={"password": NEW, "current_password": "wrong-pass"})
+        assert old_way.status_code == 401
+    assert (await change(db_client, desk)).status_code == 429
+    assert (await db_client.patch("/api/v1/auth/me", headers=auth_headers_for(desk),
+                                  json={"password": NEW, "current_password": PASSWORD})).status_code == 429
+
+
+async def test_password_change_is_for_signed_in_staff(db_client, db_session):
+    body = {"current_password": PASSWORD, "new_password": NEW}
+    assert (await db_client.post("/api/v1/auth/me/password", json=body)).status_code == 401
+    guest = await make_user(db_session, role="guest", email="guest@test.example.org")
+    assert (await change(db_client, guest)).status_code == 403
