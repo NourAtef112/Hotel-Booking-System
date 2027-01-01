@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Staff guide · E-JUST Guest House</title>
+<link rel="icon" href="/ejust_logo.png">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<!-- Button and page names are in <b>. e2e/guide.mjs checks that each one is still on the screens. -->
+<main>
+<div class="top"><span>E-JUST Guest House</span><div><a href="ar.html" lang="ar">العربية</a><button type="button" onclick="print()">Print or save as PDF</button></div></div>
+
+<h1>Staff guide</h1>
+<p class="lead">How to do the daily work in the dashboard. Read “Start here”, then the part for your own job. The names and bookings in the pictures are invented.</p>
+<nav aria-label="Contents"><ul>
+<li><a href="#start">Start here</a></li>
+<li><a href="#roles">Who can do what</a></li>
+<li><a href="#desk">Front desk</a></li>
+<li><a href="#housekeeping">Housekeeping</a></li>
+<li><a href="#maintenance">Maintenance</a></li>
+<li><a href="#close">Closing the day</a></li>
+<li><a href="#managers">Managers</a></li>
+<li><a href="#problems">When something goes wrong</a></li>
+</ul></nav>
+
+<h2 id="start">Start here</h2>
+<ol>
+<li>Open the dashboard and sign in with the e-mail and password your manager gave you.</li>
+<li>Choose a page from the menu at the side. On a phone, press the three lines at the top to open it. You only see the pages for your job.</li>
+<li>Choose English or Arabic, and light or dark, at the bottom of the menu.</li>
+<li>Press <b>Sign out</b> when you leave the computer.</li>
+</ol>
+<p>To find a booking, guest or room quickly, press <b>Search…</b> at the top. Type a name, a phone number, a room number, or <kbd>#</kbd> and the booking number.</p>
+<p>The screen updates by itself when a colleague changes something. The word <b>Live</b> at the top shows that this is working. New bookings and other news appear under the bell.</p>
+<div class="note">Use only your own account. The dashboard records who made each change.</div>
+
+<h2 id="roles">Who can do what</h2>
+<div class="wide"><table>
+<thead><tr><th>Role</th><th>Main work</th><th>Cannot do</th></tr></thead>
+<tbody>
+<tr><td><b>Front Desk</b></td><td>Bookings, arrivals and departures, payments, guest profiles, messages, closing the day</td><td>Give refunds, remove charges, see full ID numbers, ban a guest, close rooms</td></tr>
+<tr><td><b>Housekeeping</b></td><td>Cleaning status and cleaning tasks, reporting repairs</td><td>Change bookings, see guest profiles or payments</td></tr>
+<tr><td><b>Maintenance</b></td><td>Repairs, closing rooms and opening them again</td><td>Change bookings or cleaning status, see payments</td></tr>
+<tr><td><b>Viewer</b></td><td>Reading bookings, payments, reports and the record of changes</td><td>Change anything</td></tr>
+<tr><td><b>Manager</b></td><td>Everything above, plus staff accounts, refunds, rooms and reports</td><td>Change admin accounts</td></tr>
+</tbody></table></div>
+
+<h2 id="desk">Front desk</h2>
+<p>Start each day on the <b>Front Desk</b> page. It shows who arrives today, who leaves, and who is staying.</p>
+<img src="img/front-desk-en.jpg" width="1280" height="780" alt="The Front Desk page with today's arrivals and departures">
+
+<h3>A guest arrives</h3>
+<ol>
+<li>Find the guest under <b>Arrivals</b>.</li>
+<li>Press <b>Registration card</b>, print it, and ask the guest to fill it in and sign it.</li>
+<li>Check that the room is <b>Clean</b> or <b>Inspected</b>.</li>
+<li>Press <b>Check in</b>.</li>
+</ol>
+<p>If the room is not clean yet, the dashboard asks you first. Call housekeeping, or press <b>Check in anyway</b> if the guest accepts the room.</p>
+
+<h3>A guest leaves</h3>
+<ol>
+<li>Find the guest under <b>Departures</b>. If they leave before their date, look under <b>In house</b> and use <b>Check out early</b>.</li>
+<li>Press the button to check them out.</li>
+<li>If the guest still owes money, press <b>Take payment</b> and record it. Then check them out.</li>
+</ol>
+<p>A guest who leaves early pays only for the nights they stayed. Leaving on the day of arrival counts as one night. Housekeeping is told to clean the room.</p>
+<div class="note">Use <b>Check out anyway</b> only when a manager agrees that the guest can pay later.</div>
+
+<h3>A guest does not come</h3>
+<p>Press <b>No-show</b> next to the booking, then press again to confirm. This makes the room free. You cannot undo it, so call the guest first.</p>
+
+<h3>Make a new booking</h3>
+<ol>
+<li>On the <b>Bookings</b> page, press <b>New Booking</b>.</li>
+<li>Write the guest’s name and phone number. Add the e-mail if they have one.</li>
+<li>Choose the dates and a free room, then press <b>Create Booking</b>.</li>
+</ol>
+<p>You can also do this on the <b>Calendar</b>: drag across the empty days of a room.</p>
+
+<h3>Answer a request from the website</h3>
+<p>Requests from guests are <b>Pending</b> until you answer. Open the booking and press <b>Confirm</b> or <b>Reject</b>. Then write to the guest to tell them.</p>
+
+<h3>Change dates or move a guest to another room</h3>
+<p>On the <b>Calendar</b>, drag the booking to another room or day. Drag one of its ends to make the stay longer or shorter. You can also open the booking, change the dates or the room, and press <b>Save Changes</b>. The price changes with the dates.</p>
+<img src="img/calendar-en.jpg" width="1280" height="780" alt="The calendar, with one row for each room and one column for each day">
+
+<h3>Take a payment</h3>
+<ol>
+<li>Open the booking and find <b>Folio</b>. It shows what the guest must pay.</li>
+<li>Press <b>Record payment</b>.</li>
+<li>Check the amount, choose how they paid, and press <b>Save payment</b>.</li>
+<li>Print the <b>Receipt</b> if the guest wants one.</li>
+</ol>
+<img class="small" src="img/payment-en.jpg" alt="Recording a payment inside a booking">
+<p>For something extra, such as laundry, press <b>Add charge</b> and write what it is for. If you make a mistake in a payment or a charge, ask a manager to correct it.</p>
+
+<h3>Write to a guest</h3>
+<ol>
+<li>Open the booking and press <b>Write to guest</b>.</li>
+<li>Choose e-mail or WhatsApp, the language and a ready text. You can change the text.</li>
+<li>Send the e-mail, or press <b>Open WhatsApp</b> and then send the message there yourself.</li>
+</ol>
+<p>Questions sent from the website are on the <b>Messages</b> page. Mark them as read when they are done.</p>
+
+<h3>Guest profiles</h3>
+<p>The <b>Guests</b> page keeps contact details, notes and past stays. Notes are only for staff. If a guest is marked <b>Do not rent</b>, you cannot book or check them in. Speak to a manager.</p>
+
+<h2 id="housekeeping">Housekeeping</h2>
+<p>The <b>Housekeeping</b> page has a card for each room. Rooms that need cleaning come first. It works well on a phone.</p>
+<img src="img/housekeeping-en.jpg" width="1280" height="780" alt="The Housekeeping page with a card for each room">
+<ol>
+<li>Clean first the rooms marked <b>Arrival today · clean first</b>.</li>
+<li>Press <b>Start</b> when you begin, so others can see it.</li>
+<li>Press <b>Done</b> when you finish. The room becomes <b>Clean</b>, and the front desk sees it immediately.</li>
+<li>After a check of the room, press <b>Inspected</b>.</li>
+</ol>
+<p>Cleaning tasks appear by themselves: one when a guest leaves, and one each day for guests who stay another night. To add a job, such as extra towels, press <b>+ Task</b>.</p>
+<p>To see only your own work, press <b>My tasks</b>.</p>
+<p>If something is broken, press <b>Report a problem</b> on the room’s card.</p>
+
+<h2 id="maintenance">Maintenance</h2>
+<p>Everyone except viewers can report a repair. New reports appear on the <b>Maintenance</b> page.</p>
+<img src="img/maintenance-en.jpg" width="1280" height="780" alt="The Maintenance page with two repairs">
+<h3>Report a repair</h3>
+<ol>
+<li>Press <b>Report a problem</b>.</li>
+<li>Choose the room, write what is broken, and choose how urgent it is.</li>
+<li>Press <b>Report</b>. Maintenance is told immediately.</li>
+</ol>
+<h3>Do a repair</h3>
+<ol>
+<li>Press <b>Start</b> on the card. If nobody has the repair yet, it becomes yours.</li>
+<li>If nobody can sleep in the room, press <b>Close room…</b> and choose the dates. The room cannot be booked on those days.</li>
+<li>When it is fixed, press <b>Finish…</b> and write what you did. If the room was closed, leave <b>Open the room again now</b> ticked.</li>
+</ol>
+<p>A room with bookings on those dates cannot be closed. Ask the front desk to move the guests first.</p>
+
+<h2 id="close">Closing the day</h2>
+<p>At the end of each day, the front desk closes it on the <b>Night Audit</b> page. This keeps the day’s figures for the managers.</p>
+<img src="img/night-audit-en.jpg" width="1280" height="780" alt="The Night Audit page with the bookings to finish and the figures of the day">
+<ol>
+<li>Choose the day.</li>
+<li>Finish what is left: guests who should have arrived, requests without an answer, and guests who should have left.</li>
+<li>Look at the figures. Compare the cash with the money you have.</li>
+<li>Press <b>Close the day</b>.</li>
+</ol>
+<p>Close the days in order. Close a day only when its last payment is recorded, because later payments are not added to its figures. A guest who left without paying does not stop you from closing the day.</p>
+
+<h2 id="managers">Managers</h2>
+<h3>Staff accounts</h3>
+<img src="img/staff-en.jpg" width="1280" height="780" alt="The Staff page with names, roles and buttons">
+<ul>
+<li><strong>New person:</strong> on the <b>Staff</b> page, press <b>Add Staff</b> and choose their role. The password is shown only once. Give it to them in person.</li>
+<li><strong>Forgotten password:</strong> press <b>Reset password</b> and give them the new one.</li>
+<li><strong>Someone leaves the job:</strong> press <b>Deactivate</b> on the same day. They can no longer use the dashboard, and their past work stays recorded.</li>
+</ul>
+<h3>Refunds and wrong charges</h3>
+<p>Open the booking. Next to the payment, press <b>Refund</b>, or next to the charge, press <b>Remove</b>. Write the reason. The dashboard only records the refund: give the money back yourself.</p>
+<h3>Ban a guest, or join two profiles</h3>
+<p>Open the guest on the <b>Guests</b> page. Use <b>Mark do not rent</b> and write why. If the same person has two profiles, use <b>Merge…</b>. You cannot undo a merge.</p>
+<h3>Rooms and prices</h3>
+<p>Add a room or change its price on the <b>Rooms</b> page. To close a room for some days, drag across those days on the <b>Calendar</b> and choose <b>Block room</b>.</p>
+<h3>Reports</h3>
+<p>The <b>Reports</b> page shows how full the rooms were, the revenue, and a report for each day. You can print them or save them as Excel. The <b>Audit Log</b> shows who changed what, and when.</p>
+<h3>Open a closed day</h3>
+<p>On the <b>Night Audit</b> page, you can open the last closed day again. Its saved figures are deleted until you close it again.</p>
+
+<h2 id="problems">When something goes wrong</h2>
+<div class="wide"><table>
+<thead><tr><th>What you see</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td>“Invalid email or password”</td><td>Check the keyboard language and Caps Lock. If you forgot the password, ask a manager for a new one.</td></tr>
+<tr><td>“Too many wrong passwords”</td><td>Wait for the time shown, up to 15 minutes. A manager can also reset your password.</td></tr>
+<tr><td>“Cannot reach the server”</td><td>Check the internet. Keep the window open and press the same button again. It will not be saved twice. If you already refreshed the page, look in the list before you save again.</td></tr>
+<tr><td>A room is missing or cannot be chosen</td><td>It is booked or closed on those dates. Look at the <b>Calendar</b>.</td></tr>
+<tr><td>“This guest is marked do not rent”</td><td>Only a manager can change this.</td></tr>
+<tr><td>A button or page is missing</td><td>It is not part of your role. Ask a manager.</td></tr>
+<tr><td>“This page stopped working”</td><td>Press <b>Reload</b>. What you saved is not lost. If it happens again, tell your manager what you were doing.</td></tr>
+</tbody></table></div>
+<p>Keyboard shortcuts save time at the desk: <kbd>Ctrl</kbd> <kbd>K</kbd> opens the search, and <kbd>?</kbd> shows all the others.</p>
+</main>
+</body>
+</html>

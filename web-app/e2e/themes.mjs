@@ -112,7 +112,7 @@ async function run() {
   await page.getByRole('button', { name: 'All Statuses' }).click()
   await page.getByRole('option', { name: 'Confirmed' }).click()
   await page.waitForTimeout(800)
-  await page.locator('tbody tr').first().locator('td').nth(2).click()
+  await page.locator('tbody tr', { hasText: '#' }).first().locator('td').nth(2).click() // not a loading row
   const dialog = page.getByRole('dialog', { name: /Booking #/ })
   await dialog.waitFor()
   for (const height of [900, 620]) {

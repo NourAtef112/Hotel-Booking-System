@@ -16,7 +16,7 @@ import { clearToken } from '../lib/auth'
 import { revokeToken } from '../lib/apiClient'
 import { ROLE_LABEL } from '../lib/permissions'
 import type { Perm } from '../types/staff'
-import { tr } from '../lib/i18n'
+import { language, tr } from '../lib/i18n'
 
 const navItems = [
   {
@@ -394,6 +394,14 @@ export default function AdminLayout() {
             <span className={`w-1.5 h-1.5 rounded-full ${live === 'live' ? 'bg-emerald-400 animate-pulse' : live === 'connecting' ? 'bg-amber-400' : 'bg-white/30'}`} />
             {live === 'live' ? tr('Live') : live === 'connecting' ? tr('Connecting…') : tr('Offline')}
           </div>
+
+          <a href={`/guide/${language}.html`} target="_blank" rel="noopener" aria-label={tr('Staff guide')} title={tr('Staff guide')}
+            className="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center text-white/50 hover:text-white hover:bg-white/[0.06] transition-all">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M9.5 9.2a2.5 2.5 0 1 1 3.6 2.3c-.7.4-1.1.9-1.1 1.7M12 16.6v.1" />
+            </svg>
+          </a>
 
           <NotificationBell />
 

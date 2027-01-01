@@ -85,7 +85,7 @@ try {
 
   // ── A booking, its lists and the server's messages ──
   await page.goto(`${WEB}/admin/bookings`)
-  await page.locator('tbody tr').first().locator('td').nth(2).click()
+  await page.locator('tbody tr', { hasText: '#' }).first().locator('td').nth(2).click() // not a loading row
   const booking = page.getByRole('dialog', { name: /^الحجز رقم/ })
   await booking.waitFor()
   await page.waitForTimeout(900)
@@ -129,7 +129,7 @@ try {
 
   // ── Paper ──
   await page.goto(`${WEB}/admin/bookings`)
-  await page.locator('tbody tr').first().locator('td').nth(2).click()
+  await page.locator('tbody tr', { hasText: '#' }).first().locator('td').nth(2).click() // not a loading row
   const id = (await page.getByRole('dialog', { name: /^الحجز رقم/ }).getAttribute('aria-label')).match(/\d+/)[0]
   await page.goto(`${WEB}/admin/print/confirmation/${id}`)
   await page.getByRole('heading', { level: 1, name: 'تأكيد الحجز' }).waitFor()

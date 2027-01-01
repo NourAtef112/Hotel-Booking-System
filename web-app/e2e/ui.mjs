@@ -70,7 +70,7 @@ try {
   await form.waitFor({ state: 'detached' })
   check('closing it returns to the button', await opener.evaluate((b) => b === document.activeElement))
 
-  await page.locator('tbody tr').first().locator('td').nth(2).click()
+  await page.locator('tbody tr', { hasText: '#' }).first().locator('td').nth(2).click() // not a loading row
   const booking = page.getByRole('dialog', { name: /^Booking #/ })
   await booking.waitFor()
   await page.keyboard.press('Control+k')
