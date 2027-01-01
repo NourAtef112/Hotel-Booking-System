@@ -215,6 +215,10 @@ GitHub runs `.github/workflows/tests.yml` on every pull request, and on `master`
 
 Merge only when all of them are green.
 
+### Staff guide
+
+The dashboard has a guide for staff in English and Arabic (`web-app/public/guide`), opened with the question mark in the top bar. When a button or page gets a new name, change it in the guide too: `web-app/e2e/guide.mjs` fails if they differ. `web-app/e2e/guide-shots.mjs` takes the pictures again.
+
 ### Test levels
 
 | Level | Tool | Count | Scope |
