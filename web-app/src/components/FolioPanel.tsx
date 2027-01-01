@@ -4,6 +4,7 @@ import { useFolio, useFolioChange } from '../hooks/useAdminApi'
 import { getErrorMessage } from '../lib/apiClient'
 import { fmtWhen } from '../lib/audit'
 import { PAYMENT_METHOD_LABEL } from '../lib/constants'
+import { newId } from '../lib/requestId'
 import type { FolioChange, PaymentLine, PaymentMethod } from '../types/folio'
 import CustomSelect from './CustomSelect'
 import { locale, tr } from '../lib/i18n'
@@ -16,9 +17,6 @@ const FIELD = 'w-full bg-white/[0.04] border border-white/[0.08] rounded-xl px-3
 const BTN = 'px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all disabled:opacity-40 disabled:cursor-not-allowed'
 const QUIET = `${BTN} text-white/70 bg-white/[0.04] border-white/[0.10] hover:bg-white/[0.08]`
 const LINK = 'text-[11px] font-medium text-white/50 hover:text-white underline-offset-2 hover:underline'
-
-// crypto.randomUUID only exists on https or localhost.
-const newId = () => crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 14)}`
 
 /** The same id while the same values are sent again (a retry), a new one once they change. */
 function useRequestId() {

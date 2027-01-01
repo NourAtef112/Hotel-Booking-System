@@ -32,6 +32,7 @@ from app.schemas.housekeeping import (
     BlockToday, BoardRoom, HousekeepingBoard, RoomAvailabilityUpdate, RoomHKUpdate, StaffRef, TaskCreate, TaskOut, TaskUpdate,
 )
 from app.services import audit_service as audit
+from app.services import saved_forms
 from app.services import housekeeping_service as hk
 from app.services.guest_display import booking_response
 
@@ -239,6 +240,9 @@ async def create_task(
     actor: User = Depends(require(Perm.HOUSEKEEPING_UPDATE)),
     session: AsyncSession = Depends(get_db),
 ) -> TaskOut:
+    made = await saved_forms.made(session, "hk_task", payload.request_id, actor.id)
+    if made is not None:
+        return await _load_task(session, made)
     room = await _room(session, payload.room_id)
     today = await local_today(session)
     due = payload.due_date or today
@@ -255,6 +259,7 @@ async def create_task(
     await session.flush()
     audit.record(session, actor_id=actor.id, action="hk_task.create", entity="hk_task", entity_id=task.id,
                  before=None, after=_task_snapshot(task), request=request)
+    saved_forms.remember(session, "hk_task", payload.request_id, actor.id, task.id)
     await session.commit()
     return await _load_task(session, task.id)
 

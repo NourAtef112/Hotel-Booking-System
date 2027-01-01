@@ -322,6 +322,17 @@ class NightAudit(Base):
     closed_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
+class SavedForm(Base):
+    """Which form made what, so sending the same one twice counts once (see services/saved_forms.py)."""
+    __tablename__ = "saved_forms"
+
+    request_id = Column(String(36), primary_key=True)
+    entity = Column(String(30), nullable=False)
+    entity_id = Column(Integer, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class LoginAttempt(Base):
     """A recent sign-in attempt whose password was not right (see services/login_guard.py)."""
     __tablename__ = "login_attempts"

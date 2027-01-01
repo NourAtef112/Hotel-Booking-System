@@ -31,6 +31,7 @@ from app.core.permissions import ROLE_PERMISSIONS, Perm, has_perm
 from app.models.models import MaintenanceTicket as Ticket, Room, RoomBlock, User
 from app.schemas.housekeeping import StaffRef
 from app.services import audit_service as audit
+from app.services import saved_forms
 
 router = APIRouter(tags=["admin-maintenance"])
 
@@ -88,6 +89,7 @@ class TicketCreate(BaseModel):
     details: str | None = Field(default=None, max_length=2000)
     priority: Priority = "normal"
     block: BlockDates | None = None
+    request_id: saved_forms.RequestId | None = None
 
 
 class TicketUpdate(BaseModel):
@@ -185,6 +187,9 @@ async def create_ticket(
         raise _rule("TITLE_REQUIRED", "Say what is broken (e.g. \"AC not cooling\").")
     if payload.block is not None and not has_perm(actor.role, Perm.ROOMS_AVAILABILITY):
         raise _rule("FORBIDDEN", "Only maintenance and managers can close a room.", status.HTTP_403_FORBIDDEN)
+    made = await saved_forms.made(session, "ticket", payload.request_id, actor.id)
+    if made is not None:
+        return await _save(session, made)
     room = (await session.execute(
         select(Room.id).where(Room.id == payload.room_id, Room.is_active.is_(True)))).scalar_one_or_none()
     if room is None:
@@ -197,6 +202,7 @@ async def create_ticket(
     await session.flush()
     audit.record(session, actor_id=actor.id, action="ticket.create", entity="ticket", entity_id=t.id,
                  after=_snapshot(t), request=request)
+    saved_forms.remember(session, "ticket", payload.request_id, actor.id, t.id)
     return await _save(session, t.id)
 
 
