@@ -17,7 +17,7 @@ Routes (all prefixed with /api/admin by main.py):
 from datetime import date as _date
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,7 +33,7 @@ from app.models.user import User
 from app.repositories.admin_repo import AdminRepository
 from app.repositories.guest_repo import GuestRepository, clean
 from app.services import audit_service as audit
-from app.services import guest_profiles as profiles
+from app.services import guest_messages, guest_profiles as profiles
 from app.services import room_blocks as rb
 from app.services.booking_service import FRONT_DESK_STATUSES, can_transition
 from app.services.pricing import price_for_dates, stay_price
@@ -338,6 +338,7 @@ async def delete_room(
 async def create_manual_booking(
     booking: ManualBookingCreate,
     request: Request,
+    tasks: BackgroundTasks,
     actor: User = Depends(require(Perm.BOOKINGS_CREATE)),
     session: AsyncSession = Depends(get_db),
 ) -> BookingResponse:
@@ -388,7 +389,9 @@ async def create_manual_booking(
         await session.rollback()
         raise errors.from_integrity_error(exc, room_id=booking.room_id)
 
-    return booking_response(await repo.get_booking_with_user(new_booking.id))
+    response = booking_response(await repo.get_booking_with_user(new_booking.id))
+    await guest_messages.booking_changed(session, response.id, tasks)
+    return response
 
 
 # ---------------------------------------------------------------------------
@@ -475,6 +478,7 @@ async def update_booking_status(
     booking_id: int,
     payload: BookingStatusUpdate,
     request: Request,
+    tasks: BackgroundTasks,
     actor: User = Depends(require(Perm.BOOKINGS_STATUS)),
     session: AsyncSession = Depends(get_db),
 ) -> BookingResponse:
@@ -506,7 +510,10 @@ async def update_booking_status(
         await session.rollback()
         raise errors.from_integrity_error(exc)
 
-    return booking_response(updated)
+    response = booking_response(updated)
+    if before["status"] != response.status:
+        await guest_messages.booking_changed(session, booking_id, tasks)
+    return response
 
 
 # ---------------------------------------------------------------------------

@@ -80,6 +80,16 @@ class Settings(BaseSettings):
     # so the university enters its real room inventory.
     SEED_DEMO_DATA: bool = True
 
+    # E-mail to guests. Off until SMTP_HOST and SMTP_FROM are set.
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_SECURITY: str = "starttls"  # starttls | ssl | none
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""  # e.g. "E-JUST Guest House <housing@ejust.edu.eg>"
+    # E-mail the guest without a click when a booking is confirmed, rejected or cancelled.
+    GUEST_EMAILS_AUTO: bool = False
+
     # Firebase Auth
     FIREBASE_PROJECT_ID: str = ""
     FIREBASE_CREDENTIALS_JSON: str = ""  # Service account JSON as a single-line string
@@ -106,6 +116,8 @@ class Settings(BaseSettings):
             problems.append("DEBUG must be false")
         if self.PAYMENTS_ENABLED and not (self.PAYMOB_SECRET_KEY and self.PAYMOB_HMAC_KEY):
             problems.append("PAYMENTS_ENABLED requires PAYMOB_SECRET_KEY and PAYMOB_HMAC_KEY")
+        if self.SMTP_SECURITY.lower() not in ("starttls", "ssl", "none"):
+            problems.append("SMTP_SECURITY must be starttls, ssl or none")
         if problems:
             raise ValueError("Unsafe production configuration: " + "; ".join(problems))
         return self

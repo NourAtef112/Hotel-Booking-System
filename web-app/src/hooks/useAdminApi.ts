@@ -7,6 +7,7 @@ import type {
 import type { FolioChange } from '../types/folio'
 import type { HKTaskCreate, HKTaskUpdate, RoomBlockCreate, RoomBlockUpdate } from '../types/housekeeping'
 import type { BlockDates, TicketCreate, TicketUpdate } from '../types/maintenance'
+import type { MessageCreate } from '../types/guestMessages'
 import type { SearchResults } from '../types/search'
 
 const ROOMS_KEY = ['admin', 'rooms'] as const
@@ -382,6 +383,26 @@ export function useHousekeepingChange() {
     onSettled: () => {
       qc.invalidateQueries({ queryKey: HK_KEY })
       qc.invalidateQueries({ queryKey: ROOMS_KEY })
+      qc.invalidateQueries({ queryKey: ['admin', 'audit'] })
+    },
+  })
+}
+
+// ── Messages to a booking's guest ─────────────────────────────────────────────
+
+export function useGuestMessages(bookingId: number) {
+  return useQuery({
+    queryKey: [...BOOKINGS_KEY, 'messages', bookingId],
+    queryFn: () => adminApi.getGuestMessages(bookingId).then((r) => r.data),
+  })
+}
+
+export function useSendGuestMessage(bookingId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (data: MessageCreate) => adminApi.sendGuestMessage(bookingId, data).then((r) => r.data),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: [...BOOKINGS_KEY, 'messages', bookingId] })
       qc.invalidateQueries({ queryKey: ['admin', 'audit'] })
     },
   })

@@ -10,6 +10,7 @@ import type { Me, RoleInfo, StaffCreate, StaffCreated, StaffMember, StaffUpdate 
 import type { AuditPage, AuditQuery } from '../types/audit'
 import type { NotificationFeed } from '../types/notifications'
 import type { BlockDates, Ticket, TicketCreate, TicketList, TicketUpdate } from '../types/maintenance'
+import type { BookingMessages, MessageCreate, SentMessage } from '../types/guestMessages'
 import type { SearchResults } from '../types/search'
 import type {
   BoardRoom, HKTask, HKTaskCreate, HKTaskUpdate, HousekeepingBoard, RoomBlock, RoomBlockCreate, RoomBlockUpdate,
@@ -175,6 +176,9 @@ export const adminApi = {
   createRoomBlock: (data: RoomBlockCreate) => http.post<RoomBlock>('/api/admin/room-blocks', data),
   updateRoomBlock: (id: number, data: RoomBlockUpdate) => http.patch<RoomBlock>(`/api/admin/room-blocks/${id}`, data),
   deleteRoomBlock: (id: number) => http.delete(`/api/admin/room-blocks/${id}`),
+  getGuestMessages: (bookingId: number) => http.get<BookingMessages>(`/api/admin/bookings/${bookingId}/messages`),
+  sendGuestMessage: (bookingId: number, data: MessageCreate) =>
+    http.post<{ message: SentMessage; link: string | null }>(`/api/admin/bookings/${bookingId}/messages`, data),
   getTickets: (view: 'open' | 'done') => http.get<TicketList>('/api/admin/maintenance/tickets', { params: { view } }),
   createTicket: (data: TicketCreate) => http.post<Ticket>('/api/admin/maintenance/tickets', data),
   updateTicket: (id: number, data: TicketUpdate) => http.patch<Ticket>(`/api/admin/maintenance/tickets/${id}`, data),

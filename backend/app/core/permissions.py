@@ -27,6 +27,7 @@ class Perm(str, Enum):
     GUESTS_VIEW_PII = "guests.view_pii"
     GUESTS_EDIT = "guests.edit"          # contact details, notes, VIP / faculty flags
     GUESTS_MANAGE = "guests.manage"      # do-not-rent flag, merging duplicate profiles
+    GUESTS_MESSAGE = "guests.message"    # write to a guest by e-mail or WhatsApp
     MESSAGES_VIEW = "messages.view"      # contact-form messages from the guest site
     MESSAGES_MANAGE = "messages.manage"  # mark them read / unread
     STAFF_MANAGE = "staff.manage"
@@ -47,7 +48,8 @@ ROLE_PERMISSIONS: dict[str, frozenset[Perm]] = {
     "manager": frozenset(Perm),
     "front_desk": frozenset({
         Perm.BOOKINGS_VIEW, Perm.BOOKINGS_CREATE, Perm.BOOKINGS_EDIT, Perm.BOOKINGS_STATUS,
-        Perm.ROOMS_VIEW, Perm.GUESTS_VIEW, Perm.GUESTS_EDIT, Perm.MESSAGES_VIEW, Perm.MESSAGES_MANAGE,
+        Perm.ROOMS_VIEW, Perm.GUESTS_VIEW, Perm.GUESTS_EDIT, Perm.GUESTS_MESSAGE,
+        Perm.MESSAGES_VIEW, Perm.MESSAGES_MANAGE,
         Perm.PAYMENTS_VIEW, Perm.PAYMENTS_TAKE, Perm.MAINTENANCE_VIEW, Perm.MAINTENANCE_REPORT,
     }),
     # Housekeeping and maintenance plan their work around who is in which room,

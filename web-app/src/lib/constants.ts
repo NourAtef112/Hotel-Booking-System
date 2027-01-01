@@ -237,6 +237,18 @@ export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
 
 export const TICKET_PRIORITY_LABEL: Record<TicketPriority, string> = { low: 'Low', normal: 'Normal', high: 'High', urgent: 'Urgent' }
 
+export const GUEST_MESSAGE_LABEL: Record<string, string> = {
+  received: 'Request received',
+  confirmed: 'Booking confirmed',
+  reminder: 'Reminder before arrival',
+  thanks: 'Thank you',
+  rejected: 'Request declined',
+  cancelled: 'Booking cancelled',
+  custom: 'Own text',
+}
+
+export const GUEST_MESSAGE_STATUS_LABEL = { queued: 'Sending…', sent: 'Sent', failed: 'Not sent', opened: 'Opened in WhatsApp' }
+
 export const TASK_KIND_LABEL: Record<TaskKind, string> = {
   departure: 'Departure clean',
   stayover: 'Stay-over clean',

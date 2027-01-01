@@ -1,6 +1,6 @@
 import type { GuestFlag } from '../types/admin'
 import type { AuditEntry } from '../types/audit'
-import { AVAILABILITY_LABEL, BOOKING_STATUS_LABEL, GUEST_FLAG_LABEL, HK_STATUS_LABEL, PAYMENT_METHOD_LABEL, TASK_KIND_LABEL, TASK_STATUS_LABEL, TICKET_PRIORITY_LABEL } from './constants'
+import { AVAILABILITY_LABEL, BOOKING_STATUS_LABEL, GUEST_FLAG_LABEL, HK_STATUS_LABEL, GUEST_MESSAGE_LABEL, PAYMENT_METHOD_LABEL, TASK_KIND_LABEL, TASK_STATUS_LABEL, TICKET_PRIORITY_LABEL } from './constants'
 import { ROLE_LABEL } from './permissions'
 
 export const ACTION_LABEL: Record<string, string> = {
@@ -29,6 +29,7 @@ export const ACTION_LABEL: Record<string, string> = {
   'ticket.update': 'Changed a repair',
   'guest.update': 'Edited guest profile',
   'guest.merge': 'Merged another profile into this one',
+  'guest.message': 'Wrote to the guest',
   'guest.reveal_pii': "Viewed guest's ID number",
   'message.update': 'Updated message',
   'staff.create': 'Added staff account',
@@ -103,6 +104,8 @@ const FIELD_LABEL: Record<string, string> = {
   date: 'Date',
   rooms: 'Rooms (ids)',
   is_read: 'Read',
+  channel: 'Sent by',
+  message: 'Message',
   title: 'Problem',
   details: 'Details',
   priority: 'Priority',
@@ -128,6 +131,8 @@ function show(v: unknown, key?: string): string {
       hk_status: HK_STATUS_LABEL,
       availability: AVAILABILITY_LABEL,
       method: PAYMENT_METHOD_LABEL,
+      channel: { email: 'E-mail', whatsapp: 'WhatsApp' },
+      message: GUEST_MESSAGE_LABEL,
       priority: TICKET_PRIORITY_LABEL,
       kind: { ...TASK_KIND_LABEL, ...AVAILABILITY_LABEL },
     }
