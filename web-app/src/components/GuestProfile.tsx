@@ -4,6 +4,7 @@ import { useCan } from '../contexts/AuthContext'
 import { useGuestChange, useGuestDetail, useGuestDuplicates, useGuestsPage } from '../hooks/useAdminApi'
 import { useDebounced } from '../hooks/useDebounced'
 import { adminApi, getErrorCode, getErrorMessage } from '../lib/apiClient'
+import { calcNights } from '../lib/format'
 import { BOOKING_STATUS_CONFIG as STATUS_CONFIG, GUEST_FLAGS, GUEST_FLAG_BADGE, GUEST_FLAG_LABEL, roomTypeLabel } from '../lib/constants'
 import type { GuestDetail, GuestDuplicate, GuestFlag, GuestPII, GuestSummary, GuestUpdate, Room } from '../types/admin'
 import HistoryList from './HistoryList'
@@ -17,10 +18,6 @@ const CAPTION = 'text-[10px] uppercase tracking-widest text-white/30 font-medium
 const PANEL = 'p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.08]'
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-
-function nights(start: string, end: string) {
-  return Math.max(0, Math.round((new Date(end + 'T00:00').getTime() - new Date(start + 'T00:00').getTime()) / 86_400_000))
-}
 
 function Box({ label, action, children }: { label: string; action?: ReactNode; children: ReactNode }) {
   return (
@@ -358,7 +355,7 @@ export default function GuestProfile({ guest, roomMap, onSaved }: {
                       )}
                     </div>
                     <p className="mt-1 text-[11px] text-white/35">
-                      <span className="font-mono">{b.start_date} → {b.end_date}</span> · {plural(nights(b.start_date, b.end_date), 'night')}
+                      <span className="font-mono">{b.start_date} → {b.end_date}</span> · {plural(calcNights(b.start_date, b.end_date), 'night')}
                     </p>
                   </div>
                   <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${st.className} shrink-0`}>

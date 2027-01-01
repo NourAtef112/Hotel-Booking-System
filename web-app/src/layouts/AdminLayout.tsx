@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import CommandPalette, { isMac } from '../components/CommandPalette'
+import ErrorBoundary from '../components/ErrorBoundary'
+import Shortcuts from '../components/Shortcuts'
 import NotificationBell from '../components/NotificationBell'
 import { useNotifications } from '../contexts/NotificationContext'
 import ScrollArea from '../components/ScrollArea'
@@ -213,6 +215,8 @@ export default function AdminLayout() {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const pages = useMemo(() => navItems.filter(({ perms }) => perms.every(can)).map(({ to, label }) => ({ to, label })), [can])
 
+  const { pathname } = useLocation()
+
   // Ctrl/Cmd+K opens search from anywhere (toggles when already open).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -234,6 +238,8 @@ export default function AdminLayout() {
   return (
     <div className="app-shell flex h-screen overflow-hidden bg-[#080808]">
       <ToastContainer />
+      <a href="#page" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[300] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-primary focus:text-white text-sm">Skip to the page</a>
+      <Shortcuts pages={pages} />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} pages={pages} />
       {/* Background glows */}
       <div className="pointer-events-none fixed inset-0 z-0">
@@ -308,7 +314,7 @@ export default function AdminLayout() {
         <div className="p-4 border-t border-white/[0.06]">
           <ThemeToggle />
           <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl mb-2">
-            <div className="w-8 h-8 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center text-primary text-xs font-bold">
+            <div className="w-8 h-8 shrink-0 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center text-primary text-xs font-bold">
               {(me.full_name || me.email).charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0">
@@ -365,8 +371,8 @@ export default function AdminLayout() {
           <NotificationBell />
 
           {/* Avatar */}
-          <div className="w-8 h-8 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center text-primary text-xs font-bold">
-            A
+          <div className="w-8 h-8 shrink-0 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center text-primary text-xs font-bold">
+            {(me.full_name || me.email).charAt(0).toUpperCase()}
           </div>
         </header>
 
@@ -374,9 +380,9 @@ export default function AdminLayout() {
 
         {/* Page content */}
         <ScrollArea className="flex-1 min-h-0">
-          <div className="p-4 md:p-6 lg:p-8">
-            <Outlet />
-          </div>
+          <main id="page" tabIndex={-1} className="p-4 md:p-6 lg:p-8 focus:outline-none">
+            <ErrorBoundary key={pathname}><Outlet /></ErrorBoundary>
+          </main>
         </ScrollArea>
       </div>
     </div>

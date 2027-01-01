@@ -5,8 +5,8 @@ import { useCan } from '../../contexts/AuthContext'
 import { useAdminRooms, useFrontDeskAction, useFrontDeskToday } from '../../hooks/useAdminApi'
 import { asksFirst, getErrorMessage } from '../../lib/apiClient'
 import {
-  AVAILABILITY_LABEL, BOOKING_STATUS_BADGE, BOOKING_STATUS_LABEL, HK_STATUS_BADGE, HK_STATUS_LABEL, PRINT_LABEL, roomTypeText,
-  roomTypeLabel,
+  AVAILABILITY_LABEL, BOOKING_STATUS_BADGE, BOOKING_STATUS_LABEL, HK_STATUS_BADGE, HK_STATUS_LABEL,
+  PRINT_LABEL, roomTypeText, roomTypeLabel,
 } from '../../lib/constants'
 import type { Booking, FrontDeskAction, Room } from '../../types/admin'
 

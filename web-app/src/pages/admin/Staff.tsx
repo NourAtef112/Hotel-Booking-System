@@ -158,7 +158,7 @@ export default function Staff() {
         <p className="text-sm text-red-400" role="alert">{getErrorMessage(error, 'Could not load staff.')}</p>
       ) : (
         <div className="glass rounded-2xl overflow-hidden">
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr className="text-left text-[10px] uppercase tracking-widest text-white/30 border-b border-white/[0.06]">
                 <th className="px-5 py-3 font-medium">Name</th>
@@ -224,7 +224,7 @@ export default function Staff() {
                 )
               })}
             </tbody>
-          </table>
+          </table></div>
         </div>
       )}
 

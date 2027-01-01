@@ -2,15 +2,17 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import CustomSelect from '../../components/CustomSelect'
 import DatePicker from '../../components/DatePicker'
+import { useDialog } from '../../hooks/useDialog'
 import { useCan } from '../../contexts/AuthContext'
 import {
-  useAdminRooms, useCalendarBookings, useCreateManualBooking, useMoveBooking, useRoomBlockChange, useRoomBlocks,
+  useAdminRooms, useCalendarBookings, useCreateManualBooking, useMoveBooking, useRoomBlockChange,
+  useRoomBlocks,
 } from '../../hooks/useAdminApi'
 import { getErrorMessage } from '../../lib/apiClient'
 import { addDays, fmtDay as fmt, isoDay, toUtc } from '../../lib/dates'
 import {
-  AVAILABILITY_LABEL, BOOKING_STATUS_BADGE, BOOKING_STATUS_LABEL, HK_STATUS_BADGE, HK_STATUS_LABEL, isActive, isReady,
-  roomTypeColor, roomTypeLabel,
+  AVAILABILITY_LABEL, BOOKING_STATUS_BADGE, BOOKING_STATUS_LABEL, HK_STATUS_BADGE, HK_STATUS_LABEL, isActive,
+  isReady, roomTypeColor, roomTypeLabel,
 } from '../../lib/constants'
 import type { Booking, BookingStatus, Room } from '../../types/admin'
 import type { RoomBlock, RoomBlockKind } from '../../types/housekeeping'
@@ -79,15 +81,11 @@ function NewOnChart({ rooms, initial, canBook, canBlock, onClose }: {
   rooms: Room[]; initial: Place; canBook: boolean; canBlock: boolean; onClose: () => void
 }) {
   const [what, setWhat] = useState<'booking' | 'block'>(canBook ? 'booking' : 'block')
-  // On the window, not the dialog: focus can leave the dialog (e.g. a save button disabled while saving).
-  useEffect(() => {
-    const close = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', close)
-    return () => window.removeEventListener('keydown', close)
-  }, [onClose])
+  const panel = useDialog<HTMLDivElement>(true, onClose)
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-label={what === 'booking' ? 'New booking' : 'Block room'} className="dropdown-panel rounded-2xl w-full max-w-md p-5 space-y-3">
+      <div ref={panel} role="dialog" aria-modal="true" aria-label={what === 'booking' ? 'New booking' : 'Block room'} className="dropdown-panel focus:outline-none rounded-2xl w-full max-w-md p-5 space-y-3">
         {canBook && canBlock ? (
           <div className="flex gap-1 p-1 rounded-xl bg-white/[0.04] w-fit" role="tablist">
             {(['booking', 'block'] as const).map((w) => (

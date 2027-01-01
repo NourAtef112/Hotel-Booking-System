@@ -121,7 +121,7 @@ try {
   const form = page.locator('form')
   const asked = page.waitForResponse((r) => r.url().includes('/rooms/unavailable'))
   for (const [label, day] of [['Check-in', '10'], ['Check-out', '12']]) {
-    const field = form.locator('label', { hasText: new RegExp(`^${label}$`) }).locator('..')
+    const field = form.locator('p', { hasText: new RegExp(`^${label}$`) }).locator('..')
     await field.getByRole('button').first().click()
     const picker = page.getByRole('dialog', { name: `${label} date` })
     await picker.getByRole('button', { name: 'Next month' }).click()
@@ -129,8 +129,8 @@ try {
   }
   const taken = await (await asked).json()
   await form.getByRole('button', { name: /Select a room/ }).click()
-  check('rooms taken on those dates are disabled', taken.length > 0 && await form.getByText('Not available').count() === taken.length, taken.length)
-  await form.getByRole('button', { name: new RegExp(`^Room ${rooms.find((r) => !taken.includes(r.id)).room_number}`) }).click()
+  check('rooms taken on those dates are disabled', taken.length > 0 && await page.getByRole('listbox', { name: 'Room' }).getByText('Not available').count() === taken.length, taken.length)
+  await page.getByRole('option', { name: new RegExp(`^Room ${rooms.find((r) => !taken.includes(r.id)).room_number}`) }).click()
   await form.getByPlaceholder('e.g. John Doe').fill('Browser Made')
   await page.getByRole('button', { name: 'Create Booking' }).click()
   check('a new booking tops the list', await until(async () => (await rows.first().innerText()).includes('Browser Made')))

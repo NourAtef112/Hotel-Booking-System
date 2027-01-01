@@ -5,10 +5,14 @@ import { useCan } from '../../contexts/AuthContext'
 import HistoryList from '../../components/HistoryList'
 import { useAdminRooms, useCreateRoom, useDeleteRoom, useRoomActivity, useUpdateRoom } from '../../hooks/useAdminApi'
 import {
-  BOOKING_STATUS_BADGE as STATUS_BADGE, BOOKING_STATUS_LABEL, ROOM_TYPE_LABEL, ROOM_TYPE_OPTIONS, ROOM_TYPES, roomTypeColor, roomTypeText,
-  AVAILABILITY_LABEL, HK_STATUS_BADGE, HK_STATUS_LABEL,
+  BOOKING_STATUS_BADGE as STATUS_BADGE, BOOKING_STATUS_LABEL, ROOM_TYPE_LABEL, ROOM_TYPE_OPTIONS, ROOM_TYPES,
+  roomTypeColor, roomTypeText, AVAILABILITY_LABEL, HK_STATUS_BADGE, HK_STATUS_LABEL,
 } from '../../lib/constants'
 import type { Room, RoomCreate, RoomType, RoomUpdate } from '../../types/admin'
+import { calcNights, fmtEGP } from '../../lib/format'
+import { useDialog } from '../../hooks/useDialog'
+import { getErrorMessage } from '../../lib/apiClient'
+import { Button, ErrorState, Field, inputClass, Modal } from '../../components/ui'
 
 const TYPE_CONFIG: Record<RoomType, { label: string; dot: string; className: string }> = {
   single:  { label: ROOM_TYPE_LABEL.single,  dot: 'bg-blue-400',   className: 'bg-blue-500/10 text-blue-400 border-blue-500/20' },
@@ -36,33 +40,8 @@ function RoomStateBadge({ room }: { room: Room }) {
   )
 }
 
-function fmtEGP(n: number) {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M EGP`
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K EGP`
-  return `${Math.round(n).toLocaleString('en-EG')} EGP`
-}
-
-function nights(start: string, end: string) {
-  return Math.max(0, Math.round(
-    (new Date(end + 'T00:00:00').getTime() - new Date(start + 'T00:00:00').getTime()) / 86_400_000,
-  ))
-}
-
 const emptyForm: RoomCreate = { room_number: '', type: 'single', price_per_night: 0 }
 type FormErrors = Partial<Record<keyof RoomCreate, string>>
-
-function InputField({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <label className="block text-xs font-medium text-white/50 uppercase tracking-wider mb-2">{label}</label>
-      {children}
-      {error && <p className="mt-1.5 text-xs text-red-400">{error}</p>}
-    </div>
-  )
-}
-
-const inputClass =
-  'w-full bg-white/[0.04] border border-white/[0.08] rounded-xl px-4 py-2.5 text-sm text-white placeholder-white/20 focus:outline-none focus:border-primary/50 focus:bg-white/[0.06] transition-all'
 
 // ─── Room Detail Modal ────────────────────────────────────────────────────────
 
@@ -78,6 +57,7 @@ function RoomDetailModal({
   onDelete: () => void
 }) {
   const [visible, setVisible] = useState(false)
+  const panel = useDialog<HTMLDivElement>(true, handleClose)
   const canManage = useCan('rooms.manage')
   const canAudit = useCan('audit.view')
 
@@ -109,7 +89,8 @@ function RoomDetailModal({
 
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
         <div
-          className={`relative w-full max-w-lg glass-strong rounded-2xl pointer-events-auto flex flex-col transform transition-all duration-[280ms] ease-out ${
+          ref={panel} role="dialog" aria-modal="true" aria-label={`Room ${room.room_number}`}
+          className={`relative focus:outline-none w-full max-w-lg glass-strong rounded-2xl pointer-events-auto flex flex-col transform transition-all duration-[280ms] ease-out ${
             visible ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-95 translate-y-4'
           }`}
           style={{ boxShadow: '0 32px 80px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.07)', maxHeight: '85vh' }}
@@ -202,7 +183,7 @@ function RoomDetailModal({
               ) : (
                 <div className="space-y-2">
                   {upcoming.map(b => {
-                    const n = nights(b.start_date, b.end_date)
+                    const n = calcNights(b.start_date, b.end_date)
                     const initials = b.guest_name.split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase()
                     return (
                       <div key={b.id} className="flex items-center gap-3 p-3.5 bg-white/[0.03] rounded-xl border border-white/[0.05]">
@@ -234,7 +215,7 @@ function RoomDetailModal({
                 <p className="text-[11px] uppercase tracking-widest text-white/30 font-medium mb-3">Recent History</p>
                 <div className="space-y-1.5">
                   {past.map(b => {
-                    const n = nights(b.start_date, b.end_date)
+                    const n = calcNights(b.start_date, b.end_date)
                     const initials = b.guest_name.split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase()
                     return (
                       <div key={b.id} className="flex items-center gap-3 px-3 py-2.5 bg-white/[0.02] rounded-lg border border-white/[0.04]">
@@ -305,34 +286,14 @@ function DeleteModal({
 }) {
   const tc = TYPE_CONFIG[room.type as RoomType] ?? TYPE_CONFIG.single
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onCancel} />
-      <div className="relative w-full max-w-sm glass-strong rounded-2xl shadow-glass transform animate-[slideUp_0.25s_ease_both]">
-        <div className="px-6 pt-6 pb-5">
-          <div className="w-12 h-12 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-400 mb-4">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a1 1 0 011-1h4a1 1 0 011 1v2"/>
-            </svg>
-          </div>
-          <h3 className="text-base font-bold text-white mb-1">Remove Room?</h3>
-          <p className="text-sm text-white/40 mb-4">
-            Room <span className="text-white/70 font-medium">{room.room_number}</span>{' '}
-            (<span className={`text-xs font-semibold ${tc.className.split(' ')[1]}`}>{tc.label}</span>)
-            will be hidden from the system. This can be undone by re-activating it in the database.
-          </p>
-          <div className="flex gap-2">
-            <button onClick={onCancel}
-              className="flex-1 py-2.5 text-sm font-medium text-white/50 bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.07] rounded-xl transition-all">
-              Cancel
-            </button>
-            <button onClick={onConfirm} disabled={isPending}
-              className="flex-1 py-2.5 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 rounded-xl transition-all disabled:opacity-50 shadow-lg shadow-red-900/30">
-              {isPending ? 'Removing…' : 'Remove Room'}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+    <Modal title="Remove Room?" onClose={onCancel} footer={<>
+      <Button className="flex-1" onClick={onCancel}>Cancel</Button>
+      <Button look="danger" className="flex-1" onClick={onConfirm} disabled={isPending}>{isPending ? 'Removing…' : 'Remove Room'}</Button>
+    </>}>
+      <p className="text-sm text-white/60">
+        Room <b className="text-white">{room.room_number}</b> ({tc.label}) will be hidden from the dashboard and the website. Its past bookings are kept.
+      </p>
+    </Modal>
   )
 }
 
@@ -380,53 +341,26 @@ function EditModal({
     form.price_per_night !== room.price_per_night
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/65 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-md glass-strong rounded-2xl shadow-glass transform animate-[slideUp_0.25s_ease_both]">
-        <div className="flex items-center justify-between px-6 py-5 border-b border-white/[0.06]">
-          <div>
-            <h2 className="text-base font-semibold text-white">Edit Room</h2>
-            <p className="text-xs text-white/30 mt-0.5">Room #{room.room_number}</p>
-          </div>
-          <button onClick={onClose}
-            className="w-8 h-8 rounded-lg bg-white/[0.05] hover:bg-white/[0.09] flex items-center justify-center text-white/40 hover:text-white transition-all">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              <path d="M18 6L6 18M6 6l12 12"/>
-            </svg>
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="px-6 py-6 space-y-5">
-          <InputField label="Room Number" error={errors.room_number}>
-            <input type="text" value={form.room_number ?? ''} onChange={(e) => setForm({ ...form, room_number: e.target.value })}
-              placeholder="e.g. A101" className={inputClass} />
-          </InputField>
-          <InputField label="Room Type">
-            <CustomSelect value={form.type ?? 'single'} onChange={(v) => setForm({ ...form, type: v as RoomType })}
-              options={ROOM_TYPE_OPTIONS} />
-          </InputField>
-          <InputField label="Price per Night (EGP)" error={errors.price_per_night}>
-            <input type="number" min={1} step="0.01" value={form.price_per_night || ''} onChange={(e) => setForm({ ...form, price_per_night: parseFloat(e.target.value) || 0 })}
-              placeholder="e.g. 500" className={inputClass} />
-          </InputField>
-        </form>
-
-        <div className="px-6 py-4 border-t border-white/[0.06] flex gap-3">
-          <button type="button" onClick={onClose}
-            className="flex-1 py-2.5 text-sm font-medium text-white/50 bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.07] rounded-xl transition-all">
-            Cancel
-          </button>
-          <button onClick={handleSubmit} disabled={isPending || !isDirty}
-            className={`flex-1 py-2.5 text-sm font-semibold rounded-xl transition-all ${
-              isDirty
-                ? 'bg-primary hover:bg-primary-dark text-white shadow-glow-sm disabled:opacity-50'
-                : 'bg-white/[0.04] text-white/20 border border-white/[0.06] cursor-not-allowed'
-            }`}>
-            {isPending ? 'Saving…' : isDirty ? 'Save Changes' : 'No Changes'}
-          </button>
-        </div>
-      </div>
-    </div>
+    <Modal title="Edit Room" sub={`Room ${room.room_number}`} onClose={onClose} footer={<>
+      <Button className="flex-1" onClick={onClose}>Cancel</Button>
+      <Button look={isDirty ? 'primary' : 'quiet'} className="flex-1" type="submit" form="edit-room" disabled={isPending || !isDirty}>
+        {isPending ? 'Saving…' : isDirty ? 'Save Changes' : 'No Changes'}
+      </Button>
+    </>}>
+      <form id="edit-room" onSubmit={handleSubmit} noValidate className="space-y-5">
+        <Field label="Room Number" error={errors.room_number}>
+          <input autoFocus type="text" aria-label="Room Number" value={form.room_number ?? ''} onChange={(e) => setForm({ ...form, room_number: e.target.value })}
+            placeholder="e.g. A101" className={inputClass} />
+        </Field>
+        <Field label="Room Type">
+          <CustomSelect ariaLabel="Room Type" value={form.type ?? 'single'} onChange={(v) => setForm({ ...form, type: v as RoomType })} options={ROOM_TYPE_OPTIONS} />
+        </Field>
+        <Field label="Price per Night (EGP)" error={errors.price_per_night}>
+          <input type="number" aria-label="Price per Night (EGP)" min={1} step="0.01" value={form.price_per_night || ''} onChange={(e) => setForm({ ...form, price_per_night: parseFloat(e.target.value) || 0 })}
+            placeholder="e.g. 500" className={inputClass} />
+        </Field>
+      </form>
+    </Modal>
   )
 }
 
@@ -473,13 +407,10 @@ export default function Rooms() {
     return Object.keys(e).length === 0
   }
 
-  async function handleAdd(evt: React.FormEvent) {
+  function handleAdd(evt: React.FormEvent) {
     evt.preventDefault()
     if (!validate()) return
-    await createRoom.mutateAsync(form)
-    setForm(emptyForm)
-    setErrors({})
-    setAddOpen(false)
+    createRoom.mutate(form, { onSuccess: () => { setForm(emptyForm); setErrors({}); setAddOpen(false) } })
   }
 
   function handleEdit(data: RoomUpdate) {
@@ -498,7 +429,7 @@ export default function Rooms() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-end justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-[11px] uppercase tracking-widest text-white/30 font-medium mb-1">Management</p>
           <h1 className="text-2xl font-semibold text-white tracking-tight">Rooms</h1>
@@ -654,56 +585,27 @@ export default function Rooms() {
         </div>
       </div>
 
-      {/* Add Room Modal */}
-      <div className={`fixed inset-0 z-40 flex items-center justify-center p-4 transition-all duration-300 ${addOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
-        <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setAddOpen(false)} />
-        <div className={`relative w-full max-w-md glass-strong rounded-2xl shadow-glass transform transition-all duration-300 ${addOpen ? 'scale-100 translate-y-0' : 'scale-95 translate-y-4'}`}>
-          <div className="flex items-center justify-between px-6 py-5 border-b border-white/[0.06]">
-            <div>
-              <h2 className="text-base font-semibold text-white">Add New Room</h2>
-              <p className="text-xs text-white/30 mt-0.5">Fill in the room details below</p>
-            </div>
-            <button onClick={() => setAddOpen(false)}
-              className="w-8 h-8 rounded-lg bg-white/[0.05] hover:bg-white/[0.08] flex items-center justify-center text-white/40 hover:text-white transition-all">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <path d="M18 6L6 18M6 6l12 12"/>
-              </svg>
-            </button>
-          </div>
-          <form onSubmit={handleAdd} className="px-6 py-6 space-y-5">
-            <InputField label="Room Number" error={errors.room_number}>
-              <input type="text" value={form.room_number} onChange={(e) => setForm({ ...form, room_number: e.target.value })}
+      {addOpen && (
+        <Modal title="Add New Room" sub="Fill in the room details below" onClose={() => setAddOpen(false)} footer={<>
+          <Button className="flex-1" onClick={() => setAddOpen(false)}>Cancel</Button>
+          <Button look="primary" className="flex-1" type="submit" form="add-room" disabled={createRoom.isPending}>{createRoom.isPending ? 'Saving…' : 'Add Room'}</Button>
+        </>}>
+          <form id="add-room" onSubmit={handleAdd} noValidate className="space-y-5">
+            <Field label="Room Number" error={errors.room_number}>
+              <input autoFocus type="text" aria-label="Room Number" value={form.room_number ?? ''} onChange={(e) => setForm({ ...form, room_number: e.target.value })}
                 placeholder="e.g. A101" className={inputClass} />
-            </InputField>
-            <InputField label="Room Type">
-              <CustomSelect value={form.type} onChange={(v) => setForm({ ...form, type: v as RoomType })}
-                options={ROOM_TYPE_OPTIONS} />
-            </InputField>
-            <InputField label="Price per Night (EGP)" error={errors.price_per_night}>
-              <input type="number" min={1} step="0.01" value={form.price_per_night || ''} onChange={(e) => setForm({ ...form, price_per_night: parseFloat(e.target.value) || 0 })}
+            </Field>
+            <Field label="Room Type">
+              <CustomSelect ariaLabel="Room Type" value={form.type ?? 'single'} onChange={(v) => setForm({ ...form, type: v as RoomType })} options={ROOM_TYPE_OPTIONS} />
+            </Field>
+            <Field label="Price per Night (EGP)" error={errors.price_per_night}>
+              <input type="number" aria-label="Price per Night (EGP)" min={1} step="0.01" value={form.price_per_night || ''} onChange={(e) => setForm({ ...form, price_per_night: parseFloat(e.target.value) || 0 })}
                 placeholder="e.g. 500" className={inputClass} />
-            </InputField>
-            {createRoom.isError && (
-              <div className="flex items-center gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-sm text-red-400">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>
-                </svg>
-                Failed to create room. Please try again.
-              </div>
-            )}
+            </Field>
+        {createRoom.isError && <ErrorState>{getErrorMessage(createRoom.error, 'Failed to create room. Please try again.')}</ErrorState>}
           </form>
-          <div className="px-6 py-4 border-t border-white/[0.06] flex gap-3">
-            <button type="button" onClick={() => setAddOpen(false)}
-              className="flex-1 py-2.5 text-sm font-medium text-white/50 bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.07] rounded-xl transition-all">
-              Cancel
-            </button>
-            <button onClick={handleAdd} disabled={createRoom.isPending}
-              className="flex-1 py-2.5 text-sm font-medium text-white bg-primary hover:bg-primary-dark rounded-xl transition-all shadow-glow-sm disabled:opacity-50">
-              {createRoom.isPending ? 'Saving…' : 'Add Room'}
-            </button>
-          </div>
-        </div>
-      </div>
+        </Modal>
+      )}
 
       {/* Room Detail Modal */}
       {selectedRoom && (

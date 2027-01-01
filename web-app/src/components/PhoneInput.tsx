@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useAnchoredPanel } from '../hooks/useAnchoredPanel'
 
 const COUNTRIES = [
   { name: 'Egypt',        flag: '🇪🇬', code: '+20',  min: 10, max: 10 },
@@ -45,10 +47,10 @@ export default function PhoneInput({
   onChange: (value: string) => void
   className?: string
 }) {
-  const ref = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
+  const { anchor, panel, style } = useAnchoredPanel(open, () => setOpen(false), 260)
 
   const parsed = parsePhone(value)
   const [selectedCode, setSelectedCode] = useState(parsed.code)
@@ -64,14 +66,6 @@ export default function PhoneInput({
     if (open) setTimeout(() => searchRef.current?.focus(), 50)
     else setSearch('')
   }, [open])
-
-  useEffect(() => {
-    function onDown(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
-  }, [])
 
   const country = (COUNTRIES.find(c => c.code === selectedCode) ?? COUNTRIES[0]) as Country
   const digits = localNumber.replace(/\D/g, '')
@@ -100,7 +94,8 @@ export default function PhoneInput({
   )
 
   return (
-    <div ref={ref} className={`relative ${className}`}>
+    <div ref={anchor} className={`relative ${className}`}
+      onKeyDown={(e) => { if (open && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setOpen(false) } }}>
       {/* Input row */}
       <div
         className={`flex w-full bg-white/[0.04] border rounded-xl overflow-hidden transition-all ${
@@ -110,6 +105,8 @@ export default function PhoneInput({
         {/* Country code trigger */}
         <button
           type="button"
+          aria-label={`Country code: ${country.name} ${selectedCode}`}
+          aria-expanded={open}
           onClick={() => setOpen(p => !p)}
           className="flex items-center gap-1.5 px-3 py-2.5 border-r border-white/[0.07] hover:bg-white/[0.04] transition-colors shrink-0"
         >
@@ -127,6 +124,7 @@ export default function PhoneInput({
         {/* Local number input */}
         <input
           type="tel"
+          aria-label="Phone number"
           inputMode="numeric"
           value={localNumber}
           onChange={handleNumber}
@@ -160,14 +158,7 @@ export default function PhoneInput({
       )}
 
       {/* Country dropdown */}
-      <div
-        className={`absolute z-50 top-full left-0 mt-1.5 dropdown-panel rounded-xl overflow-hidden transition-all duration-200 origin-top ${
-          open
-            ? 'opacity-100 scale-y-100 pointer-events-auto'
-            : 'opacity-0 scale-y-95 -translate-y-1 pointer-events-none'
-        }`}
-        style={{ width: '260px' }}
-      >
+      {open && createPortal(<div ref={panel} style={{ ...style, width: 260, minWidth: 0 }} className="z-[200] dropdown-panel rounded-xl overflow-hidden">
         {/* Search */}
         <div className="p-2 border-b border-white/[0.06]">
           <input
@@ -208,7 +199,7 @@ export default function PhoneInput({
             ))
           )}
         </div>
-      </div>
+      </div>, document.body)}
     </div>
   )
 }
