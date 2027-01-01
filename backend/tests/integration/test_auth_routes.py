@@ -100,63 +100,12 @@ def test_logout_without_token_returns_401(client):
     assert resp.status_code == 401
 
 
-# ── /auth/forgot-password ─────────────────────────────────────────────────────
+# ── No self-service password reset ────────────────────────────────────────────
 
-def test_forgot_password_returns_token_for_known_email(client):
-    client.post("/api/v1/auth/register", json={
-        "name": "Dina", "email": "dina@ejust.edu.eg", "password": "password123",
-    })
-    resp = client.post("/api/v1/auth/forgot-password", json={"email": "dina@ejust.edu.eg"})
-    assert resp.status_code == 200
-    body = resp.json()
-    assert "reset_token" in body
-    assert len(body["reset_token"]) > 10
-
-
-def test_forgot_password_returns_token_for_unknown_email(client):
-    resp = client.post("/api/v1/auth/forgot-password", json={"email": "nobody@ejust.edu.eg"})
-    assert resp.status_code == 200
-    assert "reset_token" in resp.json()
-
-
-# ── /auth/reset-password ──────────────────────────────────────────────────────
-
-def test_reset_password_with_valid_token(client):
-    client.post("/api/v1/auth/register", json={
-        "name": "Eman", "email": "eman@ejust.edu.eg", "password": "oldpassword1",
-    })
-    fp_resp = client.post("/api/v1/auth/forgot-password", json={"email": "eman@ejust.edu.eg"})
-    reset_token = fp_resp.json()["reset_token"]
-
-    reset_resp = client.post("/api/v1/auth/reset-password", json={
-        "token": reset_token, "new_password": "newpassword1",
-    })
-    assert reset_resp.status_code == 200
-
-    login_resp = client.post("/api/v1/auth/login", json={
-        "email": "eman@ejust.edu.eg", "password": "newpassword1",
-    })
-    assert login_resp.status_code == 200
-
-
-def test_reset_password_with_invalid_token_returns_400(client):
-    resp = client.post("/api/v1/auth/reset-password", json={
-        "token": "completely-fake-token", "new_password": "newpassword1",
-    })
-    assert resp.status_code == 400
-    assert resp.json()["detail"]["error_code"] == "INVALID_RESET_TOKEN"
-
-
-def test_reset_token_is_one_time_use(client):
-    client.post("/api/v1/auth/register", json={
-        "name": "Farid", "email": "farid@ejust.edu.eg", "password": "firstpassword1",
-    })
-    fp_resp = client.post("/api/v1/auth/forgot-password", json={"email": "farid@ejust.edu.eg"})
-    token = fp_resp.json()["reset_token"]
-
-    client.post("/api/v1/auth/reset-password", json={"token": token, "new_password": "newpassword1"})
-    second = client.post("/api/v1/auth/reset-password", json={"token": token, "new_password": "yetanother1"})
-    assert second.status_code == 400
+def test_no_route_hands_out_password_reset_codes(client):
+    """It used to return the code to anyone who knew an e-mail address."""
+    for path in ("forgot-password", "reset-password"):
+        assert client.post(f"/api/v1/auth/{path}", json={"email": "dina@ejust.edu.eg"}).status_code == 404
 
 
 # ── /auth/me (PATCH) ──────────────────────────────────────────────────────────

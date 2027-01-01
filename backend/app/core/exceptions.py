@@ -72,13 +72,14 @@ class InvalidTokenError(Exception):
         return {"error_code": self.error_code, "message": self.message}
 
 
-class InvalidResetTokenError(Exception):
-    error_code = "INVALID_RESET_TOKEN"
-    status_code = 400
+class TooManyAttemptsError(Exception):
+    error_code = "TOO_MANY_ATTEMPTS"
+    status_code = 429
 
-    def __init__(self, message: str = "Password reset token is invalid or expired"):
-        self.message = message
-        super().__init__(message)
+    def __init__(self, retry_after: int):
+        self.retry_after = retry_after  # seconds
+        self.message = f"Too many wrong passwords. Try again in {(retry_after + 59) // 60} min."
+        super().__init__(self.message)
 
     def to_dict(self) -> dict:
         return {"error_code": self.error_code, "message": self.message}

@@ -13,6 +13,7 @@ import ToastContainer from '../components/ToastContainer'
 import { useAuth } from '../contexts/AuthContext'
 import { useTheme, type ThemeMode } from '../contexts/ThemeContext'
 import { clearToken } from '../lib/auth'
+import { revokeToken } from '../lib/apiClient'
 import { ROLE_LABEL } from '../lib/permissions'
 import type { Perm } from '../types/staff'
 import { tr } from '../lib/i18n'
@@ -255,6 +256,7 @@ export default function AdminLayout() {
   }, [])
 
   function handleLogout() {
+    revokeToken() // not awaited: signing out here must work even when the server is away
     clearToken()
     queryClient.clear() // the next person to sign in must not see this one's cached data
     navigate('/login')

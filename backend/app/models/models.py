@@ -322,6 +322,29 @@ class NightAudit(Base):
     closed_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
+class LoginAttempt(Base):
+    """A recent sign-in attempt whose password was not right (see services/login_guard.py)."""
+    __tablename__ = "login_attempts"
+    __table_args__ = (
+        Index("ix_login_attempts_email_at", "email", "at"),
+        Index("ix_login_attempts_at", "at"),
+    )
+
+    id = Column(BigInteger, primary_key=True)
+    email = Column(String(255), nullable=False)
+    ip = Column(String(45), nullable=False)
+    at = Column(DateTime(timezone=True), nullable=False)
+
+
+class RevokedToken(Base):
+    """A token its owner signed out of, kept until it expires (see services/revoked_tokens.py)."""
+    __tablename__ = "revoked_tokens"
+    __table_args__ = (Index("ix_revoked_tokens_expires_at", "expires_at"),)
+
+    token_hash = Column(String(64), primary_key=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+
+
 class AuditLog(Base):
     """Who changed what, and when. Written in the same transaction as the change.
 

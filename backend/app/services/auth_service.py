@@ -5,8 +5,6 @@ ZERO FastAPI imports. ZERO HTTPException. Pure Python + custom exceptions.
 
 from __future__ import annotations
 
-import secrets
-from datetime import datetime, timedelta
 from typing import Optional
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,16 +15,10 @@ from app.core.exceptions import (
     AuthenticationError,
     DuplicateEmailError,
     EmailConflictError,
-    InvalidResetTokenError,
     InvalidTokenError,
 )
 from app.core.firebase import verify_firebase_token_async
 from app.repositories import user_repository
-
-# ── In-memory stores (course project — no Redis) ─────────────────────────────
-
-_token_blacklist: set[str] = set()
-_reset_tokens: dict[str, dict] = {}
 
 
 async def register(
@@ -96,9 +88,6 @@ async def firebase_login(session: AsyncSession, id_token: str) -> dict:
 
 async def get_current_user(session: AsyncSession, token: str):
     """Decode JWT, look up user in DB. Raises InvalidTokenError if anything fails."""
-    if token in _token_blacklist:
-        raise InvalidTokenError("Token has been revoked")
-
     payload = security.decode_access_token(token)
     if payload is None:
         raise InvalidTokenError()
@@ -113,51 +102,6 @@ async def get_current_user(session: AsyncSession, token: str):
         raise InvalidTokenError()
 
     return user
-
-
-def blacklist_token(token: str) -> None:
-    """Add a token to the blacklist, preventing future use."""
-    _token_blacklist.add(token)
-
-
-def is_token_blacklisted(token: str) -> bool:
-    return token in _token_blacklist
-
-
-async def forgot_password(session: AsyncSession, email: str) -> str:
-    """
-    Generate a 15-minute reset token for the given email.
-    Always returns a token string — does not reveal whether the email is registered.
-    """
-    user = await user_repository.get_by_email(session, email)
-    if not user:
-        return secrets.token_urlsafe(32)
-
-    reset_token = secrets.token_urlsafe(32)
-    _reset_tokens[reset_token] = {
-        "user_id": user.id,
-        "expires_at": datetime.utcnow() + timedelta(minutes=15),
-    }
-    return reset_token
-
-
-async def reset_password(session: AsyncSession, token: str, new_password: str) -> None:
-    """
-    Validate reset token, update the user's password, invalidate the token.
-    Raises InvalidResetTokenError if token is not found, expired, or already used.
-    """
-    entry = _reset_tokens.get(token)
-    if not entry:
-        raise InvalidResetTokenError()
-    if datetime.utcnow() > entry["expires_at"]:
-        del _reset_tokens[token]
-        raise InvalidResetTokenError("Password reset token has expired")
-
-    await user_repository.update_user(
-        session, entry["user_id"], {"hashed_password": security.hash_password(new_password)}
-    )
-    await session.commit()
-    del _reset_tokens[token]
 
 
 async def update_profile(
