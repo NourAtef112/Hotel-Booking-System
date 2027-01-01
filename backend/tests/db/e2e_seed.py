@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.core.clock import local_today
 from app.models.models import Booking, ContactMessage, Guest, MaintenanceTicket
-from tests.db.conftest import recreate_and_migrate
+from tests.db.conftest import _normalise, recreate_and_migrate
 from tests.db.factories import make_room, make_user
 
 ROOMS, PER_ROOM = 20, 30
@@ -72,6 +72,6 @@ async def seed(url: str) -> None:
 
 
 if __name__ == "__main__":
-    recreate_and_migrate(sys.argv[1])
-    asyncio.run(seed(sys.argv[1]))
+    recreate_and_migrate(_normalise(sys.argv[1]))
+    asyncio.run(seed(_normalise(sys.argv[1])))
     print("seeded", ROOMS * PER_ROOM, "bookings")

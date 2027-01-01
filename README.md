@@ -205,6 +205,18 @@ Transitions are guarded by `_ALLOWED_TRANSITIONS` in `AdminService`.
 
 ## Testing
 
+### Automatic tests
+
+GitHub runs `.github/workflows/tests.yml` on every pull request, and on `master` after a merge:
+
+- **Server tests:** everything in `backend/tests`, with a real PostgreSQL
+- **Build:** the dashboard (`web-app`) and the guest site (`guest-site`)
+- **Browser checks:** `web-app/e2e` in Chrome. If one fails, its screenshots and logs are attached to the run for 7 days.
+
+Merge only when all of them are green.
+
+### Test levels
+
 | Level | Tool | Count | Scope |
 |---|---|---|---|
 | Unit | pytest + pytest-asyncio + respx | **29 / 29** | Overlap algo, Pydantic validators, BookingService, state machine, PaymobService HMAC |

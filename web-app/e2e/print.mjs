@@ -35,7 +35,7 @@ async function signIn(role) {
 
 try {
   const { ctx, page, api } = await signIn('front_desk')
-  const { in_house: [b] } = await api('/api/admin/front-desk/today')
+  const b = (await api('/api/admin/front-desk/today')).in_house.at(-1) // folio.mjs changes the first ones
   await api(`/api/admin/bookings/${b.id}/charges`, { description: 'Laundry', amount: '75.50', request_id: 'print-check' })
   await api(`/api/admin/bookings/${b.id}/payments`, { amount: '100', method: 'cash', request_id: 'print-check' })
 

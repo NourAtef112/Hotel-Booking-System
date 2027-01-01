@@ -8,6 +8,12 @@ DB = "postgresql://u:p@localhost:5432/db"
 STRONG = "x" * 48
 
 
+@pytest.fixture(autouse=True)
+def no_settings_from_this_computer(monkeypatch):
+    for name in Settings.model_fields:
+        monkeypatch.delenv(name, raising=False)
+
+
 def make(**kw):
     return Settings(_env_file=None, DATABASE_URL=DB, **kw)
 
