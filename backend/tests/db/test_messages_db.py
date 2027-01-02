@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
 from alembic import command
-from sqlalchemy import select, text
+from sqlalchemy import select, text, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
-from app.models.models import AuditLog
+from app.core.exceptions import TooManyAttemptsError
+from app.models.models import AuditLog, LoginAttempt
+from app.services import login_guard
 from tests.db.conftest import alembic_config, recreate_and_migrate
 from tests.db.factories import auth_headers_for, make_user
 
@@ -90,3 +93,28 @@ def test_database_that_ran_the_first_contact_migration_can_be_repaired(migrated_
 
     assert run("SELECT name FROM contact_messages") == [("Amira",)]
     assert run("SELECT to_regclass('guests') IS NOT NULL") == [(True,)]
+
+
+async def test_contact_form_limits_one_visitor_but_not_sign_in(db_client, db_session):
+    for n in range(5):
+        await _send(db_client, f"Visitor {n}")
+    resp = await db_client.post("/api/v1/contact/", json={"name": "Again", "email": "other@example.com", "message": "Hi"})
+    assert resp.status_code == 429
+    assert resp.json()["detail"]["message"] == "Too many messages. Try again in 15 min."
+    assert int(resp.headers["Retry-After"]) > 0
+
+    desk = auth_headers_for(await make_user(db_session, role="front_desk"))
+    assert len((await db_client.get("/api/admin/messages", headers=desk)).json()) == 5
+    # Sign-in has its own count.
+    resp = await db_client.post("/api/v1/auth/login", json={"email": "amira@example.com", "password": "wrong"})
+    assert resp.status_code == 401
+
+
+async def test_contact_form_limits_everyone_together_and_opens_again(db_session, monkeypatch):
+    monkeypatch.setattr(login_guard, "CONTACT_TOTAL", 3)
+    for n in range(3):
+        await login_guard.count_contact_message(db_session, f"10.0.0.{n}")
+    with pytest.raises(TooManyAttemptsError):
+        await login_guard.count_contact_message(db_session, "10.0.0.9")
+    await db_session.execute(update(LoginAttempt).values(at=LoginAttempt.at - login_guard.WINDOW))
+    await login_guard.count_contact_message(db_session, "10.0.0.9")

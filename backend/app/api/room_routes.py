@@ -15,8 +15,6 @@ router = APIRouter()
 
 # ORM Room.status uses "booked"; RoomStatus schema uses "occupied"
 _STATUS_MAP = {"booked": "occupied"}
-# ORM Room.room_type has "vip_suite"; RoomType schema only has single/double/suite/family
-_TYPE_MAP = {"vip_suite": "suite"}
 
 
 def _to_room_dict(room) -> dict:
@@ -28,7 +26,7 @@ def _to_room_dict(room) -> dict:
     return {
         "id": room.id,
         "name": room.room_number,
-        "room_type": _TYPE_MAP.get(room.room_type, room.room_type),
+        "room_type": room.room_type,
         "capacity": 1 if room.room_type == "single" else 2,
         "price_per_night": float(room.price_per_night),
         "status": _STATUS_MAP.get(room.status, room.status),

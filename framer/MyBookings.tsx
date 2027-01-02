@@ -145,9 +145,13 @@ export default function MyBookings(props: MyBookingsProps) {
     }, [isCanvas, load])
 
     const signOut = useCallback(() => {
+        // End the session on the server too; keepalive because the page changes now
+        const token = readKey(TOKEN_KEY)
+        if (token)
+            fetch(`${base}/api/v1/auth/logout`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, keepalive: true }).catch(() => {})
         clearSession()
         if (typeof window !== "undefined") window.location.assign(loginPage)
-    }, [loginPage])
+    }, [base, loginPage])
 
     const loginHref = useMemo(() => {
         if (typeof window === "undefined") return loginPage

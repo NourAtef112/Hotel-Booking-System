@@ -9,7 +9,7 @@ import { sendFramerFormsToApi } from './contactForm'
 // The Framer components read window.EJUST_API_BASE instead of the API URL
 // typed into Framer, so the same export works on any server.
 ;(window as any).EJUST_API_BASE = import.meta.env.VITE_API_BASE_URL ?? ''
-sendFramerFormsToApi((window as any).EJUST_API_BASE)
+sendFramerFormsToApi()
 
 // No <StrictMode>: unframer advises against it because it breaks some
 // Framer animations.

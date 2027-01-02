@@ -1,12 +1,5 @@
-import { full, Section, Page } from '../layout'
-import LoginSection from '../framer/login-section-1'
+import { AuthPage } from '../components/AuthPage'
 
 export default function LoginPage() {
-    return (
-        <Page desktop={1200}>
-            <Section>
-                <LoginSection style={full} locale="" />
-            </Section>
-        </Page>
-    )
+    return <AuthPage key="login" mode="login" />
 }

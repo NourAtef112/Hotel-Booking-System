@@ -241,6 +241,27 @@ export const FRAMER_FIXES: FramerFix[] = [
         count: 1,
         why: 'review photos: desktop',
     },
+    {
+        file: 'review-section-1-hero.jsx',
+        find: 'x: -1500,',
+        replace: 'x: -700,',
+        count: 1,
+        why: 'review photos: desktop distance, they moved off the screen and left it empty',
+    },
+    {
+        file: 'review-section-1-hero.jsx',
+        find: 'x: -1200,',
+        replace: 'x: -820,',
+        count: 1,
+        why: 'review photos: tablet distance, they moved off the screen and left it empty',
+    },
+    {
+        file: 'review-section-1-hero.jsx',
+        find: 'x: -1100,',
+        replace: 'x: -970,',
+        count: 1,
+        why: 'review photos: phone distance, they moved off the screen and left it empty',
+    },
 
     // "How it works" steps (Rooms, room, About and Review pages): the template's
     // workshop photos -> a room, a suite and the campus
@@ -251,17 +272,6 @@ export const FRAMER_FIXES: FramerFix[] = [
             `UIywzP_A4: { "01": ${photo('91ZW7ZKUprpnHjCL5RWY4xaSgsY.jpg', 1024, 683)}, "02": ${photo('7m9z7cdpwir00OvyIupWjkl5hU.jpg', 1024, 683)}, "03": ${photo('3pdygEiS3IDUobrARN3O81ums.jpeg', 1280, 721)} }[props.Ak37AqdjY] ?? image ?? props.UIywzP_A4 ??`,
         count: 1,
         why: 'step photos',
-    },
-
-    // My Bookings: statuses added with the front desk. Also in
-    // ../framer/MyBookings.tsx: paste that into Framer, then remove this.
-    {
-        file: CHUNKS,
-        find: 'completed: { label: "Completed",',
-        replace:
-            'checked_in: { label: "Checked in", color: "#34C17B", note: "You are checked in. Enjoy your stay." }, checked_out: { label: "Checked out", color: "#9A9393", note: "Stay completed. Thank you for staying with us." }, no_show: { label: "No-show", color: "#FF8090", note: "You did not arrive for this stay. Please contact the housing office if this is a mistake." }, completed: { label: "Completed",',
-        count: 1,
-        why: 'My Bookings: checked in, checked out and no-show',
     },
 
     // Header: link to My Bookings once signed in, and the same link in the

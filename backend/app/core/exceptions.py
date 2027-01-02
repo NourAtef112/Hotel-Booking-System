@@ -76,9 +76,9 @@ class TooManyAttemptsError(Exception):
     error_code = "TOO_MANY_ATTEMPTS"
     status_code = 429
 
-    def __init__(self, retry_after: int):
+    def __init__(self, retry_after: int, reason: str = "Too many wrong passwords."):
         self.retry_after = retry_after  # seconds
-        self.message = f"Too many wrong passwords. Try again in {(retry_after + 59) // 60} min."
+        self.message = f"{reason} Try again in {(retry_after + 59) // 60} min."
         super().__init__(self.message)
 
     def to_dict(self) -> dict:

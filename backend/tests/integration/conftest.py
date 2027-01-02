@@ -176,11 +176,13 @@ def fake_auth_tables(monkeypatch):
     async def is_revoked(session, token): return token in revoked
     async def start(session, email, ip): return 0
     async def succeeded(session, attempt_id, email, ip): pass
+    async def count_contact_message(session, ip): pass
 
     monkeypatch.setattr(revoked_tokens, "revoke", revoke)
     monkeypatch.setattr(revoked_tokens, "is_revoked", is_revoked)
     monkeypatch.setattr(login_guard, "start", start)
     monkeypatch.setattr(login_guard, "succeeded", succeeded)
+    monkeypatch.setattr(login_guard, "count_contact_message", count_contact_message)
 
 
 @pytest.fixture
