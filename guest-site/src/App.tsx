@@ -11,7 +11,7 @@ import './framer/styles.css'
 
 import Header from './framer/header'
 import Footer from './framer/footer'
-import { full, LAYOUT_DESKTOP_MIN, Section, useBreakpoint, type Breakpoint } from './layout'
+import { framerProps, full, LAYOUT_DESKTOP_MIN, Section, useBreakpoint, type Breakpoint } from './layout'
 
 const HomePage = lazy(() => import('./pages/HomePage'))
 const AboutPage = lazy(() => import('./pages/AboutPage'))
@@ -40,13 +40,25 @@ function ScrollToTop() {
 // from the edges on tablets and phones, as on the published Framer site.
 const HEADER_INSET: Record<Breakpoint, string> = { Desktop: '0px', Tablet: '16px 30px', Phone: '10px 20px' }
 
+// The sign-in form and My Bookings keep the guest's session under this key
+function isSignedIn() {
+    try {
+        return !!window.localStorage.getItem('ejust_guest_token')
+    } catch {
+        return false
+    }
+}
+
 function SiteHeader() {
     const breakpoint = useBreakpoint(LAYOUT_DESKTOP_MIN)
+    useLocation() // look at the session again on every page change
+    // Read by the header fixes in framer-fixes.ts
+    const account = framerProps({ 'data-signed-in': isSignedIn() || undefined })
     return (
         <header style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 10, padding: HEADER_INSET[breakpoint], pointerEvents: 'none' }}>
             <div style={{ pointerEvents: 'auto' }}>
                 <Section>
-                    <Header style={full} variant={breakpoint === 'Desktop' ? 'Desktop' : 'Phone Close'} locale="" />
+                    <Header style={full} variant={breakpoint === 'Desktop' ? 'Desktop' : 'Phone Close'} locale="" {...account} />
                 </Section>
             </div>
         </header>
