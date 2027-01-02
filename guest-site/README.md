@@ -9,18 +9,21 @@ same as the Framer site and runs on the university's own server.
 | Path | What it is |
 |---|---|
 | `src/framer/` | **Generated.** One file per Framer component, plus `styles.css`. Never edit by hand: rerun the export instead. |
-| `src/pages/` | One file per page. Each lists that page's Framer sections in the same order as in Framer. |
+| `src/pages/` | One file per page. Most list that page's Framer sections in the same order as in Framer. Sign-in, register, booking, My Bookings and "Page not found" are written here, not in Framer: a change to those pages in Framer does not reach this site. |
+| `src/site.css`, `src/components/` | Style and shared parts of those written pages, with the colours and type sizes of the Framer design. |
+| `src/guest.ts` | The guest's session, API calls, room types, dates and prices for those pages. |
+| `src/navigation.tsx` | The soft fade between pages, and links inside the site. |
 | `src/App.tsx` | Routes, the fixed header and the footer. Pages load on demand. |
 | `src/layout.tsx` | Framer's breakpoints (Phone < 810 px, Tablet, Desktop from the page's design width: 1400 or 1200 px), the `Framer` wrapper that shows each section in the variant Framer would, the page frame and the `<head>` tags. |
 | `src/cms.tsx` | Reads one Framer CMS item by slug for the room and guide pages, like a Framer detail page. |
 | `src/content.ts` | Saved copy of the room and guide text, shown while the CMS loads or if it can't be reached. |
 | `src/contactForm.ts` | Sends the Framer contact form to `/api/v1/contact` (Framer's form service refuses other hosts). Staff read messages under **Messages** in the dashboard. |
-| `framer-fixes.ts` | Corrections applied to the generated code at build time: leftover template text and photos in the home page's phone/tablet variants, and the guide page heading (which shows each guide's title), the template's roofing guide and workshop photos, the home guide cards, the scroll effects, the account link in the menu, the newer booking statuses and the contact form's button. The build stops if a fix no longer matches after a new export. |
+| `framer-fixes.ts` | Corrections applied to the generated code at build time: leftover template text and photos in the home page's phone/tablet variants, and the guide page heading (which shows each guide's title), the template's roofing guide and workshop photos, the home guide cards, the scroll effects, the account link in the menu and the contact form's button. The build stops if a fix no longer matches after a new export. |
 | `vite.config.ts` | Exposes the exported CMS collections and each section's breakpoint variants, and writes a copy of `index.html` per room and guide page with its own title and preview image. |
 
-The booking form, sign-in/register form and My Bookings list are Framer code
-components; their source is in `../framer/`. They call the API at
-`window.EJUST_API_BASE`, which `src/main.tsx` sets from `VITE_API_BASE_URL`
+The Framer site uses its own code components for booking, sign-in and My
+Bookings; their source is in `../framer/`. Of those, this site still uses the
+home page's booking form. Every API call goes to `window.EJUST_API_BASE`, which `src/main.tsx` sets from `VITE_API_BASE_URL`
 (empty by default, meaning the same origin).
 
 ## Develop

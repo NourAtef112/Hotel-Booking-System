@@ -13,6 +13,9 @@ Two limits apply to an account within WINDOW:
 
 Unknown e-mails are counted in the same way, so the answer does not reveal
 which accounts exist.
+
+The guest site's contact form uses the same counter (count_contact_message), so
+that one visitor or script cannot fill the housing office's inbox.
 """
 
 from __future__ import annotations
@@ -30,6 +33,12 @@ WINDOW = timedelta(minutes=15)
 PER_PLACE = 5
 PER_ACCOUNT = 20
 
+# Contact form: messages within WINDOW from one address, and from everyone.
+# No e-mail address can be equal to the key, because it has no "@".
+CONTACT_KEY = "contact-form"
+CONTACT_PER_PLACE = 5
+CONTACT_TOTAL = 60
+
 
 def _key(email: str) -> str:
     return email.strip().lower()[:255]
@@ -37,6 +46,17 @@ def _key(email: str) -> str:
 
 async def start(session: AsyncSession, email: str, ip: str | None) -> int:
     """Count this attempt and return its id. Raises TooManyAttemptsError when over a limit."""
+    return await _count(session, email, ip, PER_PLACE, PER_ACCOUNT, "Too many wrong passwords.")
+
+
+async def count_contact_message(session: AsyncSession, ip: str | None) -> None:
+    """Count a contact-form message. Raises TooManyAttemptsError when over a limit."""
+    await _count(session, CONTACT_KEY, ip, CONTACT_PER_PLACE, CONTACT_TOTAL, "Too many messages.")
+
+
+async def _count(
+    session: AsyncSession, email: str, ip: str | None, per_place: int, per_account: int, reason: str
+) -> int:
     now = datetime.now(timezone.utc)
     key, place = _key(email), ip or ""
     await _delete_old(session, now)
@@ -52,15 +72,15 @@ async def start(session: AsyncSession, email: str, ip: str | None) -> int:
     )
     # The attempt that must become older than WINDOW before there is room for another.
     blocking = [
-        await session.scalar(earlier.where(LoginAttempt.ip == place).offset(PER_PLACE - 1).limit(1)),
-        await session.scalar(earlier.offset(PER_ACCOUNT - 1).limit(1)),
+        await session.scalar(earlier.where(LoginAttempt.ip == place).offset(per_place - 1).limit(1)),
+        await session.scalar(earlier.offset(per_account - 1).limit(1)),
     ]
     waits = [at + WINDOW - now for at in blocking if at is not None]
     if waits:
         # Not counted: trying again while locked must not make the wait longer.
         await session.execute(delete(LoginAttempt).where(LoginAttempt.id == attempt_id))
         await session.commit()
-        raise TooManyAttemptsError(max(1, math.ceil(max(waits).total_seconds())))
+        raise TooManyAttemptsError(max(1, math.ceil(max(waits).total_seconds())), reason)
     return attempt_id
 
 

@@ -12,6 +12,7 @@ class RoomType(str, Enum):
     SINGLE = "single"
     DOUBLE = "double"
     SUITE = "suite"
+    VIP_SUITE = "vip_suite"
     FAMILY = "family"
 
 
