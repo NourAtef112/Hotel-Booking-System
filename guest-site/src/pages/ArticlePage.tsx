@@ -1,7 +1,7 @@
 import { useParams } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { framerProps, full, Section, Page, Framer, SITE } from '../layout'
-import { ARTICLES, type ArticleContent } from '../content'
+import { ARTICLES, TEMPLATE_ARTICLE_SLUG, type ArticleContent } from '../content'
 import { CmsPage, image, richText, text, useCmsItem } from '../cms'
 import NotFoundPage from './NotFoundPage'
 import ArticleDetails from '../framer/article-section-1-blog-details'
@@ -81,6 +81,7 @@ function LiveArticle({ slug, saved }: { slug: string; saved?: ArticleContent }) 
 export default function ArticlePage() {
     const { slug = '' } = useParams()
     const saved = ARTICLES.find((a) => a.slug === slug)
+    if (slug === TEMPLATE_ARTICLE_SLUG) return <NotFoundPage />
     return (
         <CmsPage
             key={slug}

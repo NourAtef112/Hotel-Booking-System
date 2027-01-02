@@ -14,6 +14,9 @@ const STATUS: Record<string, { label: string; color: string; note: string }> = {
     confirmed: { label: "Confirmed", color: "#34C17B", note: "Confirmed. Please pay at reception on arrival." },
     rejected: { label: "Not approved", color: "#FF8090", note: "The housing office could not approve this request." },
     cancelled: { label: "Cancelled", color: "#9A9393", note: "This booking was cancelled." },
+    checked_in: { label: "Checked in", color: "#34C17B", note: "You are checked in. Enjoy your stay." },
+    checked_out: { label: "Checked out", color: "#9A9393", note: "Stay completed. Thank you for staying with us." },
+    no_show: { label: "No-show", color: "#FF8090", note: "You did not arrive for this stay. Please contact the housing office if this is a mistake." },
     completed: { label: "Completed", color: "#9A9393", note: "Stay completed. Thank you for staying with us." },
 }
 

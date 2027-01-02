@@ -3,7 +3,7 @@ import path from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { ARTICLES, ROOMS } from './src/content.ts'
-import { FRAMER_FIXES } from './framer-fixes.ts'
+import { CHUNKS, FRAMER_FIXES, type FramerFix } from './framer-fixes.ts'
 
 // Exposes the Framer CMS collections that unframer exported, as
 // `import collections from 'virtual:framer-collections'`, keyed by the
@@ -93,13 +93,20 @@ function detailPageHeads(): Plugin {
 // Applies framer-fixes.ts to the generated files while building. A fix that
 // no longer matches (after a new export) stops the build with its reason.
 function framerFixes(): Plugin {
+    const applied = new Set<FramerFix>()
+    let building = false
     return {
         name: 'framer-fixes',
         enforce: 'pre',
+        configResolved(config) {
+            building = config.command === 'build'
+        },
         transform(code, id) {
-            const file = id.split(/[\\/]src[\\/]framer[\\/]/)[1]
+            const file = id.split(/[\\/]src[\\/]framer[\\/]/)[1]?.replace(/\\/g, '/')
             if (!file) return
-            const fixes = FRAMER_FIXES.filter((f) => f.file === file)
+            const fixes = FRAMER_FIXES.filter((f) =>
+                f.file === CHUNKS ? file.startsWith('chunks/') && code.includes(f.find) : f.file === file,
+            )
             if (!fixes.length) return
             let out = code
             for (const fix of fixes) {
@@ -108,8 +115,16 @@ function framerFixes(): Plugin {
                     throw new Error(`framer-fixes.ts: "${fix.why}" expected ${fix.count} match(es) in ${file}, found ${found}. Check it against the new export.`)
                 }
                 out = out.split(fix.find).join(fix.replace)
+                applied.add(fix)
             }
             return { code: out, map: null }
+        },
+        // A fix whose file is gone, or whose text is in no chunk any more
+        buildEnd(error) {
+            const missed = FRAMER_FIXES.filter((f) => !applied.has(f))
+            if (building && !error && missed.length) {
+                this.error(`framer-fixes.ts: not applied: ${missed.map((f) => `"${f.why}" (${f.file})`).join(', ')}. Check against the new export.`)
+            }
         },
     }
 }

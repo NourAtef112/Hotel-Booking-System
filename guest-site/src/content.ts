@@ -24,6 +24,10 @@ export type ArticleContent = {
     html: string
 }
 
+// A sample article of the Framer template that is still in the Framer CMS.
+// The guest site hides it; delete it in Framer, then remove this.
+export const TEMPLATE_ARTICLE_SLUG = "revitalize-your-old-roof-with-a-breathtaking-new-design"
+
 const EJUST_LOGO = "https://framerusercontent.com/images/GGDNTclJDZakCIf6i0fyljdVJt0.png"
 
 export const ROOMS: RoomContent[] = [
